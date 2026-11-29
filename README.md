@@ -21,7 +21,7 @@
 
 ## Why
 
-AI coding agents can now generate code faster than humans can review it. The bottleneck has shifted from writing code to **trusting it**: can an agent change this codebase safely, without a human reading every line? Most codebases were built for human workflows (implicit knowledge, inconsistent tests, fragile CI, unclear ownership, and little machine-readable intent) and agents amplify those weaknesses at machine speed.
+AI coding agents can now generate code faster than humans can review it. The bottleneck has shifted from writing code to **trusting it**: can an agent change this codebase safely, without a human reading every line? Most codebases were built for human workflows (implicit knowledge, inconsistent tests, fragile CI, unclear ownership, and little machine-readable intent) and agents amplify those weaknesses at machine speed. The data behind this shift is collected, with sources, in [The Software Verification Landscape](https://krokoko.github.io/verification-landscape/#why).
 
 Cairn treats autonomy as something you **measure and earn**, not switch on. Install the plugins in Claude Code, Codex, Cursor, Kiro, or any client that implements the [Agent Plugins](https://agent-plugins.org/) specification, run a skill, and get back concrete, committable reports.
 
@@ -140,6 +140,14 @@ We consider the following levels of autonomy:
 
 ## Available plugins
 
+| Plugin | Skill | Question it answers | Output |
+| ------ | ----- | ------------------- | ------ |
+| [codebase-ai-readiness](./plugins/codebase-ai-readiness/) | `assess-readiness` | How AI-friendly is this codebase, and which autonomy level does it support? | `readiness-report.md` |
+| | `generate-roadmap` | What do I change to reach the next level? | `readiness-roadmap.md` |
+| [software-verification](./plugins/software-verification/) | `assess-verification` | Which verification exists, is it live, and where are the oracles missing? | `verification-report.md` |
+| | `design-strategy` | Which verification strategy unlocks more autonomy for these components? | `verification-strategy.md` |
+| | `detect-ai-smells` | Do my gates catch AI slop? | `ai-smells-gates-report.md` |
+
 ### Layer 1: diagnose
 
 These plugins assess current readiness and provide recommendations to move to the next level of autonomy
@@ -162,8 +170,9 @@ The output is a maturity of the current verification strategy, breakdown of comp
 
 ## Additional resources
 
-Cairn assesses and recommends; these projects implement complementary ideas in concrete form.
+Cairn assesses and recommends; these projects map the field or implement complementary ideas in concrete form.
 
+- **[The Software Verification Landscape](https://krokoko.github.io/verification-landscape/)** — companion map of verification and validation across the SDLC: 35 layers in five groups, eight SDLC stages, hundreds of tools with dated maturity ratings, a [testing-types table](https://krokoko.github.io/verification-landscape/#taxonomy) and the [evidence formats](https://krokoko.github.io/verification-landscape/#formats) that travel between gates. Cairn names one or two canonical tools per method; use the landscape for the full, dated list and to check a tool's current status before adopting it ([source](https://github.com/krokoko/verification-landscape)).
 - **[deterministic-harness](https://github.com/spugachev/deterministic-harness) (`dhx`)** — Rust scaffolder and CLI for harness-first verification: bug-surface routing, tiered gates (check / verify-quick / verify-full), meta-gates (presence ⇒ mandatory, anti-vacuity), and spec-first artifacts. Informed concepts in the [software-verification](./plugins/software-verification/) plugin; use it as a reference stack for Rust services, not as a Cairn dependency.
 
 ## Contributing
