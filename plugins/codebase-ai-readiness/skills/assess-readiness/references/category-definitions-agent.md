@@ -1,6 +1,6 @@
 # Category Definitions (Agent Surfaces)
 
-Continues `category-definitions.md`. Agent workflow and failure-legibility categories.
+Continues `category-definitions.md`. Agent workflow and failure-legibility categories, and the signals shared between categories.
 
 ### Failure mode legibility
 | Signal | Where to check |
@@ -9,16 +9,21 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 | Structured errors | Error classes or codes, not just string messages |
 | Fail-fast patterns | Validation at boundaries, early returns on bad input |
 | Agent-targeted remediation | Lint/CI errors include fix instructions, not just failure names |
+| Structured logging | Structured (JSON or key-value) logger config, log levels, correlation IDs — not bare `print` |
+| Machine-readable check output | JUnit XML reporter flags (`--junitxml`, `jest-junit`), a SARIF upload step, `lcov.info` or `coverage.xml` artifacts stored per run |
 
 ### Feedforward surfaces
 
 | Signal | Where to check |
 |--------|----------------|
-| Instruction files with project rules | `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.cursor/rules/` — count of actionable rules |
-| Strict type checking | `tsconfig.json` strict, `mypy.ini` strict — escape hatch count |
-| Module boundary enforcement | eslint-plugin-boundaries, deptry, madge, ArchUnit, structural tests |
+| Instruction files with project rules | All formats in `agent-surfaces.md` — verified commands, non-inferable rules, smells found; score with `instruction-file-quality.md`, never by rule count |
+| Strict type checking | Strict mode as defined under "Typing strength" in `category-definitions.md` — escape hatch count |
+| Module boundary enforcement | eslint-plugin-boundaries, dependency-cruiser, Nx module boundaries, Import Linter, Tach, ArchUnit, ArchUnitNET, go-arch-lint, structural tests (madge finds cycles, deptry unused packages; neither enforces layers) |
 | Pre-commit hooks per-file | `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml` — what they run |
-| Non-bypassable hooks | Agent config denies `git commit --no-verify` etc.; branch protection requires checks server-side |
+| Non-bypassable hooks | Agent config denies `git commit --no-verify` etc. (the server-side required checks are scored under CI reliability) |
+| Agent containment policy | Sandbox, deny rules or deny-capable pre-tool hooks; isolated runner (`.devcontainer/` + egress firewall) — level 0-3 per `agent-containment.md` |
+| Enforced prohibitions | Each never / do-not rule in an instruction file (security rules first) maps to a deny rule, sandbox setting, hook, linter rule or CI check — list the rules that map to nothing |
+| Test-integrity norm and escape hatch | Instruction file forbids modifying, skipping or special-casing tests and says how to flag a task that looks impossible; CI config and acceptance suites are protected from agent edits |
 | Templates and generators | `plop`, `hygen`, cookiecutter, file templates for common patterns |
 | Security scanners pre-commit | Semgrep, bandit, gitleaks, detect-secrets in pre-commit config |
 
@@ -26,20 +31,36 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 
 | Signal | Where to check |
 |--------|----------------|
-| Instruction file with iterative growth | `CLAUDE.md`, `AGENTS.md` — rule count, last modified date |
-| Custom skills or workflows | `.claude/skills/`, agent skill directories, workflow configs |
+| Instruction file maintained | File history (`git log --follow`) — rules added after corrections, obsolete rules removed, named paths and commands still resolve |
+| Custom skills or workflows | Skill directories in `agent-surfaces.md`, workflow configs — note skills that bundle scripts and where third-party skills came from |
+| Subagent definitions | `.claude/agents/` or the harness equivalent: specialized reviewer or test-writer configs |
+| Eval suites | `evals/` directories, Harbor task dirs (`task.toml`, `instruction.md`, `tests/test.sh`), `inspect_ai` in dependencies, `promptfooconfig.yaml` |
 | Workflow artifacts (feature context) | `docs/requirements/`, `docs/specs/`, `docs/design/`, `docs/plans/`, `docs/exec-plans/`, `docs/reviews/`, `docs/learnings/` — file count and recency |
 | Hooks enforce past corrections | Pre-commit/post-tool hooks beyond basic formatting |
-| Regression tests from past bugs | Test commit messages referencing issues; bug-driven test patterns |
-| Evidence of maintenance | Recent instruction file updates; hook configs matching current tooling |
-| Collaboration measurement enablers | PR templates, agent labels, documented review rubric — see `collaboration-metrics.md` |
+| Regression tests from past bugs | Test commit messages referencing issues; bug-driven test patterns; postmortems (`docs/postmortems/`, `docs/incidents/`) whose action items link to a merged test or alert rule |
+| Evidence of maintenance | Instruction files reviewed when tooling or structure changes; hook configs matching current tooling |
+| Collaboration measurement enablers | PR templates (agent/task metadata, evidence block, accountable owner), issue forms, agent labels, PR size bound, documented review rubric — see `collaboration-metrics.md` |
 
 ### Context engineering friendliness
 
 | Signal | Where to check |
 |--------|----------------|
-| File size distribution | Average and max lines per file; files >500 lines count |
+| File size distribution | Share of source files under 300 lines; count over 500 lines; largest file |
 | Layered documentation | Root README -> ARCHITECTURE -> module READMEs -> inline docs |
 | Clear entry points | `main.*`, `index.*`, `app.*`; explicit module exports |
 | Retrieval-friendly naming | No generic names (utils, helpers, misc); consistent term usage |
-| Structured headings | Markdown docs with clear hierarchy; searchable patterns |
+| Structured headings | Markdown docs with clear hierarchy; searchable patterns; enforced when markdownlint (`.markdownlint*`) runs in CI or pre-commit |
+
+## Shared signals (score once)
+
+Some evidence appears in several categories. One category owns its existence; the others score a
+different aspect, so one missing artifact does not move several scores for the same reason.
+
+| Evidence | Existence is scored under | Other categories score |
+|----------|---------------------------|------------------------|
+| Agent instruction file | Progressive context disclosure | Feedforward surfaces: content quality and enforcement. Compound engineering readiness: maintenance history. Context engineering friendliness: progressive-disclosure design |
+| Strict typing | Typing strength | Feedforward surfaces: escape-hatch count only |
+| Module boundaries | Structure and modularity | Feedforward surfaces: whether a rule fails the build on a forbidden import |
+| ADRs | Documentation | Architecture decisions: decision-to-enforcement link, status and supersession |
+| Pre-commit hooks | CI reliability (shift-left checks) | Feedforward surfaces: what they run and whether they can be bypassed. Compound engineering readiness: hooks added after corrections |
+| Required checks / branch rules | CI reliability | Not scored again elsewhere |

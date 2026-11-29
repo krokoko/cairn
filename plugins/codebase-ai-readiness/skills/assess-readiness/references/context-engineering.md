@@ -16,9 +16,8 @@ force partial reads or require complex summarization strategies.
 
 | Signal | Good | Problematic |
 |--------|------|-------------|
-| Average file length | <300 lines | >500 lines |
-| Maximum file length | <800 lines | >2000 lines |
-| Function length | <50 lines | >100 lines |
+| Share of source files under 300 lines | 90% or more | Many files over 500 lines |
+| Largest file | <800 lines | >2000 lines |
 | Single-responsibility | One concept per file | Multiple unrelated concerns |
 
 ### 2. Layered documentation for progressive loading
@@ -29,7 +28,7 @@ implementation detail — without needing to read everything upfront.
 | Layer | Purpose | Where it belongs |
 |-------|---------|------------------|
 | Entry point | What this project is, how to get started | Root `README.md` |
-| Agent guide | Conventions, rules, tool usage | `CLAUDE.md`, `AGENTS.md` |
+| Agent guide | Conventions, rules, tool usage | Instruction files (`agent-surfaces.md`) |
 | Architecture | System structure, module relationships | `ARCHITECTURE.md`, `docs/adr/` |
 | Module docs | Per-module purpose, API, and constraints | Per-directory `README.md` |
 | Inline | Why (not what) for non-obvious decisions | Code comments, docstrings |

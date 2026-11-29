@@ -17,27 +17,27 @@ Produce an autonomy maturity map for the target codebase. The output is a `readi
 
 ### Step 1: Discover the codebase
 
-Use Glob and Grep to understand the project:
+Use Glob and Grep to understand the project. Treat the optional `[path-to-codebase]` argument as the root for discovery and for the report (default: current directory).
 
 - Identify language(s) and framework(s) from package manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `*.csproj`)
 - Find CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/`)
-- Find pre-commit hooks (`.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, `.git/hooks/`)
-- Find test directories (`test/`, `tests/`, `__tests__/`, `*_test.go`, `*_spec.rb`)
+- Find pre-commit hooks (`.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, a versioned hooks directory set by `core.hooksPath` such as `.githooks/`)
+- Find tests (`test/`, `tests/`, `__tests__/`, `src/test/`, `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.py`)
 - Find documentation (`README.md`, `docs/`, `CHANGELOG.md`, `ADR/`, `adr/`)
-- Find type configuration (`tsconfig.json`, `mypy.ini`, `pyrightconfig.json`, `.strict`)
-- Find containerization (`Dockerfile`, `docker-compose.yml`, `.devcontainer/`, `flake.nix`, `mise.toml`)
-- Find Infrastructure as Code (`cdk.json`, `cdktf.json`, `terraform/`, `*.tf`, `Pulumi.yaml`, `template.yaml` (SAM), `*.bicep`, `cloudformation/`)
-- Find schemas and contracts (`*.proto`, `openapi.*`, `*.schema.json`, `swagger.*`)
-- Find agent context files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/`)
+- Find type configuration (`tsconfig.json`; Python: `mypy.ini`, `pyrightconfig.json`, or `[tool.mypy]` / `[tool.pyright]` in `pyproject.toml`; Java: NullAway or JSpecify in the build file; C#: `<Nullable>` in `*.csproj`)
+- Find containerization (`Dockerfile`, `compose.yaml` or legacy `docker-compose.yml`, `.devcontainer/`, `flake.nix`, `mise.toml`)
+- Find Infrastructure as Code (`cdk.json`, `cdktf.json`, `terraform/`, `*.tf`, `*.tofu`, `Pulumi.yaml`, `template.yaml` (SAM), `*.bicep`, `cloudformation/`, `Chart.yaml`, `kustomization.yaml`, Kubernetes manifests) and its tests (`*.tftest.hcl`, CDK assertions, `*.guard`)
+- Find schemas and contracts (`*.proto`, `openapi.*`, `asyncapi.*`, `*.graphql`, `*.schema.json`, `swagger.*`)
+- Find agent surfaces in every harness format (instruction files, scoped rules, skills, subagents, hooks, settings, MCP servers) — load `references/agent-surfaces.md` for the path table
 - Find execution plans (`docs/plans/`, `docs/exec-plans/`, `PLANS.md`)
-- Find workflow artifacts: requirements/specs (`docs/requirements/`, `docs/specs/`, `requirements/`), design (`docs/design/`, `design/`), review learnings (`docs/reviews/`, `docs/learnings/`) — load `references/workflow-artifacts.md`
+- Find workflow artifacts: requirements/specs (`docs/requirements/`, `docs/specs/`, `requirements/`, `specs/`, `.kiro/specs/`, `openspec/`), design (`docs/design/`, `design/`), review learnings (`docs/reviews/`, `docs/learnings/`) — load `references/workflow-artifacts.md`
 - Find config documentation (`.env.example`, `config.schema.json`)
 - Find ownership files (`CODEOWNERS`, `OWNERS`)
-- Find module boundary enforcement (`eslint-plugin-boundaries` in config, `deptry`, `madge`, ArchUnit, structural tests)
+- Find module boundary enforcement (`eslint-plugin-boundaries` or `@nx/enforce-module-boundaries` in ESLint config, `.dependency-cruiser.*`, `.importlinter`, `tach.toml`, ArchUnit, `.go-arch-lint.yml`, structural tests)
 - Find templates and generators (`plop`, `hygen`, cookiecutter, `.template` files)
-- Find agent skills and workflows (`.claude/skills/`, agent skill directories)
-- Find agent hooks (agent hook configs, `hooks.json`, post-tool-use automation)
-- Measure file size distribution: count lines across source files deterministically (glob source files + `wc -l`, excluding vendored/generated/build dirs), not by eyeballing a few. Report the share of files under 300 lines (the "good" target in category 2.15) and flag outliers over 500 lines. The two thresholds are distinct: 300 is the per-file comprehension target; 500 marks a file large enough to warrant splitting.
+- Find agent containment config (sandbox and permission keys, pre-tool hooks, bypass flags in CI, scripts and docs) — load `references/agent-containment.md`
+- Find agent environment setup (`.github/workflows/copilot-setup-steps.yml`, `.cursor/environment.json`) and task intake (`.github/ISSUE_TEMPLATE/` issue forms)
+- Measure file size distribution: count lines across source files deterministically (glob source files + `wc -l`, excluding vendored/generated/build dirs), not by eyeballing a few. Report the share of files under 300 lines (the "good" target in category 2.15), the count over 500 lines, and the largest file. The two thresholds are distinct: 300 is the per-file comprehension target; 500 marks a file large enough to warrant splitting.
 
 ### Step 2: Assess each category
 
@@ -51,6 +51,7 @@ Evaluate 15 categories. Load `references/category-definitions.md` and `reference
 - Architectural isolation (sandboxed execution, containerized components, WASM modules)
 - Separation of stable vs experimental services/components
 - Mechanically-enforced boundaries (custom linters, structural tests, dependency direction checks in CI)
+- Maintainability budgets (complexity, duplication and dead-code limits enforced in CI, ideally as ratchets)
 
 **2.2 Documentation**
 - README presence and completeness
@@ -63,29 +64,34 @@ Evaluate 15 categories. Load `references/category-definitions.md` and `reference
 - Test file count vs source file count (ratio)
 - Test isolation (unit vs integration separation)
 - Dependency injection or seam patterns
-- Mock/stub usage and quality
+- Test doubles confined to system boundaries; fixtures or factories for test data
+- Mutation testing on critical modules (coverage alone can be met by tests that assert nothing)
 
 **2.4 CI reliability**
 - CI config exists and is non-trivial
 - Number of distinct checks/jobs
 - Coverage reporting configured
-- Required/protected branch checks
-- Evidence of flakiness (retry configs, `flaky` labels)
+- Required checks on the default branch (rulesets or branch protection, read with `gh api`; mark "not inspectable" without access)
+- Flakiness handling: retries that hide flakes (`--reruns`, `jest.retryTimes`, CI `retry:`) count against reliability; flake reporting plus a tracked quarantine list counts for it
+- Verdict integrity: no failure masks on required steps (`continue-on-error`, `allow_failure`, `|| true`); merge queue (`on: merge_group`) or branches required up to date before merge
 - Shift-left checks present (pre-commit hooks, focused test scripts, watch mode configs)
-- Test impact analysis (run only affected tests: pytest-testmon, Jest `--onlyChanged`, Launchable) — keeps feedback fast as agent-generated test volume grows
+- Test impact analysis (run only affected tests: pytest-testmon, Jest `--onlyChanged`, CloudBees Smart Tests) — keeps feedback fast as agent-generated test volume grows
 
 **2.5 Typing strength**
 - Type annotations coverage
-- Strict mode enabled (e.g., `strict: true` in tsconfig, `--strict` in mypy)
+- Strict mode enabled (TypeScript `strict`, on by default from 6.0; `strict = true` in mypy; `typeCheckingMode = "strict"` in pyright; NullAway at error level; C# nullable context)
 - Absence of escape hatches (`any`, `type: ignore`, `as unknown`)
 - Typed API boundaries (request/response types)
+- Domain invariants in types: newtype or branded IDs and amounts, parse-at-the-boundary, states as typestate or discriminated unions
 
 **2.6 Deterministic environment and deployment**
 - Reproducible environment (Docker, Nix, devcontainer, mise)
 - Seed data or fixtures for local development
+- Local stand-ins for external services (emulators, record/replay stubs, vendor sandboxes) so integration tests run inside the agent sandbox without production credentials
 - Environment template (`.env.example`, `.env.template`)
-- Single-command setup documented
-- Infrastructure as Code (AWS CDK, Terraform, Pulumi, CloudFormation, Bicep)
+- Single-command setup documented; unattended agents get the same environment (agent setup file or devcontainer installs dependencies and runs the test command)
+- Infrastructure as Code (AWS CDK, Terraform/OpenTofu, Pulumi, CloudFormation, Bicep, Kubernetes manifests or Helm)
+- IaC tested (module tests, policy rules, manifest validation; `cdk synth` or `terraform plan` alone is validation, not a test)
 - Deployment codified in version control (not manually provisioned)
 
 **2.7 Architecture decisions**
@@ -102,17 +108,17 @@ Load `references/spec-first-artifacts.md` for the spec-first checklist, scoring 
 - Schemas (JSON Schema, protobuf, OpenAPI, GraphQL SDL)
 - Contracts (pre/postconditions, invariants, assertions)
 - Property-based tests
-- Formal specifications (TLA+, Alloy)
-- Configuration schemas with validation
-- Executable acceptance criteria (EARS-style requirements turned into Gherkin/BDD scenarios)
-- **Spec-first artifacts**: stable requirement IDs (`REQ-*.md`, `spec/requirements/`), Gherkin scenario per active requirement, pure core separated from IO/adapters, determinism ports where simulation applies
+- Formal specifications and proofs (TLA+, Alloy, Dafny, Lean or Rocq projects, verifier annotations such as Kani harnesses)
+- Executable acceptance criteria (EARS-style requirements turned into Gherkin/BDD scenarios, or property tests linked to the criterion they check)
+- **Spec-first artifacts**: stable requirement IDs (`REQ-*.md`, `spec/requirements/`, or a spec-driven toolkit layout: `.kiro/specs/`, `specs/*/spec.md`, `openspec/specs/`), executable criterion per active requirement, pure core separated from IO/adapters, determinism ports where simulation applies
+- Requirement quality and lifecycle: criteria in a constrained syntax with no open questions; specs updated when the governed behavior changes — load `references/requirement-quality.md`
 - Requirement traceability — guards against intent drift. File-based signals (requirement dirs, tests tagging requirement IDs, a requirement-coverage report) are found with Glob/Grep; the PR→issue link signal lives in git history, so check it with `git log` (closing keywords like `Closes #123`, bare `#123`, or tracker keys). If git history is unavailable, mark the PR-link signal "not inspectable" rather than scoring it absent.
 - Regenerative readiness (components definable by specs/tests, rebuildable without loss)
 
 Apply the **cap rule** from spec-first-artifacts when scoring: strong schemas/property tests without requirement files or executable criteria → cap 2.8 at 60.
 
 **2.9 Progressive context disclosure**
-- AGENTS.md or equivalent agent-specific context file
+- Agent instruction file in any harness format, with no shadowed or contradictory copies (`references/agent-surfaces.md`)
 - Layered documentation (root README -> CONTRIBUTING -> per-folder READMEs)
 - Cross-links between documents
 - Clear entry point for newcomers (human or agent)
@@ -129,7 +135,7 @@ Apply the **cap rule** from spec-first-artifacts when scoring: strong schemas/pr
 - Consistent naming across modules (same concept = same term)
 - No synonyms for the same abstraction (handler/processor/manager)
 - Predictable file patterns (same structure in each module)
-- Retrieval-friendly organization (clear headings, structured docs)
+- One canonical way to build, test and deploy (a single command each)
 
 **2.12 Failure mode legibility**
 - No swallowed exceptions or silent fallbacks
@@ -137,16 +143,19 @@ Apply the **cap rule** from spec-first-artifacts when scoring: strong schemas/pr
 - Failures are loud and early (fail-fast patterns)
 - Logging is structured and actionable
 - Lint/CI error messages contain agent-targeted remediation instructions (what to fix, not just what failed)
+- Machine-readable check output (JUnit XML, SARIF, coverage reports) stored per run
 
 **2.13 Feedforward surfaces**
 
 Load `references/feedforward-surfaces.md` for detailed scoring signals.
 
-- Instruction files with project-specific rules (CLAUDE.md, AGENTS.md) — count actionable rules
+- Instruction files: verified commands, non-inferable project rules, no configuration smells — load `references/instruction-file-quality.md`; do not score by rule count
 - Strict type checking with few escape hatches
 - Module boundary enforcement via linter or structural tests
 - Pre-commit hooks running type checker + linter + formatter per-file
-- Non-bypassable hooks (agent config denies `--no-verify`; branch protection enforces checks server-side)
+- Non-bypassable hooks (agent config denies `--no-verify`; the server-side required checks are scored once, under 2.4)
+- Agent containment: a boundary enforced outside the model (OS sandbox or isolated runner, deny rules, pre-tool hooks that can deny); report its level (0-3) from `references/agent-containment.md`
+- Prohibitions written in instruction files are backed by an enforced control (permission rule, sandbox, hook, linter, CI check)
 - Templates and generators for common file patterns
 - Security scanners in pre-commit or per-file hooks
 
@@ -154,12 +163,12 @@ Load `references/feedforward-surfaces.md` for detailed scoring signals.
 
 Load `references/compound-engineering.md` and `references/workflow-artifacts.md` for detailed scoring signals.
 
-- Instruction file with evidence of iterative growth (>10 rules, recently updated)
+- Instruction file maintained from corrections (rules added after mistakes, obsolete rules removed, named paths and commands still resolve)
 - Custom skills or packaged workflows for repeated tasks
 - Workflow artifact directories (plans, specs, design, review notes) with recent, feature-scoped content
 - Hooks that enforce conventions discovered through past mistakes
 - Tests encoding past bugs as regression checks
-- Evidence of maintenance (recent updates, hooks matching current tooling)
+- Evidence of maintenance (instruction files reviewed when tooling changes, hooks matching current tooling)
 - Durable surfaces exist where lessons can land (not just ephemeral chat/PR comments)
 
 **2.15 Context engineering friendliness**
@@ -188,22 +197,34 @@ Use the category weights from the scoring rubric to compute a weighted average (
 
 ### Step 5: Determine autonomy level
 
-Load `references/autonomy-levels.md` and map the overall score to L0-L5.
+Load `references/autonomy-levels.md` and map the overall score to L0-L5. Then apply every rule in its
+**Caps and prerequisites** table, in order, and name each one that fired in the report:
 
-If category **2.8 Machine-readable intent** is below 51 or spec-first artifacts are absent (no
-requirement files, no executable acceptance criteria per `references/spec-first-artifacts.md`), apply
-the autonomy **cap rule**: recommended level must not exceed **L3** regardless of weighted score.
-Note spec-first gaps in blockers.
+- **2.8 Machine-readable intent** below 51, or spec-first artifacts absent (no requirement files and
+  no executable acceptance criteria per `references/spec-first-artifacts.md`): at most **L3**.
+- **2.3 Testable boundaries** below 51: at most **L3**.
+- Oracle strength unknown: recommend the lower adjacent level. If a `verification-report.md` exists
+  in the codebase, read its Missing Oracles section first.
+- Score 91+ but an L5 hard prerequisite is missing: recommend **L4**.
+
+Containment (`references/agent-containment.md`) never raises or lowers the level: record its level
+and evidence. No in-repo containment config is "not inspectable", not absent.
 
 ### Step 6: Identify blockers
 
 For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories.
 
+Always list: each cap that fired in Step 5 and the gap behind it; each missing L5 hard prerequisite;
+and, when the recommended level is L3 or higher, containment below level 2 or not inspectable (a
+blocker for unattended operation, L4+).
+
 ### Step 7: Assess collaboration effectiveness
 
-Load `references/collaboration-metrics.md`. Estimate or mark "not measured" for first-pass
-acceptance, iteration cycles per task, and post-merge rework. Note infrastructure enablers
-(PR templates, labels, review rubrics, learning docs). Produce 2-4 recommendations to start
+Load `references/collaboration-metrics.md`. Identify the agent cohort from explicit markers (author,
+branch prefix, co-author trailer, disclosure) before measuring; never infer authorship from style.
+Measure, estimate or mark "not measured" for first-pass acceptance, iteration cycles per task, and
+post-merge rework. Note infrastructure enablers (PR templates with evidence and owner fields, issue
+forms, labels, PR size bound, review rubrics, learning docs). Produce 2-4 recommendations to start
 or improve tracking aligned with the recommended autonomy level. Apply the **Alignment note**
 from `references/autonomy-levels.md` when collaboration signals and score diverge.
 
@@ -225,6 +246,11 @@ collaboration tracking from the hinge repo-enabler table.
 
 ### Step 9: Write the report
 
-Write `readiness-report.md` in the codebase root. Load `references/report-template.md` for the
-required sections and tables. Write the **Alignment note** under **Collaboration effectiveness**
-after completing Step 7.
+Load `references/report-template.md` for the required sections and tables. Write `readiness-report.md`
+in the codebase root with the file-write tool, not a shell redirect (the report validator only sees
+file-write events, and it does not run in every client). Write the **Alignment note** under
+**Collaboration effectiveness** after completing Step 7.
+
+Then re-read the file and confirm: the seven H2 headings exactly as in the template, a
+`**Score: N/100**` line, a `**Level: L0-L5 …**` line, and all 15 category rows. Fix and rewrite if
+anything is missing.

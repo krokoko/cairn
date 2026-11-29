@@ -40,7 +40,7 @@
 ### 76-100: Excellent, systematic
 
 - Comprehensive, consistent, enforced by tooling or policy
-- Example (testing): High coverage, property tests for key invariants, required CI checks
+- Example (testing): High coverage backed by mutation testing on critical modules, property tests for key invariants, required CI checks
 
 ## Score calculation
 

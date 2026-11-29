@@ -14,11 +14,11 @@ sessions.
 
 | Surface | Purpose | Where to find it |
 |---------|---------|------------------|
-| Instruction files | Rules: "always do X" / "never do Y" | `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.cursor/rules/` |
-| Skills | Packaged workflows for repeatable tasks | `.claude/skills/`, agent skill directories |
-| Hooks | Deterministic gates that enforce lessons automatically | `.husky/`, `lefthook.yml`, `.pre-commit-config.yaml`, agent hook configs |
-| Subagent configs | Specialized review lenses for recurring concerns | Agent team configs, specialized reviewer configs |
-| Tests and evals | Executable contracts that fail if critical behaviors regress | Test suites, eval directories, benchmark configs |
+| Instruction files | Rules: "always do X" / "never do Y" | All formats listed in `agent-surfaces.md` |
+| Skills | Packaged workflows for repeatable tasks | `.claude/skills/`, `.agents/skills/` and the other skill directories in `agent-surfaces.md` |
+| Hooks | Deterministic gates that enforce lessons automatically | `.husky/`, `lefthook.yml`, `.pre-commit-config.yaml`, agent hook configs (`agent-surfaces.md`) |
+| Subagent configs | Specialized review lenses for recurring concerns | `.claude/agents/` or the harness equivalent |
+| Tests and evals | Executable contracts that fail if critical behaviors regress | Test suites; `evals/` directories; Harbor task dirs (`task.toml`, `instruction.md`, `tests/test.sh`); `inspect_ai` in dependencies; `promptfooconfig.yaml` |
 
 ## Workflow artifacts (feature-scoped context)
 
@@ -31,11 +31,11 @@ live in-repo—not only in chat or issue comments.
 ## Scoring signals
 
 ### Strong compound readiness (score 76-100)
-- Instruction file with >10 project-specific rules showing iterative growth
+- Instruction file whose rules trace to past corrections; obsolete rules pruned
 - Custom skills or workflows for repeated tasks (code generation, review, deployment)
 - Hooks enforce conventions discovered through past mistakes
 - Tests encode past bugs as regression checks
-- Evidence of recent updates to instruction files (growing, not stale)
+- Evidence of instruction-file maintenance (rules added and removed; growth alone is not evidence)
 - Workflow artifact dirs present with recent feature-scoped docs (see `workflow-artifacts.md`)
 - First-pass acceptance rate tracked or improvable (see `collaboration-metrics.md`)
 
@@ -77,9 +77,10 @@ Convention → Hook → Convention enforced automatically
 
 Codified knowledge rots. Rules contradict, skills become stale, hooks block forgotten
 requirements. Compound readiness includes evidence of maintenance:
-- Instruction files updated within last 30 days (not stale)
+- Instruction files reviewed when tooling or structure changes; they name no missing path or command (a recent timestamp alone is not maintenance)
 - Hooks that match current tooling (not broken or bypassed)
 - Tests that still test relevant behavior (not testing removed features)
+- Third-party skills and plugins have a recorded source and version and are reviewed like dependencies, script-bundling skills first
 
 ## The feedback flywheel metric
 

@@ -29,6 +29,7 @@ that humans might skip. Key mechanisms:
 
 - **Rules/AGENTS.md**: Reusable, context-aware guidance loaded automatically
 - **Hooks**: Pre-commit/post-tool scripts that block bad patterns deterministically
+- **Permission rules and sandboxes**: Agent-side controls that block an action before it happens, whatever the instructions say
 - **CI gates**: Required checks that produce binary pass/fail the agent can act on
 - **Templates**: Issue and PR templates that enforce structured information
 

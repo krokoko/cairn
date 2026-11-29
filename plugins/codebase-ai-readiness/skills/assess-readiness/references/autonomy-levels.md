@@ -47,17 +47,45 @@ Practical rules:
 - When oracle strength is unknown or unverified, recommend the **lower** adjacent level and flag
   oracle assessment as the blocker. Pair this with the verification plugin's oracle analysis.
 
+Oracle strength: **strong** = machine-checkable, deterministic and general (property checks,
+contracts, reference comparison); **weak** = hard-coded expectations nobody re-checks, or thresholds
+with no ground truth; **unknown** = not assessed.
+
+## Caps and prerequisites
+
+Apply after mapping the score, in this order. Name every rule that fired in the report.
+
+| Rule | Trigger | Effect |
+|------|---------|--------|
+| Spec-first cap | Machine-readable intent below 51, or no requirement files and no executable acceptance criteria | At most L3 |
+| Testable-boundaries cap | Testable boundaries below 51 | At most L3 |
+| Unknown oracle strength | No evidence of oracle strength on the changed surface | Lower adjacent level; oracle assessment is the blocker |
+| L5 hard prerequisites | Score 91+ but any prerequisite below is missing | L4; list each missing prerequisite under Blockers |
+| Containment | Recommended level L3+ and containment below level 2 or not inspectable (`agent-containment.md`) | No cap; blocker for unattended operation (L4+) |
+
+L5 hard prerequisites and where to look. Mark a row "not applicable" for libraries and CLIs with
+no deployment; mark it "not inspectable" when the evidence lives outside the repository.
+
+| Prerequisite | Repository evidence |
+|--------------|---------------------|
+| Executable specifications for critical behavior | Gherkin/BDD scenarios, contracts or schemas that run in CI (`spec-first-artifacts.md`) |
+| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle on them |
+| Staging or simulation environment | A deploy workflow to a pre-production environment; simulation or local stand-ins used by tests |
+| Telemetry that detects silent failures | Telemetry SDK (OpenTelemetry) plus alert rules or SLO definitions in the repository; domain-outcome metrics |
+| Progressive delivery with automated rollback | Rollout manifests or deploy config with automated analysis or alarms (Argo Rollouts, CodeDeploy); a feature-flag SDK |
+| Agent boundary outside the model's control | Containment level 3 (`agent-containment.md`) |
+
 ## Alignment note
 
 Include under **Collaboration effectiveness** when a mismatch is detected (otherwise omit or
 write "Aligned"):
 
 - **Practices ahead of codebase** — Collaboration infrastructure is strong (PR template/labels,
-  agent review rubric, multiple project-local agent skills in `.claude/skills/` or equivalent) or
+  agent review rubric, multiple project-local agent skills) or
   estimated first-pass acceptance is high, but the score maps to L1–L2: warn that agent usage may
   outpace merge safety; prioritize verification, types, and CI before raising autonomy.
 - **Codebase ahead of practices** — Score maps to L3+ but collaboration infrastructure is absent
   and workflow artifacts are missing: warn that raising agent autonomy without shared context
-  will increase iteration cycles; prioritize `AGENTS.md`, plans dir, and collaboration tracking.
+  will increase iteration cycles; prioritize an instruction file, plans dir, and collaboration tracking.
 
 Do not infer org-wide maturity levels — only repo-observable signals.
