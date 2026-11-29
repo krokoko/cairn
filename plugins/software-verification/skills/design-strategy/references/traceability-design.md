@@ -8,9 +8,9 @@ pipeline enforces, rather than a spreadsheet maintained by hand. Load
 
 | Current level | Recommended next step | Tools / mechanism |
 |---------------|----------------------|-------------------|
-| 0 (intent in chat only) | Capture requirements as files with stable IDs | `docs/requirements/`, EARS statements, issue templates |
-| 1 (PR↔issue only) | Make acceptance criteria executable | Gherkin + Cucumber/Behave/SpecFlow; tag scenarios with requirement IDs |
-| 2 (executable criteria) | Generate a requirement-coverage report in CI | Map criterion IDs → tests; fail build on uncovered criterion |
+| 0 (intent in chat only) | Capture requirements as files with stable IDs | `docs/requirements/`, EARS statements, issue templates; check them (EARS syntax, no open questions) before linking tests |
+| 1 (PR↔issue only) | Make acceptance criteria executable | Gherkin + Cucumber/Behave/Reqnroll with scenarios tagged by requirement ID; or one property-based test per EARS criterion, tagged with the criterion ID (not every criterion maps to a property) |
+| 2 (executable criteria) | Generate a requirement-coverage report in CI | Map criterion IDs → tests; fail build on uncovered criterion. Use the trace tool already in the repo, or adopt one (OpenFastTrace for tags in code comments, any language; Sphinx-Needs where docs are built with Sphinx), before writing a custom script |
 | 3 (living RTM) | Enforce bidirectional check at the gate | Block merge on untraced code or uncovered requirement |
 
 ## Linking conventions
@@ -20,6 +20,17 @@ pipeline enforces, rather than a spreadsheet maintained by hand. Load
   test name prefix, or a `traceability:` annotation). A convention a script can parse beats prose.
 - **Code → requirement**: PR body references the issue; commit trailer (`Refs: REQ-123`) for durability.
 - **Result**: CI publishes which criteria passed, surfacing the full chain per run.
+
+## Security requirements are requirements
+
+Functional specs rarely state abuse cases, so a change can satisfy every criterion and still ship an
+injection or authorization flaw. For web and API components rated High or Critical:
+
+| Gap | Recommendation |
+|-----|----------------|
+| No security criteria in the spec | Adopt the applicable OWASP ASVS 5.0 requirements as requirement IDs (`v5.0.0-<chapter>.<section>.<requirement>`, e.g. `v5.0.0-1.2.5`); pick the ASVS level (1-3) by criticality |
+| Security criteria exist but are untested | Tag tests with the ASVS ID so the requirement-coverage gate reports uncovered security requirements |
+| Scanner or review finding with no requirement | Map the finding class (OWASP Top 10 category, CWE) to a requirement, so the rule is specified and tested, not only patched |
 
 ## Pipeline enforcement (the gate)
 

@@ -32,7 +32,7 @@ explicit opt-out**. Never silently skip.
 | Signal on disk | Mandatory gate behavior |
 |----------------|-------------------------|
 | Requirement with `(verified=kani\|proptest\|tla\|dst)` marker | Matching proof/test/spec must exist and run in verify-quick or CI |
-| TLA+ / Alloy module with invariants | Model checker runs; each invariant has a known-violating mutation the checker must catch |
+| TLA+ / Alloy / Quint / P model with invariants | Model checker runs; each invariant has a known-violating mutation the checker must catch |
 | FSM `next()` source declared in config | Spec sync check + regenerated formal artifact in gate path |
 | Secret scanner config present | Non-empty ruleset; empty config = fail (not pass) |
 | Coverage threshold configured | Mutation testing or equivalent on verified core (coverage alone is insufficient) |
@@ -57,7 +57,9 @@ Worse than no gate: a gate that **manufactures confidence**. Common vacuous patt
 tool must reject. If the mutation passes, the gate is toothless — fail the meta-gate, not the product.
 
 Load `../../detect-ai-smells/references/detection-patterns-gates-formal.md` (AI011) for formal-spec vacuity
-detection patterns.
+detection patterns. Load `gate-design-patterns-integrity.md` for further anti-patterns (report-only,
+write-only evidence, stale-base, retry-masked, approval theater, agent-writable oracle), further
+presence ⇒ mandatory signals and vacuous gates, and the probes that show a gate can fire.
 
 ## Enforcement integrity (agents route around blockers)
 
@@ -69,11 +71,13 @@ not a guardrail. Harden enforcement in layers:
 |-------|-----------|-------------|
 | Agent hooks (post-write) | Run tools after each edit; feed output back | High — agent controls its own loop |
 | Pre-commit hooks | Block commit until tools pass | Medium — `--no-verify` skips them |
-| Deny bypass commands | Agent tool config denies `.*git.*--no-verify.*` and similar | Low — agent cannot issue the command |
+| Deny bypass commands | Agent tool config denies `git commit --no-verify` and its variants (`-n`, `SKIP=`, `HUSKY=0`, `LEFTHOOK=0`, `core.hooksPath`) | Medium — argument patterns are fragile: an equivalent flag, a config override, a variable or a wrapper script slips past |
 | CI/CD + branch protection | Server-side checks; no merge unless all pass | Lowest — outside the agent's environment |
 
-The non-negotiable gate lives server-side (branch protection + required checks). Local hooks are
-for fast feedback; deny-listing bypass commands keeps the agent honest in between.
+The non-negotiable gate lives server-side (ruleset or branch protection + required checks). Local
+hooks are for fast feedback; deny-lists and hooks are advisory on their own. Further layers
+(pre-tool hooks, completion gates, OS sandbox, ownership of gate definitions) and the controls that
+keep the oracle out of the agent's reach are in `gate-design-patterns-integrity.md`.
 
 ## Gate positioning by risk class
 
@@ -83,6 +87,9 @@ for fast feedback; deny-listing bypass commands keeps the agent honest in betwee
 | Medium (business logic, APIs) | CI + agent review | Agent catches intent drift; human escalation on ambiguity |
 | High (payments, auth, data) | CI + agent review + human approval | Human judgment needed for blast radius |
 | Critical (safety, security, compliance) | CI + agent review + domain expert approval | Regulatory or safety obligation |
+
+Risk class comes from the component (criticality and blast radius) and is adjusted per change. Load
+`review-gate-design.md` for change-level tiering, agent-reviewer qualification and reviewed-obligation tags.
 
 ## Assessing current gate placement
 

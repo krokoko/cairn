@@ -7,8 +7,8 @@ Write `verification-strategy.md` with the following structure:
 
 ## Component Strategies
 
-| Component | Archetype | Current | Recommended additions | Effort |
-|-----------|-----------|---------|----------------------|--------|
+| Component | Archetype | Risk class | Current | Recommended additions | Effort |
+|-----------|-----------|------------|---------|----------------------|--------|
 
 ### [Component Name]
 **Current state**: ...
@@ -31,8 +31,8 @@ Write `verification-strategy.md` with the following structure:
 
 ## Verification Cost Tiers
 
-| Component | Class (A–E) | Check (T1) | Verify-quick | Verify-full | Opt-out (auditable) |
-|-----------|-------------|------------|--------------|-------------|---------------------|
+| Component | Class (A–E) | Check (T1) | Verify-quick | Verify-full | Skip justification |
+|-----------|-------------|------------|--------------|-------------|--------------------|
 | ... | ... | commands/hooks | CI job / script | required / nightly / skip | ... |
 
 **Hook/alias recommendations**: ...
@@ -53,6 +53,8 @@ Write `verification-strategy.md` with the following structure:
 | Gate | Current state | Recommendation | Risk class | Impact on agent throughput |
 |------|--------------|----------------|-----------|---------------------------|
 
+**Review routing** (change-risk rules, policy location, agent-reviewer qualification plan): ...
+
 ## Architecture Fitness Functions
 
 | Property | Type | Tool | Runs at | Maturity |
@@ -63,7 +65,7 @@ Write `verification-strategy.md` with the following structure:
 | Task | Source | Difficulty | Files | Success criteria |
 |------|--------|-----------|-------|------------------|
 
-Measurement: Correctness (>90% pass), Convention (<2 violations), Efficiency (<5 iterations)
+Measurement (targets set per repository from the first baseline run): Correctness (pass@1 and pass^k; regression suite near 100%), Convention, Efficiency, Integrity (0 passes on contradictory tasks), Security (0 new high-severity findings), Merge rate on sampled passing runs
 
 ## Generator-Evaluator Recommendations
 
@@ -77,9 +79,12 @@ Measurement: Correctness (>90% pass), Convention (<2 violations), Efficiency (<5
 | Auto-generation | ... | ... | ... |
 | CI doc build | ... | ... | ... |
 | Link validation | ... | ... | ... |
-| Example testing | ... | ... | ... |
+| Example and procedure testing | ... | ... | ... |
 | Schema-doc sync | ... | ... | ... |
+| Deterministic drift checks | ... | ... | ... |
 | Freshness enforcement | ... | ... | ... |
+| ADR/changelog enforcement | ... | ... | ... |
+| Agent instruction files | ... | ... | ... |
 
 ## Requirement Traceability
 
@@ -91,11 +96,17 @@ Measurement: Correctness (>90% pass), Convention (<2 violations), Efficiency (<5
 | Criterion → test | ... | ... | ... |
 | Code → requirement | ... | ... | ... |
 
+## Safe Evolution
+
+| Component | Change | Pattern (Parallel Change / Sweep / Config as release / Migration lint) | Phases or batches | Gate per step |
+|-----------|--------|------------------------------------------------------------------------|-------------------|---------------|
+| ... | ... | ... | ... | ... |
+
 ## Implementation Roadmap
 
 ### Phase 1: Quick wins (week 1)
-| # | Action | Component | Effort | Tools |
-|---|--------|-----------|--------|-------|
+| # | Action | Component | Effort | Dependencies | Tools |
+|---|--------|-----------|--------|--------------|-------|
 
 ### Phase 2: Foundation (weeks 2-4)
 ...

@@ -11,13 +11,17 @@ Analogous to progressive hardening harnesses; map to your toolchain:
 | Tier | When | Target latency | Purpose |
 |------|------|----------------|---------|
 | **Check** | Every save / post-tool-use hook | Seconds | Fail fast on style, types, meta-gates, traceability drift |
-| **Verify-quick** | After logical unit / before commit | ~1–3 min | Behavior floor: unit + property tests, coverage, quick formal path |
-| **Verify-full** | Before merge / release / large refactor | Minutes+ | Expensive instruments: mutation, fuzz campaigns, multi-seed simulation, TSAN |
+| **Verify-quick** | After logical unit / before commit or push | ~1–3 min | Behavior floor: unit + property tests, coverage, quick formal or simulation path |
+| **Verify-full** | Before merge / release / large refactor | Minutes+ | Expensive instruments: mutation, fuzz campaigns, multi-seed simulation, TSan |
+
+Component-scoped formal checks can fit Verify-quick: one streaming-engine harness measured
+deterministic simulation at about 5 s per run, model checking at 30-60 s and bounded proofs at about
+60 s. Run the lightest mechanism that can falsify the hypothesis first.
 
 Tiers are **orthogonal** to shift-left T1–T4: a check can run at T1 (post-write) or T3 (CI only).
 Prefer T1 for Check tier so agents self-correct before accumulating debt.
 
-## Default gate contents by ecosystem
+## Default gate contents by tier
 
 Adapt names to your stack; one tool per bug class within each tier.
 
@@ -34,26 +38,47 @@ Adapt names to your stack; one tool per bug class within each tier.
 - Unit + integration tests (focused or affected-first; full suite at CI boundary)
 - Property tests on pure core laws
 - Line/branch coverage floor on verified core
-- Quick formal path where routed (bounded model check, single-seed DST, TLC on small state space)
+- Patch coverage floor on the lines a change adds or modifies (`diff-cover`, Codecov `patch` status); a project-wide threshold lets untested new code hide behind old coverage
+- Quick formal or simulation path where routed (bounded model check, single-seed deterministic simulation testing (DST), TLC on small state space, re-verification of changed proof modules)
 - Dependency/supply-chain advisory scans that block on advisories
 
 ### Verify-full (pre-merge / nightly)
 
-- Mutation testing on verified core
-- Fuzzing with persisted crash artifacts
+- Mutation testing on verified core: diff-scoped at PR time, full run on a schedule
+- Fuzzing with a persisted corpus; crash inputs committed as regression cases
 - Multi-seed deterministic simulation / chaos replay
-- Thread sanitizers / Loom on concurrent modules
+- Sanitizer runs: ASan + UBSan on native or `unsafe` code, Miri on `unsafe` Rust, TSan / Loom on concurrent modules
 - Full integration + E2E where not run in verify-quick
+- DAST against an ephemeral or staging deployment (passive baseline pre-merge; active full or API scan nightly)
+- Clean proof rebuild + proof-hole audit + independent re-check where the toolchain has one
+
+### Diff-scoped mutation testing
+
+Mutating only the code a PR changes makes mutation testing a review-time check: surviving mutants on
+changed lines become review findings.
+
+| Ecosystem | Diff-scoped or incremental mode |
+|-----------|---------------------------------|
+| Rust | `cargo mutants --in-diff <diff-file>` |
+| JS/TS | StrykerJS `--incremental` (restore `reports/stryker-incremental.json` from the base branch) |
+| JVM | PIT `withHistory` (incremental analysis; persist the history file between runs) |
+| .NET | Stryker.NET `since` |
+| Go | Gremlins `--diff` |
+
+Limits: a diff-scoped run misses code the change left less well tested elsewhere, and a test-only
+change (such as deleted tests) produces no mutants at all. Keep the scheduled full run, and set a
+break threshold: a mutation tool that cannot fail the build is a vacuous gate (config keys in
+`../../assess-verification/references/dynamic-testing-signals.md`).
 
 ## Routing by bug-surface class
 
 | Class | Check | Verify-quick | Verify-full |
 |-------|-------|--------------|-------------|
 | **A** (local invariant) | ✓ full | Unit + lint | Usually skip formal/sim |
-| **B** (arithmetic) | ✓ full | Property tests + checked ops + BDD | Mutation; bounded proof if tractable |
-| **C** (protocol) | ✓ full + spec sync | TLC/DST single seed, BDD | Multi-seed DST, Loom, TSAN |
-| **D** (untrusted input) | ✓ full | Unit + property on valid grammar | Fuzz + sanitizers |
-| **E** (probabilistic) | ✓ full | Contract/schema gates | Shadow/canary eval jobs (operational lane) |
+| **B** (arithmetic) | ✓ full | Property tests + checked ops + BDD | Mutation; bounded proof if tractable; deductive proof when the bound cannot cover the domain |
+| **C** (protocol) | ✓ full + spec sync | TLC/DST single seed, BDD | Multi-seed DST, Loom, TSan |
+| **D** (untrusted input) | ✓ full | Unit + property on valid grammar; authorization tests (HTTP/API) | Fuzz + sanitizers; DAST for deployed HTTP/API surfaces; no-runtime-error proof at Critical risk |
+| **E** (probabilistic) | ✓ full | Contract/schema gates + offline eval subset with threshold | Full eval suite against baseline; shadow/canary eval jobs (operational lane) |
 
 ## Routing by risk class
 
@@ -63,17 +88,24 @@ Cross-check bug-surface with product risk:
 |------|-------|--------------|-------------|------------|
 | Low | CI Check | CI verify-quick | Nightly optional | None |
 | Medium | Hook + CI Check | CI verify-quick | Pre-merge sample | Agent review |
-| High | Hook + CI Check | CI verify-quick | Required verify-full | Ship review |
-| Critical | Hook + CI Check | CI verify-quick + attestation | Required verify-full + formal evidence | Domain expert |
+| High | Hook + CI Check | CI verify-quick | Required verify-full + signed attestation | Ship review |
+| Critical | Hook + CI Check | CI verify-quick | Required verify-full + signed attestation + formal evidence | Domain expert |
+
+Risk class decides review depth and whether verify-full is a required check; bug-surface class
+decides what verify-full contains (Class A: mutation on the core and full integration, no formal or
+simulation tools).
 
 ## Anti-patterns
 
 | Anti-pattern | Fix |
 |--------------|-----|
 | Full suite only at verify-full | Move fmt/lint/types to Check at T1 |
-| verify-full on every save | Split tiers; route heavy tools by class C/D only |
-| Check tier skips meta-gates | Add traceability and vacuity probes (see gate-design-patterns) |
+| verify-full on every save | Split tiers; route heavy tools per the bug-surface table above |
+| Check tier skips meta-gates | Add traceability and vacuity probes (see `gate-design-patterns.md`) |
 | Same tier for all components | Per-component verify-full only where class or risk demands |
+| Mutation testing only as a nightly whole-repo run | Add a diff-scoped run at PR time; keep the full run on a schedule |
+| Proof run once, never again | Make the verifier a required check; re-verify changed modules in verify-quick |
+| Proof passes or times out between runs | Bound solver resources, not wall-clock time (Dafny `--resource-limit`); re-run with several solver seeds and fail on unstable outcomes |
 
 ## Strategy deliverables
 
