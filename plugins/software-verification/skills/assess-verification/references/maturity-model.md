@@ -25,28 +25,39 @@
 
 ### Tier 2 indicators
 - CI pipeline runs tests on every PR
-- Required checks block merge on failure
-- Flake rate < 5%
+- Required checks block merge on failure and, once merges are frequent, test the merge result (strict base or merge queue)
+- Flake rate < 5%, estimated from run history; flakes are surfaced and quarantined with an owner, not hidden by suite-wide retries (`gate-integrity.md`)
 - Coverage is measured (not necessarily enforced)
 
 ### Tier 3 indicators
 - Property-based tests exist (Hypothesis, fast-check, proptest)
-- OR fuzzing harness exists with meaningful coverage
-- Schemas or contracts enforce interface correctness
+- OR a fuzzing harness that runs per PR or on a schedule with a persisted corpus (a harness no job runs is Tier 1 capability, not Tier 3 evidence)
+- Schemas or contracts enforce interface correctness, and contracts execute in the CI test run (a consumer contract counts only when the provider verifies it in CI)
+- Stronger signal: stateful components tested against an executable reference model (stateful property tests)
 - Type checking in strict mode
 
 ### Tier 4 indicators
 - Formal specification exists for at least one critical component
-- Model checking or bounded verification has been applied
-- Runtime verification or production monitors check invariants
-- Shadow testing or canary analysis used for deployments
+- Model checking, bounded verification or deductive proof **runs in CI** (required check or scheduled verify-full job) and passes **Qualifying formal evidence** in `formal-evidence.md`
+- Runtime verification or production monitors check invariants; deployed services have SLOs on user-facing paths with burn-rate alerts (not applicable to libraries)
+- Shadow testing or canary analysis used for deployments, with pass/fail decided by automated metric analysis against stated thresholds (a traffic split advanced by hand and watched on a dashboard does not count)
 
 ### Tier 5 indicators
 - All critical paths have machine-checkable specifications
 - Verification evidence is structured and feeds deployment decisions
 - Replay labels capture historical behavior for regression
 - Automated promotion/rollback based on evidence thresholds
+- For deployed services, a written error-budget policy gates releases (budget spent: only fixes ship until the service is back within its SLO), and each incident review adds a check, test or tighter objective
 - Human review is exception-based, not routine-based
+
+## Scoring rule
+
+- Tiers are cumulative: a tier is met when all its applicable indicators hold and every lower tier is met.
+- Tier 3 reads: (property tests or fuzzing) and boundary schemas or contracts, plus strict typing where the language has a strict mode.
+- Overall tier = the lowest tier among High-criticality components (among all components when none is High). A component already at what its bug-surface class routes to (`bug-surface-routing.md`: Class A at its mandatory floor with no identified gap; Class E with its mandatory floor met) keeps its own tier but is left out of that minimum, unless no other component would remain.
+- Count an operational method only when it is gating (`operational-signals.md`) and a formal artifact only when it qualifies (`formal-evidence.md`).
+- Read required checks with the branch-rule probes in `gate-integrity.md` and flake rate from CI run history. When access is missing, record the indicator as "not inspectable": it neither meets nor fails its tier and is never reported as holding. Score the tier on the indicators you could inspect and mark it provisional, in the component row and on the Overall tier line, naming each unread indicator (for example `2/5 — Reliable (provisional: required checks and flake rate not inspectable)`).
+- An indicator that does not apply (SLOs for a library) is skipped, not failed.
 
 ## Agentic test pyramid
 

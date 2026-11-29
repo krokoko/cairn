@@ -42,7 +42,7 @@ git log --diff-filter=A --numstat -50
 
 ```bash
 # Files created with >300 lines in first commit (generated, not evolved)
-git log --diff-filter=A --numstat | awk '$1 > 300 { print $3 }'
+git log --diff-filter=A --numstat --format= | awk '$1 ~ /^[0-9]+$/ && $1 > 300 { print $3 }'
 ```
 
 ## PR-Level Signals (when available)
@@ -52,14 +52,19 @@ git log --diff-filter=A --numstat | awk '$1 > 300 { print $3 }'
 gh pr list --state merged --limit 20 --json body
 
 # PRs with no linked issue (missing traceability)
-gh pr list --state merged --limit 20 --json number,title,body | \
-  jq '[.[] | select(.body | test("(close[sd]?|fix(e[sd])?|resolve[sd]?)\\s+#"; "i") | not)]'
+gh pr list --state merged --limit 20 --json number,closingIssuesReferences \
+  --jq '[.[] | select(.closingIssuesReferences | length == 0) | .number]'
 
-# PRs with 0 review comments touching >5 files
-gh pr list --state merged --limit 20 --json comments,files
+# PRs with no review touching >5 files
+gh pr list --state merged --limit 20 --json number,changedFiles,reviews \
+  --jq '[.[] | select(.changedFiles > 5 and (.reviews | length == 0)) | .number]'
 
-# PRs adding source with no test changes
-gh pr diff <number> --stat | # compare src vs test additions
+# PRs adding source with no test changes: compare source and test paths
+gh pr view <number> --json files --jq '.files[] | [.additions, .path] | @tsv'
+
+# PRs changing non-test source with no documentation change (doc co-change; report, do not score)
+gh pr list --state merged --limit 20 --json number,files | \
+  jq '[.[] | select(([.files[].path] | any(test("\\.(md|mdx|rst|adoc)$|^docs/")) | not) and ([.files[].path] | any(test("\\.(md|mdx|rst|adoc)$|^docs/|(^|/)tests?/|\\.(test|spec)\\.") | not)))] | length'
 ```
 
 ## Vibe-Coding Risk Score
@@ -73,9 +78,16 @@ gh pr diff <number> --stat | # compare src vs test additions
 | Large initial files | 1 | >300 lines on creation |
 | Empty PR descriptions | 2 | >50% of PRs |
 | PRs without linked issues | 3 | >50% of PRs missing issue reference |
-| Zero-comment PRs (>5 files) | 2 | Any occurrence |
+| Unreviewed PRs (>5 files) | 2 | Any occurrence |
 
 **Risk levels:**
 - **Low** (0-4 weighted points): Normal development patterns
 - **Medium** (5-10): Some signals present, recommend review process improvements
 - **High** (11+): Strong vibe-coding indicators, recommend immediate process changes
+
+Report the level and its points on the Vibe-coding risk line of the report. If git history or `gh`
+is unavailable, write "not inspectable" instead of a level.
+
+**Doc co-change** is reported, not scored: most changes need no doc update. When changes to API,
+CLI or config surface ship without docs, recommend a co-change rule scoped to those paths, not a
+blanket requirement.

@@ -7,11 +7,11 @@ independently and produces uniform evidence records.
 
 | Lane | What it checks | Key tools |
 |------|---------------|-----------|
-| Static | Pre-execution: types, linting, abstract interpretation | mypy, ESLint, clippy, Semgrep |
+| Static | Pre-execution: types, linting, boundary rules, dependency and IaC policy, abstract interpretation | mypy, ESLint, clippy, Semgrep |
 | Dynamic | Sampled execution: unit, integration, system, regression | pytest, Jest, go test |
 | Generative | Broad exploration: property tests, fuzzing, sanitizers | Hypothesis, libFuzzer, ASan |
 | Formal | Machine-checked: model checking, SMT, deductive proofs | TLA+/TLC, Kani, Dafny, Z3 |
-| Operational | Real-world: shadow, canary, chaos, runtime verification | Argo Rollouts, Chaos Monkey |
+| Operational | Real-world: shadow, canary, chaos, runtime verification | Argo Rollouts, Chaos Mesh |
 
 All lanes feed an **Evidence Store** and then a **Scoring and Policy Engine** that
 decides: may this merge, may this deploy, must a human approve?
@@ -25,7 +25,7 @@ stack cover the whole lifecycle? A sound base stack has **one rail in each of fo
 |------|----------|---------|---------|
 | Pre-merge | Before code lands | Logic/regression bugs | Property tests, unit tests, types |
 | Boundary | At interfaces | Integration/contract breaks | Contract tests, schema compatibility |
-| Production-proximate | Near/in production | What labs miss | Shadow, canary, replay, SLOs |
+| Production-proximate | Near/in production | What labs miss | Shadow, canary, replay, SLO burn-rate alerts, synthetic checks |
 | Evidence | After verdict | Unverifiable/untrusted delivery | Signed attestation (in-toto/SLSA) |
 
 Use this as a coverage checklist: a stack missing a rail has a blind spot regardless of how many
@@ -39,6 +39,11 @@ Sigstore/Cosign or GitHub artifact attestations). This lets downstream and cross
 trust *what ran, on which commit, with which verdict* without rerunning the harness. Attestation is
 evidence packaging — it proves the process happened, not that the output is semantically correct —
 so it complements oracles, never replaces them.
+
+Build provenance alone carries no verdict: for *which tests ran, with what result* or *did it
+pass policy* emit a test-result or verification-summary predicate (table in
+`../../assess-verification/references/evidence-formats.md`). An attestation nobody verifies is
+write-only evidence.
 
 ## Core interface schemas
 
@@ -55,7 +60,10 @@ assumptions. Keeps validation reproducible and attributable.
 ### Evidence record
 
 Method, tool, property, verdict, artifact hash, runtime, assumptions, links to
-trace/crash/proof. Lets policy engines reason over heterogeneous evidence.
+trace/crash/proof (prefer replayable artifacts: ITF trace, generated regression test). Lets policy
+engines reason over heterogeneous evidence. Formal-lane records add prover and solver versions, the
+axioms and assumptions relied on, trusted-base components (translator, extractor, external code),
+and the verdict of any independent re-check.
 
 ### Replay label
 
@@ -82,7 +90,7 @@ coverage indicators, solver timeouts.
 
 ### Operational equivalence
 Shadow mismatch rate, canary error-budget burn, latency/throughput deltas, rollback
-frequency, runtime-monitor violations.
+frequency, runtime-monitor violations, change fail rate, deployment rework rate.
 
 ### Harness health
 Label freshness, scenario coverage by segment, human override rate, evidence

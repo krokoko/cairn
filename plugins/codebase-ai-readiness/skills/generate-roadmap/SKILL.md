@@ -17,51 +17,56 @@ Produce a detailed, prioritized improvement plan to advance the codebase to the 
 
 ### Step 1: Load prior assessment
 
-Search for `readiness-report.md` in the codebase root. If it exists, read it and extract:
+Search for `readiness-report.md` in the codebase root; if it is not there, Glob for `**/readiness-report.md` (the assessment accepts a path argument), ask which one to use when several exist, and treat that report's directory as the codebase root. If a report exists, read it and extract:
 - Current overall score
 - Current autonomy level
 - Category scores
 - Existing blockers
 
-If no report exists, inform the user: "No readiness report found. Run `/assess-readiness` first to generate a baseline assessment."
+If no report exists, inform the user: "No readiness report found. Run `/assess-readiness` first to generate a baseline assessment." Then stop: do not build a roadmap without a baseline.
 
-Also extract from the report if present: workflow artifacts summary, compound engineering score,
-collaboration effectiveness recommendations, alignment note (if any).
+Also extract from the report: workflow artifacts summary, compound engineering score,
+collaboration effectiveness recommendations, alignment note (if any), every autonomy cap that fired,
+and the containment line. A report from an earlier plugin version has no containment line and a
+yes/no cap line: treat containment as "not recorded", read the cap from Blockers, and recommend
+re-running `/assess-readiness`.
 
 ### Step 2: Determine target level
 
 - If the user provided a target level argument (L1-L5), use that.
 - Otherwise, use the next level above the current level.
-- Load `references/level-transitions.md` for transition requirements.
+- If the current level is L5, or the target is at or below the current level, produce a maintenance
+  roadmap from the lowest-scoring categories instead of a transition plan.
+- Load `references/level-transitions.md` for transition requirements and category floors.
 - If **current level ≤ L2 and target level ≥ L3**, load `references/l2-to-l3-hinge.md` and add
   the **L2 → L3 hinge** section to the roadmap.
 
 ### Step 3: Identify gaps
 
-For each category, compare the current score to what is needed for the target level. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
+Compare the overall score to the lower bound of the target level's band, and each gating category to its floor ("Category floors" in `references/level-transitions.md`). State the overall gap and check that the planned impacts, weighted, close it. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
 
 If the report's alignment note indicates **codebase ahead of practices**, prioritize repo
 enablers from `references/l2-to-l3-hinge.md` and collaboration actions from
-`improvement-actions-agent.md`. If **practices ahead of codebase**, prioritize verification,
+`references/improvement-actions-agent.md`. If **practices ahead of codebase**, prioritize verification,
 types, CI, and testable-boundaries actions before expanding agent workflows.
 
 Focus on:
-- Categories that are below the threshold for the target level
+- Categories that are below the floor for the target level, and every cap or missing prerequisite the report names
 - Categories with the highest weight in the scoring rubric (testable boundaries, CI reliability, machine-readable intent, structure)
 - Quick wins: actions that have high impact relative to effort
 - Sequence actions according to the 5-phase model (semantics -> fast loop -> deep evidence -> reality loop -> human repositioning)
 
 ### Step 3b: Dual-track gaps (compound engineering and context)
 
-If compound engineering readiness or progressive context disclosure is below the threshold
-for the target level, load `references/workflow-and-surfaces.md`. Plan **paired** improvements:
+If compound engineering readiness or progressive context disclosure is below the floor for the
+target level, or workflow artifacts are absent, load `references/workflow-and-surfaces.md`. Plan **paired** improvements:
 Track A (CI, types, hooks, instruction files) and Track B (workflow artifact dirs, packaged
 skills for repeatable agent workflows). Do not recommend only infrastructure fixes when session
 context is absent.
 
 If the readiness report lacks collaboration metrics or marks them "not measured", add roadmap
-actions from `../assess-readiness/references/collaboration-metrics.md` (tracking, PR template,
-post-review rule updates).
+actions from the "Collaboration effectiveness" table of `references/improvement-actions-agent.md`
+(cohort identification, PR template fields, post-review rule updates).
 
 ### Step 4: Build the roadmap
 
@@ -70,7 +75,7 @@ For each recommended action, specify:
 - **Category**: Which assessment category it improves
 - **Effort**: Small (hours), Medium (days), Large (weeks)
 - **Impact**: Expected score improvement for the category
-- **Dependencies**: Other actions that should happen first
+- **Dependencies**: Other actions that should happen first (record them in the Details column)
 - **Details**: Specific files to create/modify, tools to install, configs to add
 
 Order actions by: (1) unblock the next level first, (2) alignment-driven priority when the
@@ -79,49 +84,9 @@ before dependent ones.
 
 ### Step 5: Write the roadmap
 
-Write a new `readiness-roadmap.md` file in the codebase root:
+Load `references/roadmap-template.md`. Write a new `readiness-roadmap.md` file in the codebase root
+with the file-write tool, not a shell redirect (the report validator only sees file-write events,
+and it does not run in every client).
 
-```markdown
-# AI Readiness Roadmap
-
-**Current level**: LX | **Target level**: LY | **Current score**: XX/100
-
-## Critical path (must-do for next level)
-
-| # | Action | Category | Effort | Impact | Details |
-|---|--------|----------|--------|--------|---------|
-| 1 | ... | ... | ... | ... | ... |
-
-## L2 → L3 hinge
-
-Include when current level ≤ L2 and target level ≥ L3. Split codebase critical path vs repo
-enablers. Load `references/l2-to-l3-hinge.md`.
-
-## Session infrastructure (dual track)
-
-Include this section when compound engineering or progressive context disclosure is below
-target. Pair one Track A action (durable surfaces / CI) with one Track B action (workflow
-artifacts or packaged skill) per row.
-
-| # | Track A (durable surfaces) | Track B (workflow artifacts / skills) | Effort | Impact |
-|---|----------------------------|---------------------------------------|--------|--------|
-| 1 | ... | ... | ... | ... |
-
-## Collaboration effectiveness
-
-| # | Action | Effort | Impact | Details |
-|---|--------|--------|--------|---------|
-| 1 | ... | ... | ... | ... |
-
-## High-impact improvements
-
-| # | Action | Category | Effort | Impact | Details |
-|---|--------|----------|--------|--------|---------|
-| 1 | ... | ... | ... | ... | ... |
-
-## Nice-to-have
-
-| # | Action | Category | Effort | Impact | Details |
-|---|--------|----------|--------|--------|---------|
-| 1 | ... | ... | ... | ... | ... |
-```
+Then re-read the file and confirm that the `## Critical path` and `## High-impact improvements`
+headings exist and that no bracketed instruction from the template is left. Fix and rewrite if not.

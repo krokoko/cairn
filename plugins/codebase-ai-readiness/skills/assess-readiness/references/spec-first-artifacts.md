@@ -10,35 +10,38 @@ Workflow order (not test-first TDD): **requirement → executable acceptance cri
 
 | Artifact | Where to look | Strong signal | Weak / absent |
 |----------|---------------|---------------|---------------|
-| **Stable requirement IDs** | `docs/requirements/`, `spec/requirements/`, `REQ-*.md` | EARS-style criteria with `id:` frontmatter | Requirements only in issues/chat |
-| **Executable acceptance criteria** | Gherkin `.feature`, tagged scenarios (`@REQ-123`) | Scenario per active requirement | Prose criteria with no executable test |
+| **Stable requirement IDs** | `docs/requirements/`, `spec/requirements/`, `REQ-*.md`; spec-driven layouts `.kiro/specs/`, `specs/*/spec.md`, `openspec/specs/` (see `requirement-quality.md`) | EARS-style criteria with `id:` frontmatter, or numbered/named requirements in a spec-driven layout | Requirements only in issues/chat |
+| **Executable acceptance criteria** | Gherkin `.feature`, tagged scenarios (`@REQ-123`); property tests tagged with a requirement or criterion ID | Scenario or linked property test per active requirement | Prose criteria with no executable test |
 | **Pure verified core** | IO-free domain crate/module separated from adapters | Core with no network/DB in same module as rules | Business logic mixed with HTTP/SQL |
 | **Determinism ports** | Clock/Rng/Id injection; bans on direct `now()` / thread RNG | Testable simulation hooks | Ambient time/random in domain code |
-| **Traceability links** | `implements_in`, test tags, traceability lock/report | Bidirectional REQ ↔ test ↔ code | PR-only linking |
+| **Traceability links** | Requirement-to-code keys in frontmatter (for example `implements_in:`), test tags, traceability lock/report | Bidirectional REQ ↔ test ↔ code | PR-only linking |
 | **Architecture decisions** | `spec/adr/`, `docs/adr/` tied to enforcement | ADR cites lint/fitness function | ADRs with no mechanical check |
-| **Formal spec (when concurrent)** | `*.tla`, FSM with generated sync | Model-check in CI or verify-quick | Hand-wavy "thread-safe" comments |
+| **Formal spec (when concurrent)** | `*.tla`, `*.qnt`, or a state-machine definition the spec is generated from | Model check runs in CI before merge | Hand-wavy "thread-safe" comments |
 
 ## Scoring rubric (for category 2.8)
 
-Add to Machine-readable intent score using these bands:
+Use these bands as the Machine-readable intent score (they replace the generic tiers for 2.8):
 
 | Score band | Spec-first profile |
 |------------|-------------------|
 | **0–25** | No requirement files; no executable criteria; logic entangled with IO |
 | **26–50** | Issues/README describe intent; some schemas; tests exist but untagged |
 | **51–75** | Requirement IDs + some Gherkin/BDD; partial traceability; core partly separable |
-| **76–100** | REQ files + scenario per requirement + traceability gate + pure core pattern (or justified exception documented in ADR) |
+| **76–100** | REQ files + scenario per requirement + traceability gate + pure core pattern (or justified exception documented in ADR) + specs kept current with the code (see "Spec lifecycle" in `requirement-quality.md`) |
 
 **Cap rule:** If category 2.8 raw signals look strong (schemas, property tests) but **no
 requirement files and no executable acceptance criteria**, cap 2.8 at **60** until spec-first
-artifacts exist — schemas alone do not prevent intent drift.
+artifacts exist — schemas alone do not prevent intent drift. The cap is an upper bound for the case
+where no band fits; it never raises a score. Requirement files in a spec-driven toolkit layout count
+as requirement files.
 
 ## Discovery commands
 
 ```bash
 # Requirement files with stable IDs
 find . -path './vendor' -prune -o -path './node_modules' -prune -o \
-  \( -name 'REQ-*.md' -o -path '*/requirements/*.md' \) -print 2>/dev/null | head -20
+  \( -name 'REQ-*.md' -o -path '*/requirements/*.md' \
+     -o -path '*/.kiro/specs/*/requirements.md' -o -path '*/specs/*/spec.md' \) -print 2>/dev/null | head -20
 
 # Executable acceptance (Gherkin)
 find . \( -name '*.feature' \) -not -path '*/node_modules/*' 2>/dev/null | head -20
@@ -56,7 +59,7 @@ grep -rn '@REQ-\|REQ-[0-9]\|traceability:' test/ tests/ spec/ 2>/dev/null | head
 | Spec-first level | Autonomy implication |
 |------------------|---------------------|
 | Absent | Cap recommended level at **L3** regardless of test volume (assess-readiness skill applies this cap) |
-| Partial (IDs, some BDD) | **L3** bounded iteration feasible on documented surfaces |
-| Systematic (REQ + scenario + traceability) | Unlocks **L4** when verification plugin confirms oracle strength |
+| Partial (IDs, some BDD) | **L3** bounded iteration feasible on documented surfaces (Partial does not cap by itself) |
+| Systematic (REQ + scenario + traceability) | No spec-first cap; **L4** and above also need the oracle rules in `autonomy-levels.md` to pass |
 
 Report spec-first findings under **Machine-readable intent** and in **Blockers** when capping autonomy.

@@ -10,6 +10,7 @@ This plugin reviews an existing codebase and evaluates it across 15 categories t
 - **Category breakdown** with per-category scores
 - **Recommended autonomy level** (L0-L5)
 - **Collaboration effectiveness** with optional **alignment note** when agent practices and codebase score diverge
+- **Workflow artifact summary** and the **containment** state agents would run in
 - **Blockers** preventing advancement to the next level
 - **Prioritized roadmap** of improvement actions
 
@@ -17,7 +18,7 @@ This plugin reviews an existing codebase and evaluates it across 15 categories t
 
 ### `/assess-readiness`
 
-Performs a full assessment of the codebase. Examines structure, documentation, tests, CI (including test impact analysis), typing, setup, architecture decisions, machine-readable intent (schemas, contracts, executable acceptance criteria, requirement traceability), progressive context disclosure, workflow artifacts, collaboration effectiveness metrics, hidden state, repository-scale reasoning, failure mode legibility, and feedforward surfaces (including non-bypassable hooks). Outputs `readiness-report.md` with an alignment note when practices and score diverge.
+Performs a full assessment of the codebase. Examines structure, documentation, tests, CI (including test impact analysis), typing, setup, architecture decisions, machine-readable intent (schemas, contracts, executable acceptance criteria, requirement traceability), progressive context disclosure, workflow artifacts, collaboration effectiveness metrics, hidden state, repository-scale reasoning, failure mode legibility, and feedforward surfaces (instruction-file quality, enforced prohibitions, agent containment, non-bypassable hooks). Outputs `readiness-report.md` with an alignment note when practices and score diverge.
 
 ### `/generate-roadmap`
 
@@ -28,21 +29,32 @@ Takes an existing readiness report and generates a detailed improvement plan to 
 | Category | What it measures |
 |----------|-----------------|
 | Structure and modularity | Directory organization, module boundaries, naming, architectural isolation |
-| Documentation | README, API docs, ADRs, changelogs |
-| Testable boundaries | Test coverage, isolation, fixtures |
-| CI reliability | Pipeline existence, check count, flakiness |
+| Documentation | README, API docs, changelogs |
+| Testable boundaries | Test-to-source ratio, isolation, seams and test doubles, mutation testing |
+| CI reliability | Pipeline existence, required checks, flakiness handling, verdict integrity |
 | Typing strength | Annotations, strict mode, escape hatches |
 | Deterministic environment and deployment | Containers, reproducible envs, seed data, Infrastructure as Code |
 | Architecture decisions | ADRs, design docs, ownership |
-| Machine-readable intent | Schemas, contracts, property tests, specs |
-| Progressive context disclosure | Agent context files, layered docs, cross-linking |
+| Machine-readable intent | Schemas, contracts, property tests, specs and their quality |
+| Progressive context disclosure | Instruction files, layered docs, cross-linking |
 | Hidden state and magic | Env var docs, config schemas, explicit defaults |
 | Repository-scale reasoning | Naming consistency, predictable patterns |
 | Failure mode legibility | Error handling, structured errors, fail-fast |
-| Feedforward surfaces | Instruction files, strict types, boundary linters, non-bypassable pre-commit hooks |
-| Compound engineering readiness | Iterative instruction growth, custom skills, workflow artifacts, regression-from-bugs |
+| Feedforward surfaces | Concise, current instruction files; strict types; boundary linters; non-bypassable pre-commit hooks; agent containment |
+| Compound engineering readiness | Instruction files maintained from corrections, custom skills, workflow artifacts, regression-from-bugs |
 | Context engineering friendliness | File size distribution, layered docs, retrieval-friendly naming |
+
+## Relationship to the Software Verification plugin
+
+This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings before recommending a level; without one it recommends one level lower unless it finds property, contract or reference checks, or gating mutation testing, on critical modules. The two work well together but can be used independently.
 
 ## Installation
 
-Install via the Cairn plugin marketplace in your AI agent (Claude Code, Codex, or Cursor).
+Install via the Cairn plugin marketplace in your AI agent (Claude Code, Codex, Cursor, Kiro, or any other Agent Plugins client). Per-client steps are in the [root README](../../README.md#getting-started). In Claude Code:
+
+```bash
+/plugin marketplace add krokoko/cairn
+/plugin install codebase-ai-readiness@cairn
+```
+
+The report validators are Claude Code hooks: a PostToolUse hook checks the structure of each report as it is written. Codex, Cursor and Kiro do not load hooks from an Agent Plugins package, so the validators do not run there; every skill therefore ends with its own self-check.

@@ -4,7 +4,7 @@ This document describes how to design plugins for the Cairn marketplace.
 
 ## Plugin philosophy
 
-Plugins are **declarative**. They consist of JSON manifests, Markdown skill definitions, shell scripts for hooks, and Markdown reference documents. There is no compilation step. The AI agent (Claude Code, Codex, Cursor) reads the skill instructions and uses its own capabilities to execute them.
+Plugins are **declarative**. They consist of JSON manifests, Markdown skill definitions, shell scripts for hooks, and Markdown reference documents. There is no compilation step. The AI agent (Claude Code, Codex, Cursor, Kiro, or another Agent Plugins client) reads the skill instructions and uses its own capabilities to execute them.
 
 A plugin packages **domain expertise** into a form that AI agents can consume. The skill tells the agent _what to do_ and _how to do it_; the reference documents provide the _knowledge_ the agent needs to make good decisions.
 
@@ -46,11 +46,11 @@ plugins/<plugin-name>/
 
 ## Plugin manifest (`plugin.json`)
 
-Three manifests describe the same plugin. The root `plugin.json` follows the [Agent Plugins specification](https://github.com/agentplugins/agent-plugins-spec) (v1.0.0) and is what spec-conformant clients such as Cursor load. Its schema is closed: only `$schema`, `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, and `extensions` are allowed, and `$schema` must be `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`. Skills are discovered from `skills/` by convention; hooks are not part of the spec and stay Claude-only. Keep `name` and `version` identical across all three manifests (`mise run lint:cross-refs` enforces this).
+Three manifests describe the same plugin. The root `plugin.json` follows the [Agent Plugins specification](https://github.com/agentplugins/agent-plugins-spec) (v1.0.0) and is what spec-conformant clients such as Cursor, Kiro, and Codex load; Codex still reads `.codex-plugin/plugin.json` for its `interface` settings. Its schema is closed: only `$schema`, `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, and `extensions` are allowed, and `$schema` must be `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`. Skills are discovered from `skills/` by convention; hooks are not part of the published 1.0.0 spec (the 1.1.0 working draft adds portable hooks), so Cairn's `hooks/hooks.json` is written for and tested in Claude Code only: Codex does not load hooks from a package that has a root Agent Plugins manifest, and clients that do load Claude-format plugin hooks (Factory Droid and Junie document this) are untested. Keep `name` and `version` identical across all three manifests (`mise run lint:cross-refs` enforces this).
 
 Common fields:
 
-- `name`: Required. Kebab-case identifier (`^[a-z][a-z0-9-]*$`), max 64 characters.
+- `name`: Required. Kebab-case identifier (`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`: no leading, trailing or doubled hyphen), max 64 characters.
 - `version`: Semantic version (e.g., `0.1.0`).
 - `description`: Max 500 characters. Explain what the plugin does in one sentence.
 - `author`: Object with `name` (required by the Claude and Codex schemas) and optional `email` and `url`.
@@ -87,8 +87,8 @@ The body should contain:
 
 1. **Context**: One paragraph explaining what the skill produces and why.
 2. **Workflow**: Numbered steps the agent should follow. Be specific about what tools to use, what to look for, and what to output.
-3. **Output format**: Describe the expected output structure (sections, tables, scores).
-4. **References**: Point to `references/*.md` files for domain knowledge the agent should load.
+3. **Output format**: In the last step, name the report template reference that holds the required sections and tables, and tell the agent to write the file with the file-write tool and then re-check the required headings (hooks do not run in every client).
+4. **References**: Cite each `references/*.md` file in the step that needs it, in a sentence that starts with "Load" and states what the file is for, not in a list at the end.
 
 ### Writing effective instructions
 
@@ -105,6 +105,9 @@ Reference documents contain domain knowledge that skills need. They are loaded o
 - Use tables for structured data (scoring criteria, tool comparisons, decision matrices).
 - Keep content actionable: the agent should be able to directly apply what it reads.
 - Avoid narrative. Prefer structured formats: tables, lists, decision trees.
+- Detection first: prefer signals an agent can search for (files, config keys, packages, CI steps) and the rule for scoring them over background prose.
+- Route, do not catalogue: name one or two canonical tools per method and ecosystem, and keep dated statistics and long tool lists out. The companion [Software Verification Landscape](https://krokoko.github.io/verification-landscape/) holds the full, dated directory.
+- No external URLs in skills or references (the landscape pointer in `toolchain-catalog.md` is the one exception). Primary-source URLs for new tools and claims go in the pull request description.
 
 ## Hooks
 
@@ -116,7 +119,8 @@ Hooks are shell scripts that run after the agent performs certain actions (e.g.,
 - **Validation, not generation**: Hooks check that output meets structural requirements. They do not generate content.
 - **Fast and idempotent**: Hooks should complete in seconds. They should produce the same result if run multiple times.
 - **Graceful degradation**: If a dependency is missing, warn but do not fail with a confusing error.
-- **JSON feedback**: Hook scripts output JSON with a `systemMessage` field that gets fed back to the agent.
+- **JSON feedback**: Hook scripts print one JSON object and exit 0. `systemMessage` is shown to the user only; to reach the agent on failure, also set `hookSpecificOutput.additionalContext` (with `hookEventName: "PostToolUse"`), worded as a statement of what is missing.
+- **Anchored checks**: Match required sections as real headings at the start of a line (`^## Name`), and keep the validator's section list equal to the template's H2 list (`mise run test:validators` checks both directions).
 
 ### hooks.json format
 
@@ -129,7 +133,7 @@ Hooks are shell scripts that run after the agent performs certain actions (e.g.,
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/validate-report.sh",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/validate-report.sh\"",
             "timeout": 30
           }
         ]
@@ -138,6 +142,8 @@ Hooks are shell scripts that run after the agent performs certain actions (e.g.,
   }
 }
 ```
+
+Quote the path placeholder and run the script through `bash`: an unquoted `${CLAUDE_PLUGIN_ROOT}` fails to start when the plugin is installed under a path that contains a space, and some clients copy plugins without the executable bit.
 
 ## Naming conventions
 
@@ -148,4 +154,4 @@ Hooks are shell scripts that run after the agent performs certain actions (e.g.,
 
 ## Self-contained plugins
 
-Each plugin must be fully self-contained. Do not reference files from other plugins. If two plugins share a concept (e.g., autonomy levels), duplicate the relevant content compactly in each plugin's reference documents.
+Each plugin must be fully self-contained. Do not reference files from other plugins. If two plugins share a concept (e.g., autonomy levels), duplicate the relevant content compactly in each plugin's reference documents. `tools/validate-references.py` fails on a link that resolves into another plugin; links between skills of the same plugin are allowed.

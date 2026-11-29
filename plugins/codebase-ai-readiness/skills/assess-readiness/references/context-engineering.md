@@ -16,9 +16,8 @@ force partial reads or require complex summarization strategies.
 
 | Signal | Good | Problematic |
 |--------|------|-------------|
-| Average file length | <300 lines | >500 lines |
-| Maximum file length | <800 lines | >2000 lines |
-| Function length | <50 lines | >100 lines |
+| Share of source files under 300 lines | 90% or more | Many files over 500 lines |
+| Largest file | <800 lines | >2000 lines |
 | Single-responsibility | One concept per file | Multiple unrelated concerns |
 
 ### 2. Layered documentation for progressive loading
@@ -29,7 +28,7 @@ implementation detail — without needing to read everything upfront.
 | Layer | Purpose | Where it belongs |
 |-------|---------|------------------|
 | Entry point | What this project is, how to get started | Root `README.md` |
-| Agent guide | Conventions, rules, tool usage | `CLAUDE.md`, `AGENTS.md` |
+| Agent guide | Conventions, rules, tool usage | Instruction files (`agent-surfaces.md`) |
 | Architecture | System structure, module relationships | `ARCHITECTURE.md`, `docs/adr/` |
 | Module docs | Per-module purpose, API, and constraints | Per-directory `README.md` |
 | Inline | Why (not what) for non-obvious decisions | Code comments, docstrings |
@@ -65,7 +64,7 @@ be optimized for these access patterns.
 - Layered documentation from root to module level
 - Clear entry points and module exports
 - Consistent naming without synonyms
-- Agent context file with progressive disclosure design
+- Instruction file with progressive disclosure design
 - Structured headings in all documentation
 - No generic filenames (utils, helpers, misc, common)
 
@@ -74,7 +73,7 @@ be optimized for these access patterns.
 - Root README and some module-level docs
 - Entry points identifiable but not explicitly marked
 - Mostly consistent naming with occasional drift
-- Some agent context file present
+- An instruction file is present
 - Documentation partially structured
 
 ### Weak context friendliness (score 26-50)
@@ -82,7 +81,7 @@ be optimized for these access patterns.
 - Only root README, no layered docs
 - Entry points ambiguous
 - Naming inconsistencies across modules
-- No agent context file
+- No instruction file
 - Documentation unstructured or missing headings
 
 ### Poor context friendliness (score 0-25)
@@ -90,7 +89,7 @@ be optimized for these access patterns.
 - No documentation beyond minimal README
 - No clear entry points
 - Inconsistent naming pervasive
-- No agent context
+- No instruction file
 - Flat or chaotic directory structure
 
 ## Key principle

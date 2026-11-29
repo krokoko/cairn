@@ -20,7 +20,7 @@
         },
         "pluginRoot": {
           "type": "string",
-          "description": "Cursor only: prefix applied to every plugin source path"
+          "description": "Prefix applied to every plugin source path (read by Cursor, Claude Code and Copilot CLI)"
         }
       }
     },

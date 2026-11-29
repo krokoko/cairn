@@ -24,7 +24,7 @@ implementation and tests silently agree on wrong behavior.
 | Role | Input | Output | Key constraint |
 |------|-------|--------|----------------|
 | Generator | Spec/requirements | Implementation code | Cannot see evaluator's tests |
-| Evaluator | Spec/requirements | Test suite | Cannot see generator's implementation |
+| Evaluator | Spec/requirements | Test suite (cases chosen per `test-design-techniques.md`) | Cannot see generator's implementation |
 | Arbiter | Both outputs | Pass/fail + diagnostics | Runs tests against implementation |
 
 ### 2. Generator + Critic (adversarial review)
@@ -35,7 +35,7 @@ issues. The generator then fixes identified issues.
 | Role | Input | Output | Key constraint |
 |------|-------|--------|----------------|
 | Generator | Task + context | Code change | Normal coding agent |
-| Critic | Code change + rubric | Issue list | Must actively seek problems, not confirm quality |
+| Critic | Code change + rubric | Issue list | Must actively seek problems, not confirm quality; each blocking issue ships a reproducer (failing test or exploit) |
 | Generator (round 2) | Issue list | Fixes | Addresses critic's findings |
 
 ### 3. Generator + Mutant (robustness testing)
@@ -49,15 +49,22 @@ The test suite must catch them. If mutations survive, tests are weak.
 | Mutant | Implementation | Mutated versions | Subtle, realistic bugs only |
 | Verifier | Tests + mutants | Kill rate | Measures test strength |
 
-### 4. N-of-M Consensus (statistical verification)
+### 4. N-of-M Consensus (corroboration, not independence)
 
-Multiple generator agents produce independent solutions. Solutions are compared;
-agreement across independent generations provides confidence.
+Multiple generator agents (N) produce solutions without sharing drafts; a comparator accepts when a
+preset quorum of the N agree and flags divergence. Agreement is weaker evidence than the vote count
+suggests: agents fail together where the specification is hard or ambiguous, and correlated errors
+survive the vote.
 
 | Role | Input | Output | Key constraint |
 |------|-------|--------|----------------|
 | Generator 1..N | Same spec | N implementations | Each works independently, no communication |
 | Comparator | N implementations | Consensus areas + divergence | Flags disagreements for review |
+
+Rules: compare versions against an external oracle or test campaign, never only against each other;
+send **disagreement** to review as a pointer to hard or ambiguous specification clauses; vary model
+family, language and prompt, but do not assume that removes shared failures; count N versions or N
+judges as fewer than N independent checks; break ties with an external oracle, not a larger N.
 
 ## When to apply each variant
 
@@ -66,17 +73,18 @@ agreement across independent generations provides confidence.
 | Generator + Test-Writer | New features with clear specs | 2x generation cost | High (independent verification) |
 | Generator + Critic | Complex changes, security-sensitive | 1.5x cost | Medium (reviewer bias possible) |
 | Generator + Mutant | Testing test quality itself | 2-3x cost | High for test adequacy |
-| N-of-M Consensus | Critical, well-specified components | Nx cost | Highest (statistical) |
+| N-of-M Consensus | Critical components that have an external oracle; surfacing specification ambiguity | Nx cost | Medium: failures correlate, so agreement corroborates but does not prove |
 
 ## Implementation guidance
 
 ### Making separation effective
 
 The evaluator must genuinely bring independent perspective:
-- Different system prompt / instruction set
+- Different system prompt / instruction set, and a different model family where possible
 - Focus on failure modes, not confirmation
 - Access to spec but NOT to generator's reasoning
 - Calibrated rubrics with concrete criteria (not "looks good")
+- Test cases derived with a case-selection technique (`test-design-techniques.md`), not by reading the implementation
 
 ### Cost management
 
@@ -94,4 +102,4 @@ Generator produces code; evaluator produces tests or critique; both merge into P
 
 ## Related patterns
 
-Strengthens Verification Loop; uses Test Oracle; enables Bounded Autonomy tier assignment; cost-managed via Model Routing (cheaper generator, expensive evaluator).
+Oracles: `oracle-patterns.md`. Gates and enforcement: `gate-design-patterns.md`. Measuring the loop: `eval-framework.md`. Manage cost by model routing (cheaper generator, stronger evaluator).

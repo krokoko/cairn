@@ -37,12 +37,19 @@ Not a spreadsheet maintained by a project manager, but a living artifact enforce
 
 Search for evidence that the trace exists and is maintained:
 
-- **Requirement anchors**: `docs/requirements/`, `docs/specs/`, structured issues, EARS statements
-- **Criterion → test links**: Gherkin `.feature` files with step definitions, test names citing requirement IDs
+- **Requirement anchors**: `docs/requirements/`, `docs/specs/`, structured issues, EARS statements; spec-driven
+  layouts `.kiro/specs/*/requirements.md`, `specs/*/spec.md` (`FR-###`), `openspec/specs/**/spec.md` (`### Requirement:`)
+- **Criterion → test links**: Gherkin `.feature` files with step definitions, test names citing requirement IDs,
+  property-based tests annotated with the acceptance criterion they check
 - **PR → issue links**: PRs reference an issue/requirement (`Closes #`, `Refs`); flag PRs with none
 - **Coverage-by-requirement**: any report mapping requirements to tests, not just lines to tests
-- **Tooling**: SDD frameworks (Kiro, SpecKit, OpenSpec) for requirements→design→tasks; BMAD test
-  architect `trace` workflow; graph-based AI-DLC `VALIDATES` edges; BDD linking criteria to scenarios
+- **Security requirements**: ASVS or CWE identifiers in requirement files or test tags (`v5.0.0-`, `ASVS`,
+  `CWE-[0-9]+`); flag High/Critical web or API components whose requirements are functional only
+- **Tooling**: SDD frameworks for requirements→design→tasks (Kiro `.kiro/specs/`, Spec Kit `.specify/` and
+  `specs/<NNN-feature>/`, OpenSpec `openspec/specs/` and `openspec/changes/`) — read trace links in the toolkit's
+  own form (requirement numbers cited on Kiro tasks, `FR-###` in Spec Kit, requirement headings and delta specs
+  in OpenSpec); BMAD Test Architect `bmad-tea-trace` workflow (requirements-to-tests coverage gate); AI-DLC
+  lifecycle artifacts; BDD linking criteria to scenarios; the docs-as-code tracers below
 
 ## Maturity levels (0-3)
 
@@ -50,13 +57,23 @@ Search for evidence that the trace exists and is maintained:
 |-------|-------|
 | 0 | No link from requirements to code or tests; intent lives only in chat/PR descriptions |
 | 1 | PRs reference issues, but no criterion → test mapping; trace is manual and partial |
-| 2 | Acceptance criteria exist as executable specs (Gherkin/BDD); tests link to criteria by convention |
+| 2 | Acceptance criteria exist as executable specs (Gherkin/BDD scenarios, or property tests each linked to its criterion); tests link to criteria by convention |
 | 3 | Living RTM the pipeline can check: every criterion maps to a test, every change to a requirement |
 
-## The gap today
+## Trace tooling (detect before recommending a custom script)
 
-No mainstream tool answers, deterministically: *"For every acceptance criterion, show me the test
-that proves it. For every code change, show me the requirement that justifies it."* Agents building
-the matrix by reading artifacts reintroduce the indeterminism problem (an agent verifying agents).
-Flag Level 0-1 as the highest-leverage gap for business-level autonomy: without it, business
-validation stays fully human and cannot keep pace with agent throughput.
+Docs-as-code tools answer "which requirement has no covering item" deterministically. What they
+cannot judge is whether the linked test asserts the right thing, and they see tagged items only:
+"which requirement justifies this code change" still needs the PR → issue gate.
+
+| Tool | Signal in repo | CI check to look for |
+|------|----------------|----------------------|
+| OpenFastTrace | Items `req~login~1`; tags `[impl->dsn~login~1]` in code comments; `# Covers:` on Gherkin scenarios | `oft trace` return code; Maven/Gradle plugin |
+| Sphinx-Needs | `needs_types` / `needs_warnings` in `conf.py`; `.. req::` / `.. test::` directives; `needs.json` | `sphinx-build -W` with `needs_warnings` |
+| StrictDoc | `*.sdoc` files; `@relation(REQ-1, scope=function)` markers in source | `strictdoc export` in CI (source tracing is experimental) |
+| TRLC | `*.rsl` (rules) and `*.trlc` (requirements) files | `trlc` in CI: requirement files parse and pass their checks |
+
+Agents building the matrix by reading artifacts reintroduce indeterminism (an agent verifying
+agents). Flag Level 0-1 as the highest-leverage gap for business-level autonomy: without it,
+business validation stays fully human and cannot keep pace with agent throughput. At Level 2+ the
+remaining gap is semantic: links resolve, yet nothing proves the test encodes the requirement.

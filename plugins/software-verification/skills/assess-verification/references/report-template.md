@@ -11,22 +11,22 @@ Write `verification-report.md` with the following structure:
 
 ## Component Breakdown
 
-| Component | Archetype | Criticality | Current methods | Maturity tier |
-|-----------|-----------|-------------|-----------------|---------------|
+| Component | Archetype | Criticality | Current methods (present / live / gating) | Maturity tier |
+|-----------|-----------|-------------|-------------------------------------------|---------------|
 | ... | ... | ... | ... | ... |
 
 ## Bug-Surface Classification
 
-| Component | Class (A–E) | Evidence | Recommended depth | Ceremony risk |
-|-----------|-------------|----------|-------------------|---------------|
-| ... | ... | ... | floor / standard / deep | Yes / No — ... |
+| Component | Class (A–E) | Evidence | Recommended depth | Formality rung → next | Ceremony risk |
+|-----------|-------------|----------|-------------------|-----------------------|---------------|
+| ... | ... | ... | floor / standard / deep | 1-4 → next rung | Yes / No — ... |
 
 **Over-instrumented** (Class A + deep formal stack): ...
-**Under-instrumented** (Class B/C + floor only): ...
+**Under-instrumented** (Class B/C/D that is below its mandatory floor or at maturity tier < 3): ...
 
 ## Missing Oracles
 
-| Component | Current oracle | Strength (strong/weak/none) | Gap (incl. oracle rot) | Recommended oracle type |
+| Component | Current oracle | Strength (strong/weak/none) | Gap (incl. oracle rot, validation gap, verification gap) | Recommended oracle type |
 |-----------|---------------|-----------------------------|------------------------|------------------------|
 | ... | ... | ... | ... | ... |
 
@@ -38,15 +38,15 @@ Write `verification-report.md` with the following structure:
 
 ## Human Review Requirements
 
-| Component | Reason | Review type |
-|-----------|--------|-------------|
-| ... | ... | ... |
+| Component | Reason | Review or validation (channel) | Containment |
+|-----------|--------|--------------------------------|-------------|
+| ... | ... | ... | Level 0-3 or not inspectable: write scope / runtime scope / reversibility |
 
 ## Autonomy Candidates
 
-| Component | Readiness | Confidence | Remaining gaps |
-|-----------|-----------|------------|----------------|
-| ... | Ready / Near-ready / Not ready | H/M/L | ... |
+| Component | Readiness | Confidence | Containment (0-3) | Remaining gaps |
+|-----------|-----------|------------|-------------------|----------------|
+| ... | Ready / Near-ready / Not ready | H/M/L | ... | ... |
 
 ## Feedback Loop Completeness
 
@@ -58,12 +58,16 @@ Write `verification-report.md` with the following structure:
 
 ## Workflow Gate Assessment
 
-| Gate | Risk class | Throughput concern? | Recommendation |
-|------|-----------|---------------------|----------------|
-| ... | ... | ... | Keep / Automate / Remove / Add |
+| Gate | Risk class | Enforced? | Throughput concern? | Actionable feedback? | Recommendation |
+|------|-----------|-----------|---------------------|----------------------|----------------|
+| ... | ... | Enforced / Advisory | ... | ... | Keep / Automate / Remove / Add |
 
 **Bottleneck gates**: ...
-**Missing gates**: ...
+**Missing gates** (incl. ungated configuration): ...
+**Duplicate gates**: ...
+**Bypassable, masked or theater gates**: ...
+**Agent-only or LLM-only gates**: ...
+**Gate integrity** (binding / current / repeatable / runnable / recorded; flake-rate estimate): ...
 
 ## Shift-Left Assessment
 
@@ -71,7 +75,7 @@ Write `verification-report.md` with the following structure:
 |-------|-------------|-----------|-----|----------------|
 | ... | ... | ... | ... | ... |
 
-**Checks running too late**: ...
+**Checks running too late / stages with no check**: ...
 
 ## Documentation Verification
 
@@ -82,9 +86,12 @@ Write `verification-report.md` with the following structure:
 | Auto-generated docs | ... | ... | ... |
 | Doc build in CI | ... | ... | ... |
 | Link validation | ... | ... | ... |
-| Example testing | ... | ... | ... |
+| Example and procedure testing | ... | ... | ... |
 | Schema-doc sync | ... | ... | ... |
+| Deterministic drift checks | ... | ... | ... |
 | Doc freshness enforcement | ... | ... | ... |
+| ADR/changelog enforcement | ... | ... | ... |
+| Agent instruction files | ... | ... | ... |
 
 **Stale doc risk areas**: ...
 
@@ -119,12 +126,12 @@ Write `verification-report.md` with the following structure:
 ## Verification Debt
 
 Consolidated, ticketable backlog rolled up from the gaps found in every section above
-(missing/weak oracles, feedback-loop gaps, shift-left gaps, doc-verification gaps, telemetry
-blind spots, traceability gaps). One row = one liability = one fileable issue.
+(missing/weak oracles, bug-surface and gate gaps, feedback-loop gaps, shift-left and stage gaps,
+doc-verification gaps, telemetry blind spots, traceability gaps). One row = one liability = one fileable issue.
 
 | ID | Component | Debt type | Severity | Current → Required | Remediation |
 |----|-----------|-----------|----------|--------------------|-------------|
-| VD-1 | ... | Missing oracle / Weak oracle / Oracle rot / No fuzz target / Uncovered requirement / Unrouted feedback / Late shift-left / Stale docs / Telemetry blind spot | High / Medium / Low | e.g. "OpenAPI spec, no contract test" | ... |
+| VD-1 | ... | Uncontained, no oracle / Missing oracle / Weak oracle / Oracle rot / Validation gap / Under-instrumented bug-surface / Unqualified formal evidence / No fuzz target / Unchecked security position / Present but not live / Missing or bypassable gate / Uncovered requirement / Unrouted feedback / Late shift-left / Unchecked stage / Stale docs / Telemetry blind spot | High / Medium / Low | e.g. "OpenAPI spec, no contract test" | ... |
 
 **Severity rubric**: High = high-criticality component with no/weak oracle, or a gap that lets
 silent regressions ship; Medium = business logic with partial coverage; Low = utilities, cosmetic.
