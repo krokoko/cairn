@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/validate-report.sh\"",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/validate-report.sh\"",
             "timeout": 30
           }
         ]

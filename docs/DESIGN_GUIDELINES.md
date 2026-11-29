@@ -46,7 +46,7 @@ plugins/<plugin-name>/
 
 ## Plugin manifest (`plugin.json`)
 
-Three manifests describe the same plugin. The root `plugin.json` follows the [Agent Plugins specification](https://github.com/agentplugins/agent-plugins-spec) (v1.0.0) and is what spec-conformant clients such as Cursor, Kiro, and Codex load; Codex still reads `.codex-plugin/plugin.json` for its `interface` settings. Its schema is closed: only `$schema`, `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, and `extensions` are allowed, and `$schema` must be `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`. Skills are discovered from `skills/` by convention; hooks are not part of the published 1.0.0 spec (the 1.1.0 working draft adds portable hooks), so Cairn's `hooks/hooks.json` runs in Claude Code only: Codex does not load hooks from a package that has a root Agent Plugins manifest, and Cursor and Kiro do not run them. Keep `name` and `version` identical across all three manifests (`mise run lint:cross-refs` enforces this).
+Three manifests describe the same plugin. The root `plugin.json` follows the [Agent Plugins specification](https://github.com/agentplugins/agent-plugins-spec) (v1.0.0) and is what spec-conformant clients such as Cursor, Kiro, and Codex load; Codex still reads `.codex-plugin/plugin.json` for its `interface` settings. Its schema is closed: only `$schema`, `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, and `extensions` are allowed, and `$schema` must be `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`. Skills are discovered from `skills/` by convention; hooks are not part of the published 1.0.0 spec (the 1.1.0 working draft adds portable hooks), so Cairn's `hooks/hooks.json` is written for and tested in Claude Code only: Codex does not load hooks from a package that has a root Agent Plugins manifest, and clients that do load Claude-format plugin hooks (Factory Droid and Junie document this) are untested. Keep `name` and `version` identical across all three manifests (`mise run lint:cross-refs` enforces this).
 
 Common fields:
 
@@ -133,7 +133,7 @@ Hooks are shell scripts that run after the agent performs certain actions (e.g.,
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/validate-report.sh\"",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/validate-report.sh\"",
             "timeout": 30
           }
         ]
@@ -143,7 +143,7 @@ Hooks are shell scripts that run after the agent performs certain actions (e.g.,
 }
 ```
 
-Quote the path placeholder: an unquoted `${CLAUDE_PLUGIN_ROOT}` fails to start when the plugin is installed under a path that contains a space.
+Quote the path placeholder and run the script through `bash`: an unquoted `${CLAUDE_PLUGIN_ROOT}` fails to start when the plugin is installed under a path that contains a space, and some clients copy plugins without the executable bit.
 
 ## Naming conventions
 
