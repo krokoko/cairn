@@ -42,16 +42,16 @@ database is a local cache, not a regression suite).
 | JVM | `@FuzzTest` (Jazzer); `*Inputs/` directories under `src/test/resources` | A job sets `JAZZER_FUZZ=1`; saved inputs replay in regression mode |
 | JavaScript / TypeScript | `@jazzer.js/jest-runner`; `*.fuzz.js` or `*.fuzz.ts` files | A job sets `JAZZER_FUZZ=1` |
 | Python | `import atheris` | A scheduled job runs the harness |
-| Any, continuous | `.clusterfuzzlite/` (`project.yaml`, `Dockerfile`, `build.sh`); `cifuzz.yml` | Fuzzers run in `code-change` mode on PRs and `batch` mode on a schedule |
+| Any, continuous | `.clusterfuzzlite/` (`project.yaml`, `Dockerfile`, `build.sh`); `cifuzz.yml` with `oss-fuzz-project-name` (CIFuzz, for projects in OSS-Fuzz) | ClusterFuzzLite: fuzzers run in `code-change` mode on PRs and `batch` mode on a schedule. CIFuzz: the workflow runs on PRs; batch fuzzing runs in OSS-Fuzz, outside the repository (record that half as not inspectable) |
 
 ## Mutation testing
 
 | Tool (ecosystem) | Present | Blocking when | Change-scoped mode |
 |------------------|---------|---------------|--------------------|
-| StrykerJS (JS/TS) | `stryker.config.*`, `stryker.conf.*` | `thresholds.break` is set (default `null` never fails) | `--incremental` |
+| StrykerJS (JS/TS) | `stryker.config.*`, `stryker.conf.*` (also dot-prefixed) | `thresholds.break` is set (default `null` never fails) | `--incremental`, with `reports/stryker-incremental.json` restored from the base branch |
 | Stryker.NET (.NET) | `stryker-config.json`, `dotnet stryker` | `thresholds.break` or `--break-at` above 0 (default 0) | `since` |
-| PIT (JVM) | `pitest-maven` plugin; Gradle plugin `info.solidsoft.pitest` | `mutationThreshold` is set | `withHistory` |
-| cargo-mutants (Rust) | `cargo mutants` in CI; `.cargo/mutants.toml` | Exit code 2 (missed mutants) is not masked | `--in-diff` |
+| PIT (JVM) | `pitest-maven` plugin; Gradle plugin `info.solidsoft.pitest` | `mutationThreshold` is set | `historyInputFile` + `historyOutputFile` (Gradle: `historyInputLocation` + `historyOutputLocation`) on a path the CI cache restores; `withHistory` alone keeps the history in the temp directory (Maven) or `build/` (Gradle), so a fresh runner re-analyses everything |
+| cargo-mutants (Rust) | `cargo mutants` in CI; `.cargo/mutants.toml` | Exit code 2 (missed mutants) is not masked | `--in-diff <diff-file>` |
 | mutmut (Python) | `[tool.mutmut]` in `pyproject.toml`; `mutants/` | A CI step fails on survivors | Re-tests only mutants in changed functions |
 | Gremlins (Go) | `gremlins unleash` in CI; `.gremlins.yaml` | `--threshold-efficacy` above 0 (default 0 never fails) | `--diff` |
 | Mull (C / C++) | `mull-runner` in CI | By default (score threshold 100), unless `--allow-surviving` is passed | `gitDiffRef` |
@@ -60,8 +60,8 @@ database is a local cache, not a regression suite).
 
 | Gate | Present | Blocking when |
 |------|---------|---------------|
-| Project coverage | `fail_under` (coverage.py), `coverageThreshold` (Jest), JaCoCo `check` rules, `coverage.status.project` in `codecov.yml` | A threshold is set and the job is a required check |
-| Patch coverage (lines the change adds) | `diff-cover` in CI; `coverage.status.patch` in `codecov.yml` | `--fail-under` is set, or the patch status is a required check |
+| Project coverage | `fail_under` (coverage.py), `coverageThreshold` (Jest), `coverage.thresholds` (Vitest), JaCoCo `check` rules, `coverage.status.project` in `codecov.yml` or `.codecov.yml` (root, `dev/` or `.github/`) | A threshold is set and the job is a required check |
+| Patch coverage (lines the change adds) | `diff-cover` in CI; `coverage.status.patch` in `codecov.yml` or `.codecov.yml` | `--fail-under` is set, or the patch status is a required check |
 
 ## Concurrency and simulation harnesses
 
@@ -70,7 +70,7 @@ database is a local cache, not a regression suite).
 | Schedule exploration | `loom` (`[target.'cfg(loom)'.dependencies]`, `loom::model`), `shuttle::check_random` / `check_pct`, a `lincheck` test dependency (`ModelCheckingOptions`), `Microsoft.Coyote` with `coyote rewrite` + `coyote test` | A CI job enables it (`--cfg loom` in `RUSTFLAGS`, an iteration count) |
 | Deterministic simulation (DST) | `turmoil` / `madsim` dependencies (`turmoil::Builder`, `--cfg madsim`), Antithesis (`antithesishq/antithesis-trigger-action`, an SDK dependency), an in-house simulator driven by a seed flag | A CI job sets the flag and logs the seed; several seeds run on a schedule |
 
-A cfg-gated harness no job enables never runs: record it as unwired, not present. Fake clocks alone
+A cfg-gated harness no job enables never runs: record it as present but not live (unwired). Fake clocks alone
 (`testing/synctest`, `tokio::time::pause`, `jest.useFakeTimers`) are deterministic time, not DST.
 Fault-injection signals (fail points, Toxiproxy) are listed in `operational-signals.md`.
 

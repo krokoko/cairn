@@ -7,7 +7,7 @@ For alternatives, maturity ratings and current status see The Software Verificat
 
 | Category | Tools |
 |----------|-------|
-| Type checking | mypy (strict), pyright; newer, Rust-based: Pyrefly, ty (beta) |
+| Type checking | mypy (strict), pyright; newer, Rust-based: Pyrefly (stable since 1.0), ty (beta) |
 | Linting | ruff, pylint, flake8 |
 | Testing | pytest, unittest |
 | Property testing | Hypothesis (stateful: `RuleBasedStateMachine`) |
@@ -121,5 +121,5 @@ For alternatives, maturity ratings and current status see The Software Verificat
 | Library hardening | libc++ `_LIBCPP_HARDENING_MODE` (fast mode in production, debug mode in tests and CI); libstdc++ `_GLIBCXX_ASSERTIONS` |
 | Bounded verification / symbolic execution | CBMC, KLEE |
 | Deductive / abstract interpretation | Frama-C (WP, EVA), Astrée |
-| Coverage | llvm-cov, gcovr; MC/DC (`-fcoverage-mcdc`) for safety kernels |
+| Coverage | llvm-cov, gcovr; MC/DC for safety kernels (Clang `-fcoverage-mcdc`, GCC 14+ `-fcondition-coverage`) |
 | Security / deep analysis | CodeQL, Infer |

@@ -19,12 +19,14 @@ judgment; LLM change classification is a second signal at most.
 | Small, behavior-preserving, with an equivalence oracle | Change label plus a passing differential or characterization test | May drop one risk class, never on a sensitive path |
 | Required evidence missing (verify-full not run where bug-surface class C/D or High risk demands it) | Required status checks | Not eligible for auto-merge |
 
-Auto-merge with no human approval applies only to the lowest risk class, behind required checks. Existing
-approval and compliance policy stays the floor. Version the rules as policy (ruleset required
-reviewers per path, CODEOWNERS, or a review policy file), start in evaluate or observe mode, and keep
-CI as its own required check, not a condition of the review policy. Track revert and incident rate
-per risk class; widen the lowest one only while they stay at or below the human-reviewed baseline.
-Reserve the hardest-to-reverse changes for a human to apply.
+Merging with no human approval applies to Low (required checks alone) and to Medium only after its
+agent reviewer has passed the qualification below (required checks plus that reviewer's enforcing
+verdict); until then Medium keeps one human approval, and High and Critical always keep theirs.
+Existing approval and compliance policy stays the floor. Version the rules as policy (ruleset
+required reviewers per path, CODEOWNERS, or a review policy file), start in evaluate or observe
+mode, and keep CI as its own required check, not a condition of the review policy. Track revert and
+incident rate per risk class; widen the lowest one only while they stay at or below the
+human-reviewed baseline. Reserve the hardest-to-reverse changes for a human to apply.
 
 ## Qualify an agent reviewer before it gates
 
@@ -57,7 +59,7 @@ enforce it. The practice costs roughly two to three times the effort, so scope i
 
 The tag syntax is a project convention (for example `// OBLIGATION[reviewed]: …`); no off-the-shelf
 tool enforces it. An agent may draft an obligation; only a human reviewer marks it reviewed.
-Detect existing conventions with `grep -rnE 'SAFETY:|INVARIANT:|ASSUMPTION:|OBLIGATION'`.
+Detect existing conventions with `grep -rnE '(SAFETY|INVARIANT|ASSUMPTION|OBLIGATION)(\[[^]]*\])?:' --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=target . 2>/dev/null | head -20`.
 
 ## Anti-patterns
 

@@ -64,7 +64,7 @@ be optimized for these access patterns.
 - Layered documentation from root to module level
 - Clear entry points and module exports
 - Consistent naming without synonyms
-- Agent context file with progressive disclosure design
+- Instruction file with progressive disclosure design
 - Structured headings in all documentation
 - No generic filenames (utils, helpers, misc, common)
 
@@ -73,7 +73,7 @@ be optimized for these access patterns.
 - Root README and some module-level docs
 - Entry points identifiable but not explicitly marked
 - Mostly consistent naming with occasional drift
-- Some agent context file present
+- An instruction file is present
 - Documentation partially structured
 
 ### Weak context friendliness (score 26-50)
@@ -81,7 +81,7 @@ be optimized for these access patterns.
 - Only root README, no layered docs
 - Entry points ambiguous
 - Naming inconsistencies across modules
-- No agent context file
+- No instruction file
 - Documentation unstructured or missing headings
 
 ### Poor context friendliness (score 0-25)
@@ -89,7 +89,7 @@ be optimized for these access patterns.
 - No documentation beyond minimal README
 - No clear entry points
 - Inconsistent naming pervasive
-- No agent context
+- No instruction file
 - Flat or chaotic directory structure
 
 ## Key principle

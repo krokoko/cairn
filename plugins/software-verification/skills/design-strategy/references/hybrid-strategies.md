@@ -77,7 +77,7 @@
 
 1. **Start with**: Plan validation (`terraform plan`, `cdk diff`) and policy-as-code on the plan or template (Conftest/OPA, cfn-guard, cdk-nag, Sentinel)
 2. **Add next**: IaC scanning (Checkov or `trivy config`; tflint, cfn-lint) in pre-commit and CI; module tests (`terraform test` with `command = plan`, CDK assertions)
-3. **Add for access and network policy**: Solver-backed policy analysis — fail a change that grants new access (`aws accessanalyzer check-no-new-access`), compare Cedar policy sets, check reachability on network configs (Batfish)
+3. **Add for access and network policy**: Solver-backed policy analysis — fail a change that grants new access (`cfn-policy-validator` or `tf-policy-validator` `check-no-new-access`, which exit non-zero on a finding; the raw `aws accessanalyzer check-no-new-access` call exits 0 and reports `"result": "FAIL"`, so gate on that field), compare Cedar policy sets, check reachability on network configs (Batfish)
 4. **Add for deployment**: Admission control where the platform has it (Kyverno, Gatekeeper), progressive rollout, post-apply health checks, automated rollback
 5. **Always include**: Drift detection (`terraform plan -detailed-exitcode` on a schedule, `cdk drift --fail`, Argo CD or Flux) and posture scans of the live account or cluster (Prowler, Kubescape)
 

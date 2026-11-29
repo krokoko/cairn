@@ -51,9 +51,10 @@ The test suite must catch them. If mutations survive, tests are weak.
 
 ### 4. N-of-M Consensus (corroboration, not independence)
 
-Multiple generator agents (N) produce solutions without sharing drafts; a comparator accepts when at
-least M agree and flags divergence. Agreement is weaker evidence than the vote count suggests: agents
-fail together where the specification is hard or ambiguous, and correlated errors survive the vote.
+Multiple generator agents (N) produce solutions without sharing drafts; a comparator accepts when a
+preset quorum of the N agree and flags divergence. Agreement is weaker evidence than the vote count
+suggests: agents fail together where the specification is hard or ambiguous, and correlated errors
+survive the vote.
 
 | Role | Input | Output | Key constraint |
 |------|-------|--------|----------------|

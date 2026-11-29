@@ -20,29 +20,36 @@ pruning, and agents tend to follow a stale instruction even when the code disagr
 
 | Smell | Definition | Check |
 |-------|------------|-------|
-| Context bloat | Always-loaded file overloaded with rules, examples and low-priority detail | Line count per always-loaded file; flag at about 200 lines (path-scoped rules and skills do not count) |
+| Context bloat | Always-loaded file overloaded with rules, examples and low-priority detail | Line count per always-loaded file, unscoped rule files included (see `agent-surfaces.md`); flag at about 200 lines (rule files scoped by frontmatter and skills do not count) |
 | Init fossilization | Generated once, never revised | File history shows a single commit while the code around it kept changing (not inspectable on a shallow clone) |
 | Lint leakage | Rules a formatter or linter already enforces: naming case, indentation, import order, line length | Style rules in the file while a formatter or linter config covers the same rule |
 | Skill leakage | Rare, task-specific procedures in the always-loaded file (release or migration steps) | Multi-step procedures most tasks never need; they belong in a skill or a path-scoped rule |
 | Blind or stale reference | A path, script or command with no stated purpose, or one that no longer exists | Path check below; bare "see X" lines |
 | Conflicting instructions | Two rules that cannot both be followed, within one file or across formats | Compare commands and always/never pairs across every format; quote both lines |
 
-Size, history and missing paths are deterministic: report them as measured. The rest needs reading:
-cite file and line for each instance and mark it "candidate" when unsure.
+Size and history are deterministic: report them as measured. The path check prints candidates: drop
+branch refs, MIME types, URL routes and `owner/repo` slugs, and confirm each remaining path before
+reporting it. The rest needs reading: cite file and line for each instance and mark it "candidate"
+when unsure.
 
 ```bash
-# size and revision count of always-loaded instruction files
-for f in AGENTS.md CLAUDE.md .claude/CLAUDE.md .github/copilot-instructions.md .cursorrules GEMINI.md; do
-  [ -f "$f" ] || continue
+# every instruction file in the tree, in any format listed in agent-surfaces.md (run the block as one command)
+ifiles() { git ls-files -co --exclude-standard "$@" -- AGENTS.md '*/AGENTS.md' CLAUDE.md '*/CLAUDE.md' GEMINI.md \
+  .cursorrules .github/copilot-instructions.md '.github/instructions/*' '.claude/rules/*' '.cursor/rules/*' '.kiro/steering/*'; }
+# size and revision count per file
+ifiles | while IFS= read -r f; do
   echo "$f lines=$(wc -l < "$f" | tr -d ' ') commits=$(git log --oneline --follow -- "$f" | wc -l | tr -d ' ')"
 done
-# paths named in backticks that no longer exist (candidates: a path may be relative to a subdirectory)
-for f in AGENTS.md CLAUDE.md .github/copilot-instructions.md; do [ -f "$f" ] || continue
+# rule files scoped by frontmatter: not always loaded, so they do not count for context bloat
+{ grep -rlE '^paths:' .claude/rules; grep -rLE '^alwaysApply: *true' .cursor/rules
+  grep -rlE '^inclusion: *(fileMatch|manual|auto)' .kiro/steering
+  grep -rLE '^applyTo: *.?\*\*(/\*)?.? *$' .github/instructions; } 2>/dev/null
+# paths named in backticks that no longer exist (candidates: checked from the root and from the file's directory)
+ifiles | while IFS= read -r f; do d=$(dirname "$f")
   grep -oE '`[A-Za-z0-9_./-]+/[A-Za-z0-9_./-]*`' "$f" | tr -d '`' | sort -u |
-    while read -r p; do [ -e "$p" ] || echo "$f: missing $p"; done; done
+    while IFS= read -r p; do [ -e "$p" ] || [ -e "$d/$p" ] || echo "$f: missing $p"; done; done
 # style rules that a formatter or linter should own
-grep -nEi 'camelCase|PascalCase|snake_case|indent|line length|import order|semicolon' \
-  AGENTS.md CLAUDE.md .github/copilot-instructions.md 2>/dev/null
+ifiles -z | xargs -0 grep -HnEi 'camelCase|PascalCase|snake_case|indent|line length|import order|semicolon' 2>/dev/null
 ```
 
 ## Scoring profiles
@@ -52,7 +59,10 @@ grep -nEi 'camelCase|PascalCase|snake_case|indent|line length|import order|semic
 | Strong | One consistent instruction set reaches every agent in use; commands are exercised by CI or a hook; named paths resolve; no bloat or fossilization; style rules live in tooling; procedures live in skills or path-scoped rules |
 | Moderate | Present and current; one or two smells; commands present but never exercised |
 | Weak | Generated and never revised, or a long file of mixed content, or formats that disagree, or names paths and commands that no longer exist |
-| Absent | No instruction file in any format |
+| Absent | No always-loaded instruction file in any format (first row of the table in `agent-surfaces.md`) |
+
+A file's profile (Strong, Moderate or Weak) sets the instruction-file line of the Feedforward band
+with the same name; the band itself is decided with the other signals in `feedforward-surfaces.md`.
 
 An instruction file is context, not enforcement: correctness still comes from oracles and gates. A
 prohibition that matters must also be enforced; see "Enforced prohibitions" in `agent-containment.md`.

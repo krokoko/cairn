@@ -45,7 +45,7 @@ Ensure public interfaces remain backward-compatible or change deliberately.
 | REST schema diff | oasdiff (`oasdiff breaking --fail-on ERR`), openapi-diff | Breaking OpenAPI changes between base and PR |
 | Protobuf / gRPC schema diff | `buf breaking` | Changes that break clients, servers or generated code |
 | GraphQL schema diff | GraphQL Inspector (`graphql-inspector diff`); Apollo GraphOS `rover subgraph check` (also checks recorded client operations) | Breaking and dangerous schema changes |
-| Event schema compatibility | Confluent Schema Registry or Apicurio Registry compatibility rule (`schema-registry:test-compatibility` in CI) | Avro / Protobuf / JSON Schema versions existing consumers cannot read |
+| Event schema compatibility | Confluent Schema Registry or Apicurio Registry compatibility rule (`schema-registry:test-compatibility` in CI) | Avro / Protobuf / JSON Schema versions that violate the subject's compatibility mode: `BACKWARD` (Confluent's default) protects upgraded consumers reading old data; set `FORWARD` or `FULL` to catch versions existing consumers cannot read |
 | Contract tests | Pact, Stubborn Contract (JVM; formerly Spring Cloud Contract), Specmatic | Consumer expectation violations |
 | Library API / semver checks | cargo-semver-checks or cargo-public-api (Rust), japicmp (JVM), `griffe check` (Python), API Extractor (TypeScript) | Unintended or unversioned public API breaks |
 | MCP server interface | MCP Inspector `--cli` smoke test, MCP conformance suite | Tool or protocol regressions seen by agent clients |
@@ -59,7 +59,7 @@ Measurable thresholds that prevent quality erosion.
 
 | Budget type | Tool | Threshold example |
 |-------------|------|-------------------|
-| Bundle size | bundlesize, size-limit | < 250kb gzipped |
+| Bundle size | size-limit, bundlewatch | < 250kb gzipped |
 | Page load | Lighthouse CI | LCP < 2.5s |
 | Accessibility | axe-core in E2E (`@axe-core/playwright`, `jest-axe`), pa11y-ci, Lighthouse CI `categories:accessibility` | 0 serious or critical axe violations; Lighthouse accessibility score >= 0.9 |
 | Response latency | k6, autocannon thresholds in CI | p99 < 200ms |

@@ -78,7 +78,7 @@ gh pr list --state merged --limit 20 --json number,files | \
 | Large initial files | 1 | >300 lines on creation |
 | Empty PR descriptions | 2 | >50% of PRs |
 | PRs without linked issues | 3 | >50% of PRs missing issue reference |
-| Zero-comment PRs (>5 files) | 2 | Any occurrence |
+| Unreviewed PRs (>5 files) | 2 | Any occurrence |
 
 **Risk levels:**
 - **Low** (0-4 weighted points): Normal development patterns

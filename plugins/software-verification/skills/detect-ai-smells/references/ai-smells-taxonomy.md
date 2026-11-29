@@ -23,12 +23,12 @@ AI smells are surface patterns in model-generated output suggesting content was 
 AI008 (Implicit Drift) is grounded in the observation that AI-generated code almost never pins references. Models default to `latest`, omit version suffixes on model IDs, and use floating semver ranges because training data shows both patterns equally. The harm: code works on the day it's generated but silently breaks when the reference resolves differently — with no traceable change in the repository.
 
 A real pin has three parts:
-1. **Immutable identifier** — SHA hashes, exact versions, dated model IDs, content-addressed references
+1. **Immutable identifier** — SHA hashes, exact versions, snapshot model IDs, content-addressed references
 2. **Deliberate update process** — Scheduled reviews, automated PRs (Dependabot/Renovate), evaluation suites
 3. **Release-age cooldown** — the update process waits days before adopting a new release; security fixes are exempt
 
-Pinning to a moving alias (a bare family name, or anything ending in `-latest`) instead of a dated
-snapshot ID is not pinning.
+Pinning to a moving alias (a bare family name, an alias the vendor resolves to a dated snapshot, or
+anything ending in `-latest`) is not pinning. Whether an undated ID moves is vendor-specific.
 
 ## Severity and CI Actions
 

@@ -48,7 +48,7 @@ Write `ai-smells-gates-report.md` with the following structure:
 - [List smells with no coverage and their risk]
 
 ### Weak enforcement
-- [List gates that exist but only as warnings or reports]
+- [List gates that run below the enforcement level their smell calls for (`ci-integration.md`), and threshold gates that cannot fail]
 
 ### Missing fitness functions
 - [List where trend tracking or a ratchet would help]

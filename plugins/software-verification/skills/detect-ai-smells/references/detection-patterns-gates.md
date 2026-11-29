@@ -39,10 +39,11 @@ Load `maintainability-gate-signals.md` for per-ecosystem boundary, budget, dead-
 
 **Detection patterns:**
 ```bash
-grep -rn '[^a-zA-Z_][0-9]\{2,\}' src/ --include="*.ts" --include="*.py"
-grep -rn ':\(3000\|5432\|6379\|8080\|8443\|27017\)' src/
-grep -rn 'https\?://[a-z]' src/ --include="*.ts" --include="*.py" | grep -v test | grep -v spec
-grep -rn 'timeout.*[0-9]\{4,\}\|retry.*[0-9]' src/
+# Size the exposure when no gate exists (this skill assesses gates, not files): cite counts, never paste matches; `src/` stands for the source root
+grep -rnE '[^a-zA-Z_][0-9]{2,}' src/ --include='*.ts' --include='*.py' --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+grep -rnE ':(3000|5432|6379|8080|8443|27017)' src/ | head -20
+grep -rnE 'https?://[a-z]' src/ --include='*.ts' --include='*.py' --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | head -20
 ```
 
 ## AI008: Implicit Drift
@@ -52,9 +53,9 @@ grep -rn 'timeout.*[0-9]\{4,\}\|retry.*[0-9]' src/
 | Version range linting | Custom semgrep/grep, `npm-package-json-lint` | Floating semver ranges beyond patch |
 | Docker tag linting | `hadolint`, custom Dockerfile lint | `FROM image:latest` or untagged bases |
 | Lockfile enforcement | `npm ci`, `pip install --require-hashes` | Missing or outdated lockfiles |
-| Model ID pinning | Custom grep/semgrep | Unpinned model aliases without dated version |
+| Model ID pinning | Custom grep/semgrep | Moving model aliases (`-latest`, or an undated ID where the vendor publishes dated snapshots) |
 | Infrastructure pin checks | `tflint`, custom Terraform rules | Unpinned provider/module versions |
-| GitHub Action pinning | `zizmor` (`unpinned-uses`), `pinact`, `pin-github-action` (`actionlint` checks syntax, not pins) | Actions referenced by tag instead of SHA |
+| GitHub Action pinning | `zizmor` (`unpinned-uses`), `pinact`, `pin-github-action` (`actionlint` checks syntax, not pins); a committed workflow lockfile (`.github/workflows/actions.lock`) locks tag references in the workflows it lists | Actions referenced by tag with neither a SHA nor a workflow lockfile entry |
 | Renovate/Dependabot presence | Config file check | No automated update mechanism for pinned versions |
 | Release-age cooldown, agent tool pinning | Updater cooldown settings; exact versions in `.mcp.json` (`detection-patterns-gates-supply-chain.md`) | Hours-old releases adopted unreviewed; MCP servers fetched unpinned at session start |
 
@@ -65,9 +66,11 @@ grep -rn 'timeout.*[0-9]\{4,\}\|retry.*[0-9]' src/
 grep -n 'FROM.*:latest\|FROM [^:]*$' Dockerfile*
 grep -n '"\^[0-9]\|"~[0-9]\|"\*"\|">=\|">[0-9]' package.json
 grep -nvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$' requirements*.txt
-grep -rn 'uses:.*@v[0-9]\|uses:.*@main\|uses:.*@master' .github/
-# model ids with no dated suffix (triage: whether an undated id is a moving alias depends on the vendor)
-grep -rnoiE '(gpt-|claude-|gemini-)[a-z0-9.-]+' src/ | grep -vE -- '-[0-9]{8}$|-[0-9]{4}-[0-9]{2}-[0-9]{2}$|-[0-9]{3,4}$'
+grep -rn 'uses:.*@v[0-9]\|uses:.*@main\|uses:.*@master' .github/; ls .github/workflows/actions.lock 2>/dev/null
+# model ids to triage by vendor: OpenAI undated ids alias dated snapshots; Claude ids before the 4.6
+# generation need a date (-YYYYMMDD, @YYYYMMDD on Vertex, -YYYYMMDD-v1:0 on Bedrock), later dateless ids
+# are pinned snapshots; Gemini stable names have no dated form (a retired name can be rerouted); -latest moves
+grep -rnoiE '(gpt-|claude-|gemini-)[a-z0-9.@-]+' src/ | grep -vE -- '[-@][0-9]{8}(-v[0-9]+)?$|-[0-9]{4}-[0-9]{2}-[0-9]{2}$|-[0-9]{3,4}$'
 ```
 
 ## AI009: Happy-Path-Only Coverage
@@ -95,12 +98,12 @@ pairs of parameter values when the full product is too large (techniques and too
 
 **Detection patterns:**
 ```bash
-# test files asserting only on success (no error-path assertions)
-grep -rLn 'assertRaises\|pytest.raises\|toThrow\|expect.*[Ee]rror\|should.*raise' test/ tests/ __tests__/ spec/
-# source error branches to cross-check against test coverage
-grep -rn 'raise \|throw \|return null\|return \[\]\|except\|catch' src/ | grep -v test
-# added error-handling lines, to cross-check against the diff-coverage report
-git diff origin/main... -U0 | grep -E '^\+.*\b(raise|throw|except|catch)\b'
+# test files with no error-path assertion (Python, JS/TS, Ruby; wherever the tests live; first 20)
+git ls-files | grep -E '(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*_spec\.rb|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertRaises|pytest\.raises|toThrow|rejects|expect.*[Ee]rror|should.*raise' 2>/dev/null | head -20
+# source error branches per file, to cross-check against the coverage report (ten files with most)
+grep -rnE 'raise |throw |return null|return \[\]|except|catch' src/ --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+# added error-handling lines on a feature branch, to cross-check against the diff-coverage report (prints nothing on the default branch)
+git diff "$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"... -U0 2>/dev/null | grep -E '^\+.*\b(raise|throw|except|catch)\b' | head -40
 ```
 
 ## AI010: Vacuous Tests
@@ -121,10 +124,10 @@ success path).
 
 **Detection patterns:**
 ```bash
-# test functions with no assertion call (JS/TS)
-grep -rLn 'expect(\|assert\|should\b' test/ tests/ __tests__/ spec/ --include="*.test.*" --include="*.spec.*"
-# python test functions lacking any assert statement
-grep -rLn 'assert \|assertRaises\|assertEqual\|pytest.raises' test/ tests/ --include="test_*.py"
+# JS/TS test files with no assertion call (first 20)
+git ls-files | grep -E '\.(test|spec)\.[cm]?[jt]sx?$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | tr '\n' '\0' | xargs -0 -r grep -LE 'expect\(|assert|should\b' 2>/dev/null | head -20
+# Python test files with no assert statement (first 20)
+git ls-files | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assert |assertRaises|assertEqual|pytest\.raises' 2>/dev/null | head -20
 ```
 
 Load `detection-patterns-gates-formal.md` for AI011 (vacuous formal specs).

@@ -102,6 +102,6 @@ Verification output is read by an agent with a finite context window, so volume 
 | Queryable traces | TraceQL or span search API available to agents |
 | Per-worktree isolation | App bootable per git worktree with isolated telemetry |
 | Release attribution | Telemetry and error reports carry the build version (OpenTelemetry `service.version`, error-tracker release) so a regression maps to a commit |
-| Verification tools exposed as agent tools | Project MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.json`, `.vscode/mcp.json`) listing a browser, scanner, CI or observability server |
+| Verification tools exposed as agent tools | Project MCP config (`.mcp.json`, `.cursor/mcp.json`, `.kiro/settings/mcp.json`, `.vscode/mcp.json`, `.codex/config.toml`, `.gemini/settings.json`) listing a browser, scanner, CI or observability server |
 | Agent-drivable UI | `@playwright/mcp` or `chrome-devtools-mcp` (web) or `maestro mcp` (mobile) in the agent MCP config, or the Playwright CLI skill |
 | UI evidence artifacts | Playwright `trace`, `video`, `screenshot` options; CI uploads the HTML report and traces for the commit under test |

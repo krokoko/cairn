@@ -41,26 +41,32 @@ markers — never infer authorship from style. Check which markers this reposito
 
 | Marker | Where it appears | Left by |
 |--------|------------------|---------|
-| Agent or bot author | PR or commit author login | Agents that work under their own account |
+| Agent account as author | PR or commit author login naming an agent (`app/copilot-swe-agent`, `app/devin-ai-integration`); the bot flag alone is not a marker, dependency and CI bots are bots too | Agents that work under their own account |
 | Branch prefix | PR head ref such as `copilot/`, `codex/`, `cursor/` | Cloud agents that create their own branch |
 | Co-author trailer | `Co-authored-by:` line naming an agent | CLI agents that commit as the developer |
 | Disclosure | PR label, template checkbox or attribution line in the PR body | Any agent, when the project requires it |
 
 ```bash
-# commits whose author or co-author trailer names an agent
+# identities on author and co-author lines that match: drop people (a Claude or a Devin), keep agents
+git log --since='180 days ago' --format='%an <%ae>%n%(trailers:key=Co-authored-by,valueonly)' \
+  | grep -iE 'copilot|cursor|claude|codex|devin' | sort | uniq -c
+# commits whose author or co-author trailer names an agent (narrow the patterns to the identities kept)
 { git log --since='180 days ago' -i -E --author='copilot|cursor|claude|codex|devin' --format=%H
   git log --since='180 days ago' -i -E --grep='^co-authored-by:.*(copilot|cursor|claude|codex|devin)' --format=%H
 } | sort -u | wc -l
-# PRs by agent branch prefix or bot author, with outcome, size and timing
+# PRs by agent branch prefix or agent account, with outcome, size and timing
+# (.author.is_bot alone also matches Dependabot, Renovate and CI bots: require an agent login)
 gh pr list --state all --limit 300 \
   --json number,author,headRefName,state,createdAt,mergedAt,closedAt,additions,deletions \
-  | jq '[.[] | select((.headRefName | test("^(copilot|codex|cursor)/")) or .author.is_bot)]'
+  | jq '[.[] | select((.headRefName | test("^(copilot|codex|cursor)/"))
+      or (.author.is_bot and (.author.login | test("copilot|codex|cursor|claude|devin|jules"; "i"))))]'
 ```
 
 Markers under-count: attribution can be switched off in agent settings, and some projects forbid
-it in commit messages. Review the matched identities and add the agent accounts this repository
-uses. If no marker is reliable, report every metric as "not measured" and recommend a PR-level
-disclosure field; do not estimate.
+it in commit messages. They also over-count: a contributor named Claude or Devin matches. Drop
+people from the identity list, add the agent accounts this repository uses, and narrow the
+patterns before counting. If no marker is reliable, report every metric as "not measured" and
+recommend a PR-level disclosure field; do not estimate.
 
 ## Reading the numbers
 
@@ -94,6 +100,6 @@ Always include a **Collaboration effectiveness** section with:
 
 ## Alignment with autonomy level
 
-After scoring collaboration infrastructure, check the **Alignment note** in `autonomy-levels.md`. If collaboration signals are strong but the codebase maps to L1–L2, flag **practices
-ahead of codebase** in the report. If the codebase maps to L3+ but infrastructure is absent,
-flag **codebase ahead of practices**.
+After scoring collaboration infrastructure, apply the **Alignment note** in `autonomy-levels.md`:
+its two triggers (**practices ahead of codebase**, **codebase ahead of practices**) are defined
+there and nowhere else.

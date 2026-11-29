@@ -33,24 +33,30 @@ expect  = "ArchivedTerminal"
 
 **Detection patterns:**
 ```bash
-# Formal specs, models, proof projects and proof harnesses present
-find . \( -name '*.tla' -o -name '*.cfg' -o -name 'mutations.toml' -o -name '*.qnt' -o -name '*.pproj' -o -name '*.spthy' \
-  -o -name '*.dfy' -o -name '*.lean' -o -name '_CoqProject' -o -name '_RocqProject' -o -name '*.thy' -o -name '*.fst' \
-  -o -name '*.mlw' -o -name '*_harness.c' \) -not -path '*/vendor/*' -not -path '*/.lake/*' 2>/dev/null
-grep -rlF '#[kani::proof' --include='*.rs' . 2>/dev/null
+# Formal specs, models, proof projects and proof harnesses present: one line per kind with a file count
+# (a TLC *.cfg sits beside its *.tla; other *.cfg files are not formal artifacts)
+find . \( -name '*.tla' -o -name 'mutations.toml' -o -name '*.als' -o -name '*.qnt' -o -name '*.pproj' -o -name '*.pml' \
+  -o -name '*.spthy' -o -name '*.pv' -o -name '*.dfy' -o -name '*.lean' -o -name '_CoqProject' -o -name '_RocqProject' \
+  -o -name '*.thy' -o -name '*.fst' -o -name '*.mlw' -o -name '*_harness.c' \) -not -path '*/.git/*' \
+  -not -path '*/node_modules/*' -not -path '*/vendor/*' -not -path '*/.lake/*' -not -path '*/target/*' 2>/dev/null \
+  | awk -F/ '{n = $NF; if (n ~ /_harness\.c$/) n = "*_harness.c"; else if (n ~ /\./ && n != "mutations.toml") sub(/^.*\./, "*.", n); c[n]++} END {for (k in c) print c[k], k}'
+# Verifier annotations in source (Kani harnesses, Verus, SPARK): occurrences per kind
+grep -rhoE '#\[kani::proof|verus!|SPARK_Mode' --include='*.rs' --include='*.ad[sb]' --exclude-dir=.git --exclude-dir=target --exclude-dir=vendor . 2>/dev/null | sort | uniq -c
 
 # Verified markers in requirements (heuristic — verify implements_in manually)
 grep -rn '(verified=' docs/requirements spec/requirements 2>/dev/null
 
-# Secret scanner config with neither rules nor inherited defaults (the real probe is a known-secret canary)
+# Secret scanner config with neither rules nor inherited defaults (static check; recommend a known-secret canary in CI, do not plant one)
 test -f .gitleaks.toml && ! grep -qF '[[rules]]' .gitleaks.toml && ! grep -Eq 'useDefault[[:space:]]*=[[:space:]]*true' .gitleaks.toml && echo "vacuous: .gitleaks.toml"
 
-# Scanner steps that cannot fail the job (inspect each hit)
-grep -rnE 'continue-on-error: *true|--soft-fail|\|\| *true|allow_failure: *true' .github/workflows .gitlab-ci.yml 2>/dev/null
+# Failure masks on CI steps (inspect each hit; a mask on a test, lint or scan step means the check is not a gate)
+grep -rnE 'continue-on-error: *true|allow_failure: *true|\|\| *true|--passWithNoTests|--soft-fail' .github/workflows .gitlab-ci.yml 2>/dev/null | head -40
+# Scanner steps run without a failing flag (inspect each hit)
 grep -rnE 'trivy (fs|image|config|repo)|semgrep scan|govulncheck -format' .github/workflows 2>/dev/null | grep -vE 'exit-code|--error'
 
 # Architecture rules allowed to match nothing
-grep -rnE 'allowEmptyShould\(true\)|failOnEmptyShould *= *false|allowEmptyTests: *true' . 2>/dev/null
+grep -rnE 'allowEmptyShould\(true\)|failOnEmptyShould *= *false|allowEmptyTests: *true' --include='*.java' --include='*.kt' --include='*.scala' --include='*.ts' --include='*.js' --include='*.properties' \
+  --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=target --exclude-dir=build --exclude-dir=dist . 2>/dev/null
 ```
 
 Load `detection-patterns-gates-proofs.md` when proof artifacts, bounded-proof harnesses or model runs

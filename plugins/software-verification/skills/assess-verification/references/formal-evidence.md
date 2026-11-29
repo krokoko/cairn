@@ -66,5 +66,7 @@ the failed row is recorded as verification debt (type "Unqualified formal eviden
 | Statement reviewed | A human owner approved what is proved, worded as property X of artifact Y under assumptions Z | Agent wrote specification and proof together |
 | Checker pinned | Prover, model checker and solver versions pinned; trusted base (translator, axioms, external code) listed | Floating solver version; unlisted trusted code |
 
-Load `../../design-strategy/references/formal-proof-routes.md` for link types and proof depth, and
+Only when the repository holds formal artifacts (signals in `static-and-formal-signals.md`), load
+`../../design-strategy/references/formal-proof-routes.md` for link types and proof depth, and
 `../../detect-ai-smells/references/detection-patterns-gates-proofs.md` for the proof-hole patterns.
+With none, load neither.

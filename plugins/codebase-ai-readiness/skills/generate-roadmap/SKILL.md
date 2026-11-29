@@ -17,7 +17,7 @@ Produce a detailed, prioritized improvement plan to advance the codebase to the 
 
 ### Step 1: Load prior assessment
 
-Search for `readiness-report.md` in the codebase root. If it exists, read it and extract:
+Search for `readiness-report.md` in the codebase root; if it is not there, Glob for `**/readiness-report.md` (the assessment accepts a path argument), ask which one to use when several exist, and treat that report's directory as the codebase root. If a report exists, read it and extract:
 - Current overall score
 - Current autonomy level
 - Category scores
@@ -27,7 +27,9 @@ If no report exists, inform the user: "No readiness report found. Run `/assess-r
 
 Also extract from the report: workflow artifacts summary, compound engineering score,
 collaboration effectiveness recommendations, alignment note (if any), every autonomy cap that fired,
-and the containment line.
+and the containment line. A report from an earlier plugin version has no containment line and a
+yes/no cap line: treat containment as "not recorded", read the cap from Blockers, and recommend
+re-running `/assess-readiness`.
 
 ### Step 2: Determine target level
 
@@ -41,7 +43,7 @@ and the containment line.
 
 ### Step 3: Identify gaps
 
-For each category, compare the current score to the floor for the target level ("Category floors" in `references/level-transitions.md`). Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
+Compare the overall score to the lower bound of the target level's band, and each gating category to its floor ("Category floors" in `references/level-transitions.md`). State the overall gap and check that the planned impacts, weighted, close it. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
 
 If the report's alignment note indicates **codebase ahead of practices**, prioritize repo
 enablers from `references/l2-to-l3-hinge.md` and collaboration actions from
@@ -63,8 +65,8 @@ skills for repeatable agent workflows). Do not recommend only infrastructure fix
 context is absent.
 
 If the readiness report lacks collaboration metrics or marks them "not measured", add roadmap
-actions from `../assess-readiness/references/collaboration-metrics.md` (tracking, PR template,
-post-review rule updates).
+actions from the "Collaboration effectiveness" table of `references/improvement-actions-agent.md`
+(cohort identification, PR template fields, post-review rule updates).
 
 ### Step 4: Build the roadmap
 

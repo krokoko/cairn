@@ -60,6 +60,6 @@ grep -rn '@REQ-\|REQ-[0-9]\|traceability:' test/ tests/ spec/ 2>/dev/null | head
 |------------------|---------------------|
 | Absent | Cap recommended level at **L3** regardless of test volume (assess-readiness skill applies this cap) |
 | Partial (IDs, some BDD) | **L3** bounded iteration feasible on documented surfaces (Partial does not cap by itself) |
-| Systematic (REQ + scenario + traceability) | Unlocks **L4** when verification plugin confirms oracle strength |
+| Systematic (REQ + scenario + traceability) | No spec-first cap; **L4** and above also need the oracle rules in `autonomy-levels.md` to pass |
 
 Report spec-first findings under **Machine-readable intent** and in **Blockers** when capping autonomy.

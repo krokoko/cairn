@@ -20,7 +20,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 | Signal | Where to check |
 |--------|----------------|
 | README with setup instructions | Root README.md |
-| API docs + ADRs | `docs/api/`, docstrings, `docs/adr/`, `docs/decisions/` |
+| API docs | `docs/api/`, docstrings |
 | Changelog | `CHANGELOG.md`, conventional commits config |
 
 ### Testable boundaries
@@ -38,12 +38,12 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 |--------|----------------|
 | CI config exists | `.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/` |
 | Multiple checks + coverage | Count jobs/steps; `codecov.yml`, coverage threshold in test config |
-| Required checks block merge | `gh api repos/{owner}/{repo}/rules/branches/{branch}` (rulesets), then `gh api repos/{owner}/{repo}/branches/{branch}` (classic protection); "not inspectable" without access — never "absent" |
+| Required checks block merge | `gh api repos/{owner}/{repo}/rules/branches/<default>` (rulesets), then `gh api repos/{owner}/{repo}/branches/<default>` (classic protection), with `<default>` from `gh api repos/{owner}/{repo} --jq .default_branch` (do not pass `{branch}`: `gh` expands it to the checked-out branch); "not inspectable" without access — never "absent" |
 | Flakiness handling | Runner or job retries (`--reruns`, `jest.retryTimes`, `retries` in Playwright or nextest config, CI `retry:`), `flaky` markers, timeout overrides. Retries that hide flakes count against reliability; flake reporting plus a tracked quarantine list counts for it |
 | Unmasked failures | No `continue-on-error: true`, `allow_failure: true` or `\|\| true` on test, lint or scan steps |
 | Merge-result testing | Merge queue (`on: merge_group` in required workflows, ruleset rule `merge_queue`) or branches required up to date before merge; GitLab merge trains are a project setting — mark not inspectable |
 | Shift-left checks | `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, watch mode configs |
-| Test impact analysis | pytest-testmon, Jest `--onlyChanged`, CloudBees Smart Tests (formerly Launchable) — run only affected tests (essential at agent test volume) |
+| Test impact analysis | pytest-testmon, Jest `--changedSince` in CI, CloudBees Smart Tests (formerly Launchable) — run only affected tests (essential at agent test volume). Jest `--onlyChanged` sees only uncommitted files: credit it in a local script or pre-commit hook, not in a CI job, where it runs no tests on a clean checkout |
 
 ### Typing strength
 | Signal | Where to check |
@@ -71,7 +71,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 | Signal | Where to check |
 |--------|----------------|
 | ADR directory | `docs/adr/`, `docs/decisions/`, `ADR/` |
-| CODEOWNERS | `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS` (GitHub uses the first found, in that order). Presence documents ownership; it is enforced only when code-owner review is required (`require_code_owner_review` from the rules endpoint under CI reliability). Mark enforcement "not inspectable" without access |
+| CODEOWNERS | `.github/CODEOWNERS`, `CODEOWNERS`, `docs/CODEOWNERS` (GitHub uses the first found, in that order). Presence documents ownership; it is enforced only when code-owner review is required: `require_code_owner_review` in a `pull_request` rule from the rules endpoint under CI reliability, or, where classic protection is on (`.protection.enabled` in the classic call there), `required_pull_request_reviews.require_code_owner_reviews` from `gh api repos/{owner}/{repo}/branches/<default>/protection` (needs admin). Mark enforcement "not inspectable" without access, including when classic protection is on and that call returns 404 `Not Found` — never unenforced |
 | Design docs | `docs/design/`, `docs/rfcs/`, `DESIGN.md`; architecture or threat models as code (Structurizr `workspace.dsl`, `*.tc.json`, `ThreatDragonModels/`) |
 | Enforced decisions | A documented decision is traceable to the mechanical check that enforces it — ADR references its fitness function/lint rule, or the check cites the ADR (the *decision→enforcement* link; the generic boundary check itself is scored under Structure and modularity) |
 | Living decisions | ADRs carry Status (Accepted/Superseded) and dates; superseded decisions are linked, not deleted — guards against decision rot |
@@ -96,7 +96,7 @@ Load `spec-first-artifacts.md` for spec-first scoring bands and the cap rule.
 ### Progressive context disclosure
 | Signal | Where to check |
 |--------|----------------|
-| Agent context file | Any instruction-file format in `agent-surfaces.md`; no shadowed or contradictory copies |
+| Instruction file | Any instruction-file format in `agent-surfaces.md`; no shadowed copy (its size and contradictions between copies are scored under Feedforward surfaces) |
 | Layered docs | Root README links to deeper docs; per-folder READMEs |
 | Cross-linking + entry point | Docs reference each other; README states what/how/where next |
 | Plans as versioned artifacts | `docs/plans/`, `docs/exec-plans/`, active/completed plans in-repo |

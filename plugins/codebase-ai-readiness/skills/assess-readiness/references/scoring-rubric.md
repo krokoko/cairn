@@ -42,6 +42,13 @@
 - Comprehensive, consistent, enforced by tooling or policy
 - Example (testing): High coverage backed by mutation testing on critical modules, property tests for key invariants, required CI checks
 
+## Signals that cannot be scored
+
+A signal marked "not inspectable" (its evidence lives outside the repository) or "N/A" (it does not
+apply to this codebase) is left out of the band decision: decide the band from the signals that
+could be inspected and list the others in the Notes cell. Never count such a signal as present or
+as absent.
+
 ## Score calculation
 
 ```

@@ -27,7 +27,7 @@ pass reaches for them. Each must be absent or listed in a reviewed, versioned al
 
 | Toolchain | Escape hatches to search for | Audit gate (fail CI on unlisted hits) |
 |-----------|------------------------------|----------------------------------------|
-| Lean 4 | `sorry`, user-declared `axiom`, native evaluation (`native_decide`, `decide +native`) | `#print axioms` lists only `propext`, `Classical.choice`, `Quot.sound`; `lake check` (Lean 4.35+, Linux sandbox) fails on any other axiom; older toolchains: `lake env leanchecker --fresh` |
+| Lean 4 | `sorry`, `admit`, user-declared `axiom`, native evaluation (`native_decide`, `decide +native`) | `#print axioms` lists only `propext`, `Classical.choice`, `Quot.sound`, with a CI step that fails on any other name; `lake check` (Lean 4.35+, Linux sandbox) fails on any other axiom. `lake env leanchecker` (Lean 4.28+) only replays declarations through the kernel: it does not fail on `sorry` or an axiom |
 | Rocq (Coq) | `Admitted.`, `admit`, `give_up`, `Axiom`, `Parameter` | `Print Assumptions` reports `Closed under the global context` or only reviewed axioms; `rocqchk` re-checks the compiled libraries |
 | Dafny | `assume`, `{:axiom}`, `{:verify false}`, bodyless lemma / loop / `forall`, `{:extern}` with `ensures` | `dafny audit --report-file <file> --compare-report` against a committed report (plain `dafny audit` exits 0 on findings) |
 | Verus | `assume(…)`, `admit()`, `#[verifier::external_body]`, `assume_specification` | `--no-cheating` rejects them outside items marked `#[verus::trusted]` |
@@ -37,16 +37,16 @@ pass reaches for them. Each must be absent or listed in a reviewed, versioned al
 
 ```bash
 # Proof holes (triage every hit; unlisted hits fail the audit)
-grep -rnwE 'sorry|native_decide' --include='*.lean' --exclude-dir=.lake . 2>/dev/null
-grep -rnE '^[[:space:]]*axiom[[:space:]]|decide [+]native' --include='*.lean' --exclude-dir=.lake . 2>/dev/null
+grep -rnwE 'sorry|admit|native_decide' --include='*.lean' --exclude-dir=.lake . 2>/dev/null
+grep -rnE '^[[:space:]]*(@\[[^]]*\][[:space:]]*)?((private|public|protected|meta|noncomputable|unsafe)[[:space:]]+)*axiom[[:space:]]|decide [+]native' --include='*.lean' --exclude-dir=.lake . 2>/dev/null
 grep -rnwE 'Admitted|admit|Axiom|Parameter' --include='*.v' . 2>/dev/null
 grep -rnwE 'assume|[{]:axiom[}]|[{]:verify false[}]' --include='*.dfy' . 2>/dev/null
 grep -rnE 'assume[(]|admit[(][)]|external_body|assume_specification' --include='*.rs' . 2>/dev/null
-grep -rnE 'admit_smt_queries|admit[(]|assume[[:space:](]|--lax' --include='*.fst' --include='*.fsti' . 2>/dev/null
+grep -rnE 'admit_smt_queries|admit[[:space:]]*[(]|assume[[:space:](]|--lax' --include='*.fst' --include='*.fsti' . 2>/dev/null
 grep -rnE 'pragma Assume|Annotate[^;]*GNATprove|SPARK_Mode *=> *Off' --include='*.ad[sb]' . 2>/dev/null
 
 # Is an audit gate wired into CI? Is a proof-skipping or assertion-stripping flag present?
-grep -rnE 'dafny audit|lake check|lake comparator|no-cheating|Print Assumptions|print axioms' .github/ 2>/dev/null
+grep -rnE 'dafny audit|lake check([^-[:alnum:]]|$)|lake comparator|no-cheating|Print Assumptions|print axioms' .github/ 2>/dev/null
 grep -rnE 'admit_smt_queries|--lax([[:space:]]|$)|python3? -O|PYTHONOPTIMIZE|NDEBUG' .github/ 2>/dev/null
 ```
 
@@ -63,14 +63,14 @@ Applies when `#[kani::proof]` harnesses, CBMC harnesses, `*.qnt` models or `(ver
 | Autoharness-only evidence (`cargo kani autoharness`, experimental) | Generated harnesses check panics and undefined behavior (plus contracts where present) for one generic instantiation | Count as panic-freedom evidence unless the function carries a contract; `(verified=kani)` needs a stated property |
 | Model checked only by simulation (`quint run`, TLC `-simulate`) or on a degenerate configuration (1 node, 1 value) | Sampling can miss executions; trivial configurations have no interleavings | Run the model checker (`quint verify`, TLC without `-simulate`); declare the minimum configuration and step bound in versioned config |
 
-Anti-vacuity probe: flip the asserted property or remove a guard in the code under proof; the
-harness must report FAILURE.
+Anti-vacuity probe (a gate to look for and recommend; never edit the code under proof yourself): a
+CI job flips the asserted property or removes a guard, and the harness must report FAILURE.
 
 ```bash
 # Kani harness files with no symbolic input (file-level heuristic — inspect manually)
-grep -rlF '#[kani::proof' --include='*.rs' . 2>/dev/null | xargs -r grep -LE 'kani::([a-z_]+::)*any'
+grep -rlF '#[kani::proof' --include='*.rs' --exclude-dir=.git --exclude-dir=target --exclude-dir=vendor . 2>/dev/null | xargs -r grep -LE 'kani::([a-z_]+::)*any'
 # Bounds, assumptions and disabled unwinding checks to review
-grep -rnE 'kani::(unwind|assume)\(|__CPROVER_assume\(|no-(unwinding-(checks|assertions)|default-checks|standard-checks)' . 2>/dev/null
+grep -rnE 'kani::(unwind|assume)\(|__CPROVER_assume\(|no-(unwinding-(checks|assertions)|default-checks|standard-checks)' --exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=vendor . 2>/dev/null | head -40
 ```
 
 ## Claim statement

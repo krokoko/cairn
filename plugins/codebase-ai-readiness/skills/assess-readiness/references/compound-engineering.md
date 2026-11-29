@@ -18,7 +18,7 @@ sessions.
 | Skills | Packaged workflows for repeatable tasks | `.claude/skills/`, `.agents/skills/` and the other skill directories in `agent-surfaces.md` |
 | Hooks | Deterministic gates that enforce lessons automatically | `.husky/`, `lefthook.yml`, `.pre-commit-config.yaml`, agent hook configs (`agent-surfaces.md`) |
 | Subagent configs | Specialized review lenses for recurring concerns | `.claude/agents/` or the harness equivalent |
-| Tests and evals | Executable contracts that fail if critical behaviors regress | Test suites; `evals/` directories; Harbor task dirs (`task.toml`, `instruction.md`, `tests/test.sh`); `inspect_ai` in dependencies; `promptfooconfig.yaml` |
+| Tests and evals | Executable contracts that fail if critical behaviors regress | Test suites; `evals/` directories; Harbor task dirs (`task.toml`, `instruction.md`, `tests/test.sh`); `inspect-ai` or `inspect_ai` in dependencies; `promptfooconfig.yaml` |
 
 ## Workflow artifacts (feature-scoped context)
 

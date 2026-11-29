@@ -28,14 +28,14 @@ Write `readiness-report.md` at the codebase root using this structure:
 | Typing strength | XX | ... |
 | Deterministic environment and deployment | XX | ... |
 | Architecture decisions | XX | ... |
-| Machine-readable intent | XX | Spec-first: REQ files [y/n], executable criteria [y/n], pure core [y/n], traceability gate [y/n]; cap rule applied [y/n] |
+| Machine-readable intent | XX | Spec-first: REQ files [y/n], executable criteria [y/n], pure core [y/n], traceability gate [y/n]; cap rule applied [y/n]; requirement quality: constrained syntax [y/n], open questions N, unmeasurable terms N [file:line]; spec lifecycle [task-scoped / living / spec-as-source] ("n/a" for both without requirement files) |
 | Progressive context disclosure | XX | ... |
 | Hidden state and magic | XX | ... |
 | Repository-scale reasoning | XX | ... |
 | Failure mode legibility | XX | ... |
-| Feedforward surfaces | XX | ... |
+| Feedforward surfaces | XX | Instruction files: formats, lines and commits per always-loaded file, smells [file:line], cross-format conflicts, commands exercised [yes/no/not inspectable]; prohibitions: enforced N, unenforced N, advisory N (unenforced security rules named) |
 | Compound engineering readiness | XX | ... |
-| Context engineering friendliness | XX | ... |
+| Context engineering friendliness | XX | Source files under 300 lines: N%; over 500 lines: N; largest: path (N lines); ... |
 
 ## Workflow artifacts
 
@@ -44,7 +44,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 | Requirements / specs | yes/no | ... |
 | Design / blueprints | yes/no | ... |
 | Execution plans | yes/no | ... |
-| Review / learnings | yes/no | ... |
+| Review / retro notes | yes/no | ... |
 | ADRs tied to features | yes/no | ... |
 
 **Summary:** [One paragraph: maturity of session-scoped context; what is missing]
@@ -57,7 +57,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 | Iteration cycles per task | measured / estimated / not measured | ... |
 | Post-merge rework (7-day) | measured / estimated / not measured | ... |
 
-**Infrastructure:** [PR templates (agent/task metadata, evidence block, accountable owner), issue forms, labels, PR size bound, review rubric, learning docs — present or missing]
+**Infrastructure:** [PR templates (agent/task metadata, evidence block, accountable owner), issue forms, triage and agent labels, PR size bound, AI contribution policy, review rubric, learning docs — present or missing]
 
 **Agent cohort:** [markers found, PRs and commits in the window, or "not identifiable"]
 

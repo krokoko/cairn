@@ -23,7 +23,7 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 | Non-bypassable hooks | Agent config denies `git commit --no-verify` etc. (the server-side required checks are scored under CI reliability) |
 | Agent containment policy | Sandbox, deny rules or deny-capable pre-tool hooks; isolated runner (`.devcontainer/` + egress firewall) — level 0-3 per `agent-containment.md` |
 | Enforced prohibitions | Each never / do-not rule in an instruction file (security rules first) maps to a deny rule, sandbox setting, hook, linter rule or CI check — list the rules that map to nothing |
-| Test-integrity norm and escape hatch | Instruction file forbids modifying, skipping or special-casing tests and says how to flag a task that looks impossible; CI config and acceptance suites are protected from agent edits |
+| Test-integrity norm and stop-and-report rule | Instruction file forbids modifying, skipping or special-casing tests and says how to flag a task that looks impossible; CI config and acceptance suites are protected from agent edits |
 | Templates and generators | `plop`, `hygen`, cookiecutter, file templates for common patterns |
 | Security scanners pre-commit | Semgrep, bandit, gitleaks, detect-secrets in pre-commit config |
 
@@ -34,7 +34,7 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 | Instruction file maintained | File history (`git log --follow`) — rules added after corrections, obsolete rules removed, named paths and commands still resolve |
 | Custom skills or workflows | Skill directories in `agent-surfaces.md`, workflow configs — note skills that bundle scripts and where third-party skills came from |
 | Subagent definitions | `.claude/agents/` or the harness equivalent: specialized reviewer or test-writer configs |
-| Eval suites | `evals/` directories, Harbor task dirs (`task.toml`, `instruction.md`, `tests/test.sh`), `inspect_ai` in dependencies, `promptfooconfig.yaml` |
+| Eval suites | `evals/` directories, Harbor task dirs (`task.toml`, `instruction.md`, `tests/test.sh`), `inspect-ai` or `inspect_ai` in dependencies, `promptfooconfig.yaml` |
 | Workflow artifacts (feature context) | `docs/requirements/`, `docs/specs/`, `docs/design/`, `docs/plans/`, `docs/exec-plans/`, `docs/reviews/`, `docs/learnings/` — file count and recency |
 | Hooks enforce past corrections | Pre-commit/post-tool hooks beyond basic formatting |
 | Regression tests from past bugs | Test commit messages referencing issues; bug-driven test patterns; postmortems (`docs/postmortems/`, `docs/incidents/`) whose action items link to a merged test or alert rule |
@@ -53,14 +53,20 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 
 ## Shared signals (score once)
 
-Some evidence appears in several categories. One category owns its existence; the others score a
-different aspect, so one missing artifact does not move several scores for the same reason.
+Some evidence appears in several categories. One category owns its existence; the others score only
+the aspect named here, so one missing artifact does not move several scores for the same reason.
 
 | Evidence | Existence is scored under | Other categories score |
 |----------|---------------------------|------------------------|
 | Agent instruction file | Progressive context disclosure | Feedforward surfaces: content quality and enforcement. Compound engineering readiness: maintenance history. Context engineering friendliness: progressive-disclosure design |
 | Strict typing | Typing strength | Feedforward surfaces: escape-hatch count only |
 | Module boundaries | Structure and modularity | Feedforward surfaces: whether a rule fails the build on a forbidden import |
-| ADRs | Documentation | Architecture decisions: decision-to-enforcement link, status and supersession |
+| ADRs | Architecture decisions | Documentation: not scored again |
 | Pre-commit hooks | CI reliability (shift-left checks) | Feedforward surfaces: what they run and whether they can be bypassed. Compound engineering readiness: hooks added after corrections |
-| Required checks / branch rules | CI reliability | Not scored again elsewhere |
+| Required checks / branch rules | CI reliability | Not scored again elsewhere, except code-owner review, which Architecture decisions reads from the same branch rules |
+
+Apply the table before the band lists:
+
+1. Missing evidence lowers only the category that owns its existence. In the other categories skip that signal, decide the band from the signals that remain, and write "scored under <owner>" in Notes.
+2. Present evidence is scored in the other categories only on the aspect in the third column.
+3. Band lines in `feedforward-surfaces.md`, `compound-engineering.md` and `context-engineering.md` that restate existence ("No instruction file", "No pre-commit hooks", "no strict mode") describe a typical profile; they never override rules 1 and 2.

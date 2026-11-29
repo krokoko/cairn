@@ -83,10 +83,11 @@ For each component in the assessment, record:
 - **Primary class** (A–E)
 - **Evidence** (files, spec language, failure modes)
 - **Recommended depth** (floor / standard / deep, table below)
+- **Formality rung** — the highest rung with evidence and the next one to recommend (`formal-evidence.md`)
 - **Ceremony risk** — flag when **maturity tier 4+** formal-method tools are present on Class A with no identified gap
 
 | Depth | Contents |
 |-------|----------|
-| floor | The class's mandatory floor only (Check tier) |
+| floor | The class's mandatory floor only (Mandatory floor column of the Routing recommendations table). Not the Check tier: every floor includes verify-quick instruments and some include verify-full ones (a fuzz job and sanitizer for D) |
 | standard | Floor plus verify-quick contents (unit + property tests, coverage floor, quick model check or single-seed simulation) |
 | deep | Standard plus verify-full contents (mutation, fuzz campaigns, multi-seed simulation, model checking or bounded proofs) |

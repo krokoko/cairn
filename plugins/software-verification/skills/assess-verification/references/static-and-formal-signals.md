@@ -2,15 +2,16 @@
 
 Continues Step 1 of the assessment: signals for linters, type checkers, code scanning, sanitizers,
 schemas with their compatibility gates, and formal artifacts. Record each as **present** (config or
-artifact on disk) and **gating** (a required CI job can fail on it). Present but not gating is a gap.
+artifact on disk), **live** (a CI job or hook runs it and can fail) or **gating** (that job is a
+required check). Present but not live is a gap; live but not gating is advisory.
 
 ## Linters and type checkers
 
 | Check | Signals |
 |-------|---------|
-| Linters | `eslint.config.{js,mjs,cjs,ts,mts,cts}` (flat config; ESLint 10 no longer reads `.eslintrc*`, so a lone `.eslintrc*` is legacy: check the installed major), `biome.json` / `biome.jsonc`, `.oxlintrc.json`, `ruff.toml` / `.ruff.toml` / `[tool.ruff]` in `pyproject.toml`, `.golangci.{yml,yaml,toml,json}`, `clippy.toml` / `[lints.clippy]` in `Cargo.toml`, `.clang-tidy`, `dotnet_diagnostic.*` in `.editorconfig` or `AnalysisLevel` / `AnalysisMode` in `*.csproj`, `config/detekt/detekt.yml` |
+| Linters | `eslint.config.{js,mjs,cjs,ts,mts,cts}` (flat config; ESLint 10 no longer reads `.eslintrc*`, so a lone `.eslintrc*` is legacy: check the installed major), `biome.json` / `biome.jsonc` (also dot-prefixed), `.oxlintrc.json` / `.oxlintrc.jsonc` / `oxlint.config.{ts,mts}`, `ruff.toml` / `.ruff.toml` / `[tool.ruff]` in `pyproject.toml`, `.golangci.{yml,yaml,toml,json}`, `clippy.toml` / `[lints.clippy]` in `Cargo.toml`, `.clang-tidy`, `dotnet_diagnostic.*` in `.editorconfig` or `AnalysisLevel` / `AnalysisMode` in `*.csproj`, `config/detekt/detekt.yml` |
 | Security rules in a linter (count as SAST) | Ruff `S` rules in `select` / `extend-select`, `gosec` enabled in `.golangci.*`, `eslint-plugin-security` |
-| Type checkers | `tsconfig.json`; `mypy.ini` or `[tool.mypy]`; `pyrightconfig.json` or `[tool.pyright]`; `pyrefly.toml`; `ty.toml`; NullAway with JSpecify `@NullMarked` (Java); `<Nullable>enable</Nullable>` (C#) |
+| Type checkers | `tsconfig.json`; `mypy.ini` or `[tool.mypy]`; `pyrightconfig.json` or `[tool.pyright]`; `pyrefly.toml` or `[tool.pyrefly]`; `ty.toml` or `[tool.ty]`; NullAway with JSpecify `@NullMarked` (Java); `<Nullable>enable</Nullable>` (C#) |
 | Strict mode | TypeScript `strict` (on by default from 6.0; earlier versions need `"strict": true`; `"strict": false` fails), mypy `strict = true`, pyright `typeCheckingMode = "strict"`, NullAway at error level, C# nullable warnings as errors |
 | Glue-file linters (expected when the file type exists) | `shellcheck` for `*.sh` (`.shellcheckrc`), `hadolint` for `Dockerfile*` (`.hadolint.yaml`), `actionlint` for `.github/workflows/`, `sqlfluff` for `*.sql` (`.sqlfluff`), `yamllint` (`.yamllint`). Agents write this glue (CI steps, hooks, migrations) and the application linter never sees it |
 
@@ -18,11 +19,11 @@ artifact on disk) and **gating** (a required CI job can fail on it). Present but
 
 | Signal | Reading |
 |--------|---------|
-| `.semgrep/` or `.semgrep.yml` rule files; `semgrep ci` or `semgrep scan` in CI | Rule files count only when a step passes them with `--config` |
-| `github/codeql-action` in a workflow | CodeQL advanced setup |
+| `.semgrep/` or `.semgrep.yml` rule files; `semgrep ci` or `semgrep scan` in CI | Rule files count only when a step passes them with `--config` or the `SEMGREP_RULES` variable |
+| `github/codeql-action/init` and `github/codeql-action/analyze` in a workflow | CodeQL advanced setup. `github/codeql-action/upload-sarif` alone is not CodeQL: it publishes another scanner's SARIF, so name that scanner |
 | `gh api repos/{owner}/{repo}/code-scanning/default-setup` | CodeQL default setup has no workflow file; a 403 means not inspectable, not absent |
 | `sonar-project.properties` | SonarQube analysis |
-| A `code_scanning` rule from `gh api repos/{owner}/{repo}/rules/branches/{branch}` | Findings block merge; without it, scanning is advisory |
+| A `code_scanning` rule (it gates the tools named in `code_scanning_tools`), or the code-scanning results check (named after the tool, e.g. `CodeQL`) among the required status checks; read both with the branch-rule probes in `gate-integrity.md` | That tool's uploaded findings block merge. With neither, uploaded findings are advisory; a scanner step that fails a required job still gates |
 
 ## Sanitizers and dynamic analysis
 

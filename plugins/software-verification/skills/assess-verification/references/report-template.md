@@ -11,18 +11,18 @@ Write `verification-report.md` with the following structure:
 
 ## Component Breakdown
 
-| Component | Archetype | Criticality | Current methods | Maturity tier |
-|-----------|-----------|-------------|-----------------|---------------|
+| Component | Archetype | Criticality | Current methods (present / live / gating) | Maturity tier |
+|-----------|-----------|-------------|-------------------------------------------|---------------|
 | ... | ... | ... | ... | ... |
 
 ## Bug-Surface Classification
 
-| Component | Class (A–E) | Evidence | Recommended depth | Ceremony risk |
-|-----------|-------------|----------|-------------------|---------------|
-| ... | ... | ... | floor / standard / deep | Yes / No — ... |
+| Component | Class (A–E) | Evidence | Recommended depth | Formality rung → next | Ceremony risk |
+|-----------|-------------|----------|-------------------|-----------------------|---------------|
+| ... | ... | ... | floor / standard / deep | 1-4 → next rung | Yes / No — ... |
 
 **Over-instrumented** (Class A + deep formal stack): ...
-**Under-instrumented** (Class B/C/D below its mandatory floor, or maturity tier < 3): ...
+**Under-instrumented** (Class B/C/D that is below its mandatory floor or at maturity tier < 3): ...
 
 ## Missing Oracles
 
@@ -38,9 +38,9 @@ Write `verification-report.md` with the following structure:
 
 ## Human Review Requirements
 
-| Component | Reason | Review type | Containment |
-|-----------|--------|-------------|-------------|
-| ... | ... | ... | Write scope / runtime scope / reversibility, or none |
+| Component | Reason | Review or validation (channel) | Containment |
+|-----------|--------|--------------------------------|-------------|
+| ... | ... | ... | Level 0-3 or not inspectable: write scope / runtime scope / reversibility |
 
 ## Autonomy Candidates
 
@@ -66,6 +66,7 @@ Write `verification-report.md` with the following structure:
 **Missing gates** (incl. ungated configuration): ...
 **Duplicate gates**: ...
 **Bypassable, masked or theater gates**: ...
+**Agent-only or LLM-only gates**: ...
 **Gate integrity** (binding / current / repeatable / runnable / recorded; flake-rate estimate): ...
 
 ## Shift-Left Assessment
@@ -130,7 +131,7 @@ doc-verification gaps, telemetry blind spots, traceability gaps). One row = one 
 
 | ID | Component | Debt type | Severity | Current → Required | Remediation |
 |----|-----------|-----------|----------|--------------------|-------------|
-| VD-1 | ... | Uncontained, no oracle / Missing oracle / Weak oracle / Oracle rot / Validation gap / Under-instrumented bug-surface / Unqualified formal evidence / No fuzz target / Unchecked security position / Missing or bypassable gate / Uncovered requirement / Unrouted feedback / Late shift-left / Unchecked stage / Stale docs / Telemetry blind spot | High / Medium / Low | e.g. "OpenAPI spec, no contract test" | ... |
+| VD-1 | ... | Uncontained, no oracle / Missing oracle / Weak oracle / Oracle rot / Validation gap / Under-instrumented bug-surface / Unqualified formal evidence / No fuzz target / Unchecked security position / Present but not live / Missing or bypassable gate / Uncovered requirement / Unrouted feedback / Late shift-left / Unchecked stage / Stale docs / Telemetry blind spot | High / Medium / Low | e.g. "OpenAPI spec, no contract test" | ... |
 
 **Severity rubric**: High = high-criticality component with no/weak oracle, or a gap that lets
 silent regressions ship; Medium = business logic with partial coverage; Low = utilities, cosmetic.

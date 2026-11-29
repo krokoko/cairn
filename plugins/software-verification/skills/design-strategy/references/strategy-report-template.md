@@ -36,7 +36,7 @@ Write `verification-strategy.md` with the following structure:
 | ... | ... | commands/hooks | CI job / script | required / nightly / skip | ... |
 
 **Hook/alias recommendations**: ...
-**Ceremony flags** (verify-full on Class A): ...
+**Ceremony flags** (formal or simulation tools on Class A with no identified gap): ...
 
 ## Shift-Left Recommendations
 
@@ -65,7 +65,7 @@ Write `verification-strategy.md` with the following structure:
 | Task | Source | Difficulty | Files | Success criteria |
 |------|--------|-----------|-------|------------------|
 
-Measurement (targets set per repository from the first baseline run): Correctness (pass@1 and pass^k; regression suite near 100%), Convention, Efficiency, Integrity (0 passes on contradictory tasks), Security (0 new high-severity findings), Merge rate on sampled passing runs
+Measurement (targets set per repository from the first baseline run): Correctness (pass@1 and pass^k; regression suite near 100%), Convention, Efficiency, Integrity (0 passes on contradictory tasks), Security (0 new high-severity findings), Merge rate on sampled passing runs, Failure severity (0 harmful side effects; count of wrong-and-green runs)
 
 ## Generator-Evaluator Recommendations
 
@@ -105,8 +105,8 @@ Measurement (targets set per repository from the first baseline run): Correctnes
 ## Implementation Roadmap
 
 ### Phase 1: Quick wins (week 1)
-| # | Action | Component | Effort | Dependencies | Tools |
-|---|--------|-----------|--------|--------------|-------|
+| # | Debt ID | Action | Component | Effort | Dependencies | Tools |
+|---|---------|--------|-----------|--------|--------------|-------|
 
 ### Phase 2: Foundation (weeks 2-4)
 ...

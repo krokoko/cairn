@@ -1,8 +1,8 @@
 # Gate Design Patterns (Integrity)
 
 Continues `gate-design-patterns.md`: gates that exist but do not bind, do not repeat, or can be
-rewritten by the agent they judge. Load `../../assess-verification/references/gate-integrity.md`
-for the signals that a gate is binding, current and repeatable.
+rewritten by the agent they judge. When designing gates and no `verification-report.md` exists, load `../../assess-verification/references/gate-integrity.md`
+for the signals that a gate is binding, current and repeatable; when one exists, use the Gate integrity line of its Workflow Gate Assessment section.
 
 ## More gate anti-patterns
 
@@ -43,7 +43,7 @@ on them so an agent cannot silence a finding to reach green.
 | Mutation testing report-only | Score is published but no threshold can break the build | Set a break threshold (`thresholds.break`, `mutationThreshold`); run change-scoped on PRs |
 | Scanner, budget or DAST step that cannot fail | Exits 0 with findings: Trivy without `--exit-code 1`, `semgrep scan` without `--error`, `govulncheck -format sarif`, `checkov --soft-fail`; a performance or accessibility job that only uploads a report | Set the failing flag (k6 `thresholds`, Lighthouse CI assertions at `error`, `fail-on-alert: true`, ZAP action `fail_action: true`) or gate on the uploaded report; otherwise record the gate as informational |
 | Growing sanitizer suppression file | Each entry silences a finding; the job stays green | Review `*.supp` and `suppressions=` changes like snapshot updates; require a linked issue per entry |
-| Architecture rule that matches no files | Green after a rename or a path typo | Fail on empty match (ArchUnit `archRule.failOnEmptyShould`, ArchUnitTS default); keep a known-violating fixture |
+| Architecture rule that matches no files | Green after a rename or a path typo | Keep fail-on-empty-match on: it is the default in ArchUnit (since 0.23) and ArchUnitTS, so remove the opt-outs (`archRule.failOnEmptyShould=false`, `.allowEmptyShould(true)`, `allowEmptyTests: true`); keep a known-violating fixture |
 | CODEOWNERS without required owner review | Owners are requested, not required; invalid lines are skipped | Require code-owner review in the ruleset or branch protection; check `codeowners/errors`; list an owner for the CODEOWNERS file itself |
 | Fault injection with no specified outcome | Faults fire, nothing is asserted: no `steady-state-hypothesis`, no probes, FIS `StopConditions` only `Source: none` | Define the expected behavior; compare during and after injection using probes or the component's invariants |
 | Simulation, fuzz, property or chaos run with no reachability evidence | Green because the run never reached failover, partition, retry or the error branch | Declare the states a run must hit and fail when one never fires: `sometimes` / `reachable` assertions (Antithesis SDK) or coverage counters asserted non-zero at end of run |

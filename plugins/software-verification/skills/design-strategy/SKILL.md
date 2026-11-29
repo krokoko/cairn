@@ -35,7 +35,7 @@ If no report exists, perform a lightweight discovery:
 
 Load `references/hybrid-strategies.md` for archetype-to-stack mappings.
 Load `references/toolchain-catalog.md`, `references/toolchain-catalog-ecosystems.md` and `references/toolchain-catalog-operate.md` for ecosystem-specific tool recommendations.
-Load `references/formal-proof-routes.md` before recommending SMT-backed or deductive proof: state the proof rung, how the proof attaches to the shipped code, and the trusted base.
+Load `references/formal-proof-routes.md` before recommending SMT-backed or deductive proof: state the proof-depth rung (1-3), how the proof attaches to the shipped code, and the trusted base.
 
 For each target component:
 
@@ -107,7 +107,7 @@ Recommend how verification evidence should flow through CI/CD:
 - **Low risk** (utilities, internal tools): Unit tests pass, linter clean, types check
 - **Medium risk** (business logic, APIs): Above + integration tests + coverage threshold
 - **High risk** (payments, auth, data): Above + property tests + contract checks + human approval
-- **Critical** (safety, security): Above + formal verification evidence (proof-hole audit clean; independently re-checked where the toolchain supports it) + shadow validation
+- **Critical** (safety, security): Above + formal verification evidence where the bug-surface class routes to it (Step 7; proof-hole audit clean, independently re-checked where the toolchain supports it) + shadow validation
 
 **Promotion policies:**
 - What checks must pass before merge
@@ -132,9 +132,9 @@ jobs) matched to bug-surface class and risk class:
 | ... | A–E | ... | ... | required / nightly / skip | ... |
 
 Recommend:
-- Post-write or pre-commit hooks for **Check** tier (T1 execution)
+- Post-write hooks for **Check** tier (T1 execution; a pre-commit hook is the T2 fallback)
 - Pre-commit or pre-push hook, or CI, for **Verify-quick**
-- Required CI check or nightly for **Verify-full**, with contents per the routing table: A usually skips; B mutation; C simulation and schedule exploration; D fuzzing and sanitizers; E eval and operational jobs
+- Required CI check or nightly for **Verify-full**, with contents per the routing table: A mutation and full integration when verify-full is required, no formal or simulation tools by default; B mutation; C simulation and schedule exploration; D fuzzing and sanitizers; E eval and operational jobs
 - Explicit auditable opt-outs for Class A + Low risk (never silent skip)
 
 Flag components where verify-full tools run on every save (blocks agents) or Check tier runs only in
@@ -181,8 +181,8 @@ For each check running later than its ideal tier, recommend how to shift it earl
 |-------|---------|--------|--------|
 | Type checking | T3 (CI only) | T1 (per-file) | Add pre-commit hook or agent post-write hook running `tsc --noEmit` |
 | Linting | T3 (CI only) | T1 (per-file) | Add pre-commit hook; configure agent to run linter after each write |
-| Secret scanning | T3 (CI) | T1 (pre-commit) | Add `detect-secrets` or `gitleaks` pre-commit hook; enable server-side push protection as the copy that cannot be skipped |
-| Focused / affected tests | T3 (full suite) | T2 (per-module) | Changed-file selection (Jest `--onlyChanged`) or coverage-map TIA (`pytest-testmon`, CloudBees Smart Tests); keep the full suite as the T3 merge gate |
+| Secret scanning | T3 (CI) | T1-T2 (post-write hook or pre-commit) | Add `detect-secrets` or `gitleaks` pre-commit hook; enable server-side push protection as the copy `--no-verify` does not skip, with delegated bypass where the plan offers it (by default anyone with write access can bypass a block by giving a reason) |
+| Focused / affected tests | T3 (full suite) | T2 (per-module) | Changed-file selection (Jest `--onlyChanged`), coverage-map TIA (`pytest-testmon`) or predictive selection (CloudBees Smart Tests); keep the full suite as the T3 merge gate |
 
 For each recommendation, specify the concrete tool and config to add.
 
@@ -191,14 +191,14 @@ For each recommendation, specify the concrete tool and config to add.
 Load `references/gate-design-patterns.md`, `references/gate-design-patterns-integrity.md` and `references/review-gate-design.md`.
 
 If `verification-report.md` exists, read the Workflow Gate Assessment section. Otherwise, identify gates from:
-- Branch rules: rulesets and classic branch protection (`gh api repos/{owner}/{repo}/rules/branches/{branch}`, then `gh api repos/{owner}/{repo}/branches/{branch}`; `.github/settings.yml` or exported ruleset JSON if versioned)
+- Branch rules on the default branch: rulesets and classic branch protection (`gh api repos/{owner}/{repo}/rules/branches/<default>`, then `gh api repos/{owner}/{repo}/branches/<default>`, with `<default>` from `gh api repos/{owner}/{repo} --jq .default_branch` — a literal `{branch}` expands to the checked-out branch; `.github/settings.yml` or exported ruleset JSON if versioned)
 - CODEOWNERS file
 - CI approval steps (environment protection, manual gates)
 - Documented review processes
 
 Recommend gate consolidation toward the three-checkpoint model:
 
-1. **Gates to remove or automate**: Low-risk reviews where CI is authoritative, rubber-stamp approvals
+1. **Gates to remove or automate**: Low-risk reviews where CI is authoritative, rubber-stamp approvals on Low or Medium risk paths
 2. **Gates to add**: High-risk components lacking human checkpoints
 3. **Gates to reposition**: Checks happening too late (at deploy) that should be at PR time
 4. **Feedback improvements**: Gates that reject without actionable context for agents
@@ -223,14 +223,14 @@ Recommend an eval framework appropriate for the codebase:
 4. **Recommend automation** — how to run evals (scripts, CI workflow, scheduled job)
 5. **Map to verification gaps** — low eval scores indicate weak oracles, poor feedforward, or exceeded horizons
 6. **Audit the tasks and graders** — reference solution passes, a known-bad solution fails, the prompt states every graded requirement; split tasks into a capability suite and a regression suite
-7. **Protect eval integrity** — isolate the grader from the agent, run a null-agent probe, keep tasks held out; treat public leaderboards as a screening signal, never the autonomy gate
+7. **Protect eval integrity** — isolate the grader from the agent, close answer channels (history, remote, network), run a null-agent probe, keep tasks held out; treat public leaderboards as a screening signal, never the autonomy gate
 
 For each recommended eval task:
 - Source (issue, PR, or synthetic scenario)
 - Difficulty tier (trivial/easy/medium/hard/beyond horizon)
 - Files that should change
 - Success criteria (which checks must pass)
-- Measurement dimensions (correctness, convention, efficiency, integrity, security)
+- Measurement dimensions (correctness, convention, efficiency, integrity, security, failure severity)
 
 ### Step 12: Design generator-evaluator strategy
 
@@ -269,7 +269,7 @@ Recommend documentation-as-code practices based on current gaps:
 | Docs exist but not in CI | Add strict doc build + link checking to CI (internal links per PR, external links on a schedule) | `mkdocs build --strict`, lychee |
 | Examples not tested | Add doctest or tested snippet pipeline; run the README quickstart in CI | `pytest --doctest-modules`, `cargo test` (doc examples), Sybil, Twoslash |
 | No schema-doc sync | Validate API spec against implementation | schemathesis, Specmatic, prism mock validation |
-| Generated or reference docs drift | Regenerate in CI and fail on diff; lint doc comments against signatures | `git diff --exit-code` after generation, `terraform-docs --output-check`, `eslint-plugin-jsdoc`, `pydoclint` |
+| Generated or reference docs drift | Regenerate in CI and fail on diff; lint doc comments against signatures | `git add -A && git diff --exit-code --cached` after generation (plain `git diff --exit-code` passes when the generator writes a new, untracked file), `terraform-docs --output-check`, `eslint-plugin-jsdoc`, `pydoclint` |
 | Instruction files unvalidated | Check instruction files against the repo; keep one source of truth | CI job running the documented commands; path self-check; an instruction-file linter |
 | Docs not updated with code | Add freshness enforcement (co-change requirements) | CODEOWNERS on docs, CI check for doc-alongside-code |
 
@@ -333,4 +333,5 @@ through roadmap, including traceability and safe evolution). When the strategy t
 say so in the first line of Component Strategies and keep every section, writing "Out of scope" where
 a section does not apply. Create the file with the file-write tool, not shell redirection, so the
 report validator hook runs; if it reports a problem, fix the report and write it again. Before
-finishing, check that all fourteen `##` sections of the template are present with their exact headings.
+finishing, check that all fourteen `##` sections of the template are present with their exact headings
+and that no template placeholder (`X/3`, `Y/3`, `[Component Name]`) remains.

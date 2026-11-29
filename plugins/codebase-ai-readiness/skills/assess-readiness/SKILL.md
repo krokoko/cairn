@@ -17,7 +17,7 @@ Produce an autonomy maturity map for the target codebase. The output is a `readi
 
 ### Step 1: Discover the codebase
 
-Use Glob and Grep to understand the project. Treat the optional `[path-to-codebase]` argument as the root for discovery and for the report (default: current directory).
+Use Glob and Grep to understand the project. Treat the optional `[path-to-codebase]` argument as the root for discovery and for the report (default: current directory). The assessment is read-only apart from writing the report: run only commands that search or read (the `grep`, `find`, `git log`, `git diff`, `git ls-files` and `gh` GET commands the references give); do not run the project's build, tests, scanners or verifiers, and do not edit, stage, commit or push. Where a reference describes a boundary probe, a secret canary, a planted violation or a mutation of code or specs, look for a job that performs it; never perform it yourself. Report a credential by file and key name; never copy a token, password or connection string into the report.
 
 - Identify language(s) and framework(s) from package manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `*.csproj`)
 - Find CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/`)
@@ -28,7 +28,7 @@ Use Glob and Grep to understand the project. Treat the optional `[path-to-codeba
 - Find containerization (`Dockerfile`, `compose.yaml` or legacy `docker-compose.yml`, `.devcontainer/`, `flake.nix`, `mise.toml`)
 - Find Infrastructure as Code (`cdk.json`, `cdktf.json`, `terraform/`, `*.tf`, `*.tofu`, `Pulumi.yaml`, `template.yaml` (SAM), `*.bicep`, `cloudformation/`, `Chart.yaml`, `kustomization.yaml`, Kubernetes manifests) and its tests (`*.tftest.hcl`, CDK assertions, `*.guard`)
 - Find schemas and contracts (`*.proto`, `openapi.*`, `asyncapi.*`, `*.graphql`, `*.schema.json`, `swagger.*`)
-- Find agent surfaces in every harness format (instruction files, scoped rules, skills, subagents, hooks, settings, MCP servers) — load `references/agent-surfaces.md` for the path table
+- Find agent surfaces in every harness format (instruction files, rule files, skills, subagents, hooks, settings, MCP servers) — load `references/agent-surfaces.md` for the path table
 - Find execution plans (`docs/plans/`, `docs/exec-plans/`, `PLANS.md`)
 - Find workflow artifacts: requirements/specs (`docs/requirements/`, `docs/specs/`, `requirements/`, `specs/`, `.kiro/specs/`, `openspec/`), design (`docs/design/`, `design/`), review learnings (`docs/reviews/`, `docs/learnings/`) — load `references/workflow-artifacts.md`
 - Find config documentation (`.env.example`, `config.schema.json`)
@@ -57,7 +57,6 @@ Evaluate 15 categories. Load `references/category-definitions.md` and `reference
 - README presence and completeness
 - Inline documentation / docstrings
 - API documentation (generated or manual)
-- Architecture Decision Records
 - CHANGELOG or commit convention
 
 **2.3 Testable boundaries**
@@ -75,7 +74,7 @@ Evaluate 15 categories. Load `references/category-definitions.md` and `reference
 - Flakiness handling: retries that hide flakes (`--reruns`, `jest.retryTimes`, CI `retry:`) count against reliability; flake reporting plus a tracked quarantine list counts for it
 - Verdict integrity: no failure masks on required steps (`continue-on-error`, `allow_failure`, `|| true`); merge queue (`on: merge_group`) or branches required up to date before merge
 - Shift-left checks present (pre-commit hooks, focused test scripts, watch mode configs)
-- Test impact analysis (run only affected tests: pytest-testmon, Jest `--onlyChanged`, CloudBees Smart Tests) — keeps feedback fast as agent-generated test volume grows
+- Test impact analysis (run only affected tests: pytest-testmon, Jest `--changedSince` in CI or `--onlyChanged` locally, CloudBees Smart Tests) — keeps feedback fast as agent-generated test volume grows
 
 **2.5 Typing strength**
 - Type annotations coverage
@@ -118,12 +117,12 @@ Load `references/spec-first-artifacts.md` for the spec-first checklist, scoring 
 Apply the **cap rule** from spec-first-artifacts when scoring: strong schemas/property tests without requirement files or executable criteria → cap 2.8 at 60.
 
 **2.9 Progressive context disclosure**
-- Agent instruction file in any harness format, with no shadowed or contradictory copies (`references/agent-surfaces.md`)
+- Agent instruction file in any harness format, with no shadowed copy (`references/agent-surfaces.md`); its size and contradictions between copies are scored once, under 2.13
 - Layered documentation (root README -> CONTRIBUTING -> per-folder READMEs)
 - Cross-links between documents
 - Clear entry point for newcomers (human or agent)
 - Plans as first-class versioned artifacts (execution plans, progress logs, decision logs in-repo)
-- Agent context file links to the decision corpus (ADRs, specs, `.feature` files), not just file locations
+- Instruction file links to the decision corpus (ADRs, specs, `.feature` files), not just file locations
 
 **2.10 Hidden state and magic**
 - Environment variables documented in one place (`.env.example`, config schema)
@@ -161,7 +160,7 @@ Load `references/feedforward-surfaces.md` for detailed scoring signals.
 
 **2.14 Compound engineering readiness**
 
-Load `references/compound-engineering.md` and `references/workflow-artifacts.md` for detailed scoring signals.
+Load `references/compound-engineering.md` and `references/workflow-artifacts.md` for detailed scoring signals, and the infrastructure signals table of `references/collaboration-metrics.md` for the measurement enablers.
 
 - Instruction file maintained from corrections (rules added after mistakes, obsolete rules removed, named paths and commands still resolve)
 - Custom skills or packaged workflows for repeated tasks
@@ -198,25 +197,32 @@ Use the category weights from the scoring rubric to compute a weighted average (
 ### Step 5: Determine autonomy level
 
 Load `references/autonomy-levels.md` and map the overall score to L0-L5. Then apply every rule in its
-**Caps and prerequisites** table, in order, and name each one that fired in the report:
+**Caps and prerequisites** table and name each one that fired in the report. Rules do not stack:
+recommend the lowest level any one rule allows.
 
 - **2.8 Machine-readable intent** below 51, or spec-first artifacts absent (no requirement files and
   no executable acceptance criteria per `references/spec-first-artifacts.md`): at most **L3**.
 - **2.3 Testable boundaries** below 51: at most **L3**.
-- Oracle strength unknown: recommend the lower adjacent level. If a `verification-report.md` exists
-  in the codebase, read its Missing Oracles section first.
+- If a `verification-report.md` exists in the codebase, read its Missing Oracles section: a weak or
+  missing oracle on a critical component means at most **L3**.
+- Oracle strength unknown (no `verification-report.md`, and 2.3 and 2.8 found no property, contract
+  or reference checks and no gating mutation testing on critical modules): one level below the
+  score-mapped level.
 - Score 91+ but an L5 hard prerequisite is missing: recommend **L4**.
 
-Containment (`references/agent-containment.md`) never raises or lowers the level: record its level
+Containment (`references/agent-containment.md`) is scored inside 2.13 only. Here it never raises or
+lowers the mapped level, except as the L5 hard prerequisite (containment level 3): record its level
 and evidence. No in-repo containment config is "not inspectable", not absent.
 
 ### Step 6: Identify blockers
 
 For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories.
 
-Always list: each cap that fired in Step 5 and the gap behind it; each missing L5 hard prerequisite;
-and, when the recommended level is L3 or higher, containment below level 2 or not inspectable (a
-blocker for unattended operation, L4+).
+Always list: each rule that lowered the level in Step 5 and the gap behind it; when the score is 91
+or higher, each missing L5 hard prerequisite; when the recommended level is L3 or higher,
+containment below level 2 or not inspectable (a blocker for unattended operation, L4+); and, at any
+level, a bypass flag outside an isolated runner or agent jobs with unrestricted network and deploy
+credentials (`references/agent-containment.md`).
 
 ### Step 7: Assess collaboration effectiveness
 
@@ -224,7 +230,7 @@ Load `references/collaboration-metrics.md`. Identify the agent cohort from expli
 branch prefix, co-author trailer, disclosure) before measuring; never infer authorship from style.
 Measure, estimate or mark "not measured" for first-pass acceptance, iteration cycles per task, and
 post-merge rework. Note infrastructure enablers (PR templates with evidence and owner fields, issue
-forms, labels, PR size bound, review rubrics, learning docs). Produce 2-4 recommendations to start
+forms, triage and agent labels, PR size bound, AI contribution policy, review rubrics, learning docs). Produce 2-4 recommendations to start
 or improve tracking aligned with the recommended autonomy level. Apply the **Alignment note**
 from `references/autonomy-levels.md` when collaboration signals and score diverge.
 
@@ -241,8 +247,9 @@ When the recommended autonomy level is **L2**, load
 repo-enabler items in the roadmap table.
 
 If Step 7 flagged **practices ahead of codebase**, weight actions toward verification, types,
-and CI. If **codebase ahead of practices**, weight toward `AGENTS.md`, plans dir, and
-collaboration tracking from the hinge repo-enabler table.
+and CI. If **codebase ahead of practices**, load `../generate-roadmap/references/l2-to-l3-hinge.md`
+if it is not loaded yet and weight toward an instruction file, a plans dir, and collaboration
+tracking from its repo-enabler table.
 
 ### Step 9: Write the report
 
@@ -252,5 +259,6 @@ file-write events, and it does not run in every client). Write the **Alignment n
 **Collaboration effectiveness** after completing Step 7.
 
 Then re-read the file and confirm: the seven H2 headings exactly as in the template, a
-`**Score: N/100**` line, a `**Level: L0-L5 …**` line, and all 15 category rows. Fix and rewrite if
+`**Score: N/100**` line, a `**Level: L0-L5 …**` line, the `**Autonomy cap applied:**` and
+`**Containment:**` lines, and all 15 category rows under their template names. Fix and rewrite if
 anything is missing.

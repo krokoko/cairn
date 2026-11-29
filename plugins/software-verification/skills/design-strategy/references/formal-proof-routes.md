@@ -17,7 +17,10 @@ Recommend deductive proof only when all three hold; otherwise stay bounded.
 
 ## Proof depth ladder
 
-State the target rung per component. Each rung includes the ones above it.
+State the target proof-depth rung per component. These three rungs subdivide rung 4 (Proof) of
+the formality ladder in `../../assess-verification/references/formal-evidence.md`; write
+"proof depth 1-3" in the strategy so the two scales are not confused. Each rung includes the
+lower-numbered ones.
 
 | Rung | What is proved for all inputs | Specification effort | Typical instrument |
 |------|-------------------------------|----------------------|--------------------|
@@ -85,7 +88,7 @@ vacuous gate, AI011), and the strategy must list which obligations are still onl
   edits proofs; a human owner approves what is proved. Spend human review on definitions, theorem
   statements and assumptions rather than proof text.
 - Treat unreviewed agent proofs as untrusted: run the proof-hole audit and, where the toolchain has
-  one, an independent re-check (Lean 4.35+: `lake check`, or `lake comparator` against a trusted
+  one, an independent re-check (Lean 4.35+, Linux runner: `lake check`, or `lake comparator` against a trusted
   statement; Rocq: `rocqchk`). Audit patterns: `../../detect-ai-smells/references/detection-patterns-gates-proofs.md`.
 - Route prover feedback to the agent (goal states and diagnostics through the prover's language
   server or an MCP server); a gate that reports only pass or fail gives the agent nothing to act on.

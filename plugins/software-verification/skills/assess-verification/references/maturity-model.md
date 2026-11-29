@@ -54,9 +54,9 @@
 
 - Tiers are cumulative: a tier is met when all its applicable indicators hold and every lower tier is met.
 - Tier 3 reads: (property tests or fuzzing) and boundary schemas or contracts, plus strict typing where the language has a strict mode.
-- Overall tier = the lowest tier among High-criticality components (among all components when none is High).
+- Overall tier = the lowest tier among High-criticality components (among all components when none is High). A component already at what its bug-surface class routes to (`bug-surface-routing.md`: Class A at its mandatory floor with no identified gap; Class E with its mandatory floor met) keeps its own tier but is left out of that minimum, unless no other component would remain.
 - Count an operational method only when it is gating (`operational-signals.md`) and a formal artifact only when it qualifies (`formal-evidence.md`).
-- Read required checks with the branch-rule probes in `gate-integrity.md` and flake rate from CI run history. Report "not inspectable" when access is missing; never assume the indicator holds.
+- Read required checks with the branch-rule probes in `gate-integrity.md` and flake rate from CI run history. When access is missing, record the indicator as "not inspectable": it neither meets nor fails its tier and is never reported as holding. Score the tier on the indicators you could inspect and mark it provisional, in the component row and on the Overall tier line, naming each unread indicator (for example `2/5 — Reliable (provisional: required checks and flake rate not inspectable)`).
 - An indicator that does not apply (SLOs for a library) is skipped, not failed.
 
 ## Agentic test pyramid

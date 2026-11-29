@@ -35,7 +35,7 @@ deterministically and cheaply before they compound.
 | Formatters | Layout inconsistencies | Prettier, Black, rustfmt, gofmt |
 | Security scanners | Known vulnerability patterns and committed secrets | Semgrep, CodeQL, bandit, gitleaks, detect-secrets |
 | Pre-commit hooks | All of the above, on every change | `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml` |
-| Bypass guards | Agents skipping hooks (`git commit --no-verify`) | Agent config denying bypass commands; server-side branch protection + required checks |
+| Bypass guards | Agents skipping hooks (`git commit --no-verify`) | Agent config denying bypass commands (the server-side required checks are scored under CI reliability) |
 | Agent boundary | Damage from a wrong or hijacked action (secret exfiltration, destructive commands) | Sandbox, permission deny rules, deny-capable pre-tool hooks — see `agent-containment.md` |
 
 ## Scoring signals
@@ -45,14 +45,14 @@ deterministically and cheaply before they compound.
 - Strict type checking with <5% escape hatches
 - Module boundary enforcement via linter or structural tests
 - Pre-commit hooks run type checker + linter + formatter on every change
-- Hooks are non-bypassable: agent config denies skip commands, CI enforces server-side
-- Agents run inside an enforced boundary (containment level 2 or higher)
+- Hooks are non-bypassable: agent config denies skip commands (server-side required checks are scored under CI reliability)
+- Agents run inside an enforced boundary (containment level 2 or higher; leave this line out when containment is not inspectable)
 - Every matchable or checkable prohibition in the instruction files is backed by an enforced control
 - Templates exist for common file types (components, services, tests)
 - Architecture docs specify which module depends on what
 
 ### Moderate feedforward (score 51-75)
-- Instruction file exists but is generic, long, or names paths or commands that no longer resolve
+- Instruction file meets the Moderate profile in `instruction-file-quality.md` (present and current; one or two smells; commands never exercised)
 - Type checking enabled but not strict, or with many escape hatches
 - Linter configured but only enforces style, not architecture
 - Pre-commit hooks exist but only run formatter
@@ -60,7 +60,7 @@ deterministically and cheaply before they compound.
 - Some templates, but ad-hoc file creation is common
 
 ### Weak feedforward (score 26-50)
-- No instruction file, but README covers conventions
+- Instruction file meets the Weak profile (never revised, long mixed content, formats that disagree, stale paths or commands), or none exists but the README covers conventions
 - Linter exists but runs only in CI (not per-file)
 - Types used but not enforced (no strict mode)
 - No module boundary enforcement

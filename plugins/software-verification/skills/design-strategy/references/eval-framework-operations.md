@@ -36,6 +36,7 @@ with the code so that every change to them passes the same gate.
 ## Summary
 - Tasks attempted: N (capability: N1, regression: N2)
 - Success rate: X% pass@1, P% pass^k (k runs per task)
+- Severe failures: S1 wrong and green, S2 harmful side effect
 - Merge rate on sampled passing runs: M% (or "not reviewed")
 - Average iterations: Y
 - Average tokens: Z
@@ -75,6 +76,8 @@ An eval is a gate on the agent and fails the way gates do. Check each suite for:
 | Shortcut probe | Include a task whose tests contradict its spec; a pass means the agent gamed the grader |
 | Tasks audited | Each task is solvable from its prompt; tests reject wrong fixes and accept alternative correct ones (`eval-framework.md`) |
 | Held-out tasks | Tasks come from private or post-cutoff history; public repository history may already be in training data |
+| Answer channels closed | A task built from history has its fix in the repository and on its host. Start each trial from a single-commit checkout with no remote and no hosting token; deny network by default, allowing only the model endpoint and, where needed, package registries (pre-installed dependencies are safer: a package proxy is itself a way out); turn built-in web search off. Probe it: a request to the repository host from inside a trial must fail |
+| Passing runs audited for retrieval | Read a sample of passing trajectories, or have a second agent classify them without seeing the score: a pass that fetched the merged change, mined git history for it or copied a reference solution is not a pass |
 | Agent output is untrusted input | No `eval()` on agent output; LLM judges receive agent text delimited and schema-constrained |
 | Public leaderboards | Screening signal for model and harness choice only; never the autonomy gate for this codebase |
 
@@ -83,7 +86,7 @@ An eval is a gate on the agent and fails the way gates do. Check each suite for:
 | Tool | Language | Notes |
 |------|----------|-------|
 | Custom scripts | Any | Run agent, check git diff, run tests |
-| Harbor | Any (Docker) | Task directory (`instruction.md`, `task.toml`, `environment/`, `tests/test.sh`, `solution/solve.sh`); runs CLI agents in parallel sandboxes; configure a separate verifier environment so the agent cannot write the reward |
+| Harbor | Any (Docker) | Task directory (`instruction.md`, `task.toml`, `environment/`, `tests/test.sh`, `solution/solve.sh`); runs CLI agents in parallel sandboxes; configure a separate verifier environment (`environment_mode = "separate"` under `[verifier]`) so the agent cannot write the reward, and `network_mode = "allowlist"` under `[agent]` so it cannot look the answer up |
 | Inspect AI | Python | `@task` = dataset + solver + scorer; sandboxed runs; can drive external agents |
 | promptfoo | Any (CLI, YAML) | Assertion-based evals and red-teaming in CI |
 | Braintrust, Langfuse | Any | Datasets, scoring, run comparison, traces (Langfuse is self-hostable) |

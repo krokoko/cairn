@@ -2,7 +2,8 @@
 
 Continues Step 1 of the assessment: what to search for to detect verification that runs at release
 time or in production. A file on disk proves configuration, not gating: record each method as
-**configured**, **gating** (wired to an automated promote/abort, alert or CI step) or **absent**.
+**present** (configured on disk), **gating** (wired to an automated promote/abort, alert or CI step)
+or **absent**.
 Deployment manifests and IaC often live in another repository, and dashboards or alert rules in a
 hosted tool: if none are in the working tree, record "not inspectable", never absent.
 
@@ -34,7 +35,7 @@ hosted tool: if none are in the working tree, record "not inspectable", never ab
 | Alert rules | Prometheus rule files (`groups:` with `alert:` entries), Alertmanager config | Rules route to a receiver and are unit-tested in CI (`promtool test rules`) |
 | Post-deploy smoke | A job after the deploy step that calls the live service; `helm test` hooks | A failed smoke run stops promotion or rolls back |
 | Synthetic checks | `checkly.config.*`, `*.check.ts`; `AWS::Synthetics::Canary` / `aws_synthetics_canary`; `datadog_synthetics_test`; `blackbox.yml`; a scheduled Playwright or k6 job against production | Checks run on a schedule against production and alert on failure |
-| Incident-to-check loop | Incident reviews that link a new test, monitor or SLO change | Every review ends in a new check or a tighter objective |
+| Incident-to-check loop | Incident reviews or postmortems (`docs/postmortems/`, `docs/incidents/`, issues labelled `postmortem` or `incident`) that link a new test, monitor or SLO change; with none in the repository, record "not inspectable" (they often live in a wiki or incident tool) | Every review ends in a new check or a tighter objective |
 
 | SLO state | Meaning for autonomy |
 |-----------|----------------------|

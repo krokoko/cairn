@@ -50,15 +50,13 @@ git ls-files | grep -E '(^|/)(repro|reproduce|debug|scratch)[_-][^/]*\.(py|js|ts
 grep -rnE 'max_examples *= *[0-9]{1,2}\b|numRuns: *[0-9]{1,2}\b|cases: *[0-9]{1,2}\b|with_cases\([0-9]{1,2}\)|PROPTEST_CASES[=:] *[0-9]{1,2}\b' test/ tests/ __tests__/ src/ .github/ 2>/dev/null
 # Generator health checks, failure persistence or shrinking switched off
 grep -rnE 'suppress_health_check|database *= *None|PROPTEST_DISABLE_FAILURE_PERSISTENCE|max_shrink_iters: *0' test/ tests/ src/ .github/ 2>/dev/null
-# Mock additions in test changes on this branch
-git diff origin/main... -- '*test*' '*spec*' | grep -cE '^\+.*(jest\.mock\(|vi\.mock\(|sinon\.(stub|mock)|unittest\.mock|MagicMock|@patch|monkeypatch|Mockito\.)'
+# Mock additions in test changes over the last 50 commits that touch tests (a trend, not a verdict; prints nothing on a shallow clone: not inspectable)
+[ "$(git rev-parse --is-shallow-repository)" = false ] && git log -50 -p --format= -- '*test*' '*spec*' | grep -cE '^\+.*(jest\.mock\(|vi\.mock\(|sinon\.(stub|mock)|unittest\.mock|MagicMock|@patch|monkeypatch|Mockito\.)'
 ```
 
 Hits are review prompts, not verdicts.
 
 ## Coverage levels
 
-| Smell | Partial | Full |
-|-------|---------|------|
-| AI005 | Mutation testing only | Mutation testing plus expectation provenance or fail-to-pass proof on agent-written tests |
-| AI010 | Assertion-presence lint or an assertion-to-print count only | Mutation testing with a break threshold; the print count is a cheap pre-screen, not a substitute |
+AI005 and AI010 are graded by their rules in Step 3 of the skill. The gates above define the
+expectation-provenance check and the fail-to-pass proof that the AI005 rule names.

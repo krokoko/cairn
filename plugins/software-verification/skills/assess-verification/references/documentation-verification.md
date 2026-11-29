@@ -8,7 +8,7 @@ Assessing whether documentation stays synchronized with code through automated c
 |-----------|-----------------|---------------|-------------|
 | Auto-generation | Docs derived from code annotations | OpenAPI generated from decorators, TypeDoc/rustdoc in CI | Manually maintained API docs separate from code |
 | Doc build in CI | Build step that fails on broken docs | CI job running `mkdocs build --strict`, broken-link failure | Docs build exists but warnings are ignored |
-| Link validation | Dead link detection | Internal links and anchors fail the PR without network access (strict docs build, or lychee `--offline`); external URLs checked on a schedule that opens an issue (lychee, linkinator) | External-link check as a blocking PR gate (flakes on the network), or manual checks |
+| Link validation | Dead link detection | Internal links fail the PR without network access (strict docs build, or lychee `--offline`); anchors count only where anchor checking is switched on (lychee `--include-fragments`, MkDocs `anchors: warn` under `validation:` in a strict build, Docusaurus `onBrokenAnchors: 'throw'`); external URLs checked on a schedule that opens an issue (lychee, linkinator) | External-link check as a blocking PR gate (flakes on the network), or manual checks |
 | Example and procedure testing | Code samples and setup steps are executed, not only read | Doc examples run in the test suite: `doctest`, `cargo test` doc examples, Go `Example` functions, Markdown blocks via Sybil or `pytest --markdown-docs`, TypeScript samples compiled by Twoslash; CI runs the README quickstart or runbook commands in a clean environment | Examples copied from code but never validated; setup instructions verified only when a newcomer or agent trips over them |
 | Schema-doc sync | API schema validated against implementation | OpenAPI spec tested against running server, generated clients; or spec generated from TypeSpec/Smithy source with a CI regenerate-and-diff check | Spec exists but not validated against impl |
 | Deterministic drift checks | Generated docs are regenerated and diffed; doc comments match signatures | Regenerate, then `git diff --exit-code`, or the generator's check flag (`terraform-docs --output-check`, `cog --check`, `cargo rdme --check`); doc-comment lint (`eslint-plugin-jsdoc`, TypeDoc `validation.notDocumented` with `treatValidationWarningsAsErrors`, `pydoclint`, `#![deny(missing_docs)]`) | Generated docs committed once and never re-checked; docstrings describe parameters that no longer exist |
@@ -39,10 +39,10 @@ Assessing whether documentation stays synchronized with code through automated c
 
 | Look for | Signals |
 |----------|---------|
-| Auto-generation configs | `typedoc.json`, `mkdocs.yml`, `.readthedocs.yml`, `docs/conf.py`, `[package.metadata.docs]` in `Cargo.toml`; `swag init`, springdoc, `@ApiProperty`, `@swagger` |
+| Auto-generation configs | `typedoc.json`, `mkdocs.yml`, `.readthedocs.yaml` (or `.yml`), `docs/conf.py`, `[package.metadata.docs.rs]` in `Cargo.toml`; `swag init`, springdoc, `@ApiProperty`, `@swagger` |
 | CI doc jobs | Steps named `*doc*` in CI configs; `mkdocs build --strict`, `sphinx-build -W`, `typedoc`, `cargo doc`; `onBrokenLinks` / `onBrokenAnchors: 'throw'` in `docusaurus.config.*` |
 | Link checking | `lychee`, `markdown-link-check`, `linkinator`, `htmltest` in CI |
-| Example testing | `--doctest-modules` / `--doctest-glob` in pytest config, `--markdown-docs`, `sybil` in `conftest.py`; `twoslash` in the docs config, `@eslint/markdown` in `eslint.config.*`; `cargo test` (doc examples), `Example*` functions in `*_test.go` |
+| Example testing | `--doctest-modules` / `--doctest-glob` in pytest config, `--markdown-docs`, `sybil` in `conftest.py`; `twoslash` in the docs config, `markdown.configs.processor` or `processor: "markdown/markdown"` (`@eslint/markdown`) in `eslint.config.*`; `cargo test` (doc examples), `Example*` functions in `*_test.go` |
 | Drift checks | `git diff --exit-code` after a docs generation step, `terraform-docs --output-check`, `cog --check`; `eslint-plugin-jsdoc` in the ESLint config, `validation.notDocumented` in `typedoc.json`, `pydoclint`, `#![deny(missing_docs)]` |
 | Freshness enforcement | CODEOWNERS on `docs/`, PR checks for doc-alongside-code, Danger rules |
 | Agent instruction files | An instruction-file linter in CI or pre-commit; a CI job that runs the commands the file documents; diverging copies (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/`) with no import or pointer |
@@ -56,8 +56,8 @@ relative to a subdirectory):
 for f in AGENTS.md CLAUDE.md .github/copilot-instructions.md; do [ -f "$f" ] || continue
   grep -oE '`[A-Za-z0-9_./-]+/[A-Za-z0-9_./-]*`' "$f" | tr -d '`' | sort -u |
     while read -r p; do [ -e "$p" ] || echo "$f: missing $p"; done; done
-# commands the files name: compare with the declared scripts and targets
-grep -ohE '(npm|pnpm|yarn) run [A-Za-z0-9:_-]+|(make|just|mise run) [A-Za-z0-9:_-]+' AGENTS.md CLAUDE.md 2>/dev/null | sort -u
+# commands named in inline code or code blocks: compare with the declared scripts and targets
+grep -ohE '(^[$ ]*|`|&& )((npm|pnpm|yarn) run|make|just|mise run) [A-Za-z0-9:_-]+' AGENTS.md CLAUDE.md .github/copilot-instructions.md 2>/dev/null | sed -E 's/^[`&$ ]*//' | sort -u
 ```
 
 ## Why this matters for autonomy

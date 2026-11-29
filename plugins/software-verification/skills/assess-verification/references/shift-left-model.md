@@ -96,6 +96,7 @@ sole merge gate.
 ## Cost tiers (wall-clock routing)
 
 Execution tiers (T1–T4) answer **when in the lifecycle** a check runs. **Cost tiers** (Check,
-Verify-quick, Verify-full) answer **how often** expensive checks run within implementation. Load
-`../../design-strategy/references/verification-cost-tiers.md` for the cost-tier model, its mapping
-to execution tiers and the routing by bug-surface class.
+Verify-quick, Verify-full) answer **how often** expensive checks run within implementation: Check
+belongs at T1, Verify-quick at T2–T3, Verify-full at T3–T4. That mapping is enough to assess where
+checks run: the cost-tier model and its routing by bug-surface class are design material in
+`../../design-strategy/references/verification-cost-tiers.md`, which design-strategy loads.

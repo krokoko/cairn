@@ -41,7 +41,11 @@ Limits: a model reviewer catches most gaming on small tasks and markedly less on
 changes; deterministic rules over the run record miss intent expressed in code. Use both, and
 bound task size — the gap between visible and held-out results widens as changes grow.
 
-## Coverage levels
+## Report
+
+Record in the Test-gaming controls row of Git History Hygiene: Gate exists? = Full, Partial or None
+by the levels below; Mechanism = the controls found; Enforcement = Blocking only when the required
+checks are host-run.
 
 - **Full**: explicit norm, protected oracle paths, host-run required checks and a disclosure field,
   plus the triage scan above on agent-authored changes

@@ -93,8 +93,8 @@ needs ongoing maintenance as the architecture evolves; a stale rule is its own f
 **Ratchet adoption** — on code with existing violations, do not choose between switching the rule
 off and a big-bang clean-up. Record current violations as a baseline, fail only on new ones, and
 shrink the baseline over time. A baseline that only grows is a suppression list, and a rule that
-matches no files passes vacuously. Load `../../detect-ai-smells/references/ci-integration.md` for
-per-tool baseline signals.
+matches no files passes vacuously. When recommending a ratchet, the per-tool baseline signals are in the
+"Ratchet" table of `../../detect-ai-smells/references/ci-integration.md`; that table is the only part of the file needed here.
 
 **Execution cost** — keep per-commit fitness functions fast (seconds). Functions that take minutes
 (full Lighthouse runs, large benchmark harnesses, deep dependency scans) belong in nightly or

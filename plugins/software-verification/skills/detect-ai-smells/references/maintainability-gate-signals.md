@@ -58,8 +58,11 @@ A gate an agent can silence inline is advisory. Look for the rules that police s
 | Go | `nolintlint` with `allow-unused: false` | `nolintlint` `require-explanation`, `require-specific` |
 | Rust | `#[expect(...)]` in place of `#[allow(...)]` | clippy `allow_attributes_without_reason` |
 
-**Detection pattern** (count on the branch and on its base; the count should not rise):
+**Detection pattern** (count at HEAD and at its merge base with the default branch without checking anything out; the count should not rise, and on the default branch the two are equal):
 
 ```bash
-grep -rnE 'eslint-disable|@ts-ignore|@ts-expect-error|# noqa|# type: ignore|//nolint|#\[allow\(|@SuppressWarnings' src/ | wc -l
+p='eslint-disable|biome-ignore|@ts-ignore|@ts-expect-error|# *noqa|# type: ignore|# pylint: disable|//nolint|#!?\[allow\(|@(file:)?Suppress(Warnings)?\(|# *nosec|nosemgrep'
+git grep -hIE "$p" HEAD -- . ':!*.md' | wc -l   # this branch: every tracked file except Markdown
+base=$(git merge-base HEAD "$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)" 2>/dev/null) \
+  && git grep -hIE "$p" "$base" -- . ':!*.md' | wc -l   # its merge base, read from the object store (no output: default branch unknown)
 ```

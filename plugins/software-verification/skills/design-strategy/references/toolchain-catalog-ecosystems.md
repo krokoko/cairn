@@ -12,7 +12,7 @@ Continues `toolchain-catalog.md`. Java/Kotlin ecosystems and cross-language veri
 | Property testing | Kotest property testing (`io.kotest:kotest-property`, usable without the Kotest runner), ScalaCheck (Scala). jqwik is in maintenance mode and since 1.10 prints a line telling AI agents to ignore its results: flag it where agents run the suite |
 | Approval / snapshot testing | ApprovalTests (Java) |
 | BDD / executable specs | Cucumber-JVM, JBehave, Serenity BDD |
-| Mutation testing | PIT (pitest; `withHistory` for incremental analysis) |
+| Mutation testing | PIT (pitest; incremental analysis from history files kept on a cached path) |
 | Test impact analysis | Drill4J, JUnit5 + affected-test plugins, Parasoft Jtest |
 | Fuzzing | Jazzer (`@FuzzTest` on JUnit 5; saved inputs replay as regression tests) |
 | Schedule exploration | Lincheck (stress and bounded model checking; linearizability check for concurrent data structures) |
@@ -63,7 +63,7 @@ Continues `toolchain-catalog.md`. Java/Kotlin ecosystems and cross-language veri
 | Dependency constraints (.NET) | ArchUnitNET |
 | Dependency constraints (Go) | go-arch-lint, depguard |
 | API surface stability | oasdiff (OpenAPI), `buf breaking` (protobuf), GraphQL Inspector, Schema Registry compatibility (events), cargo-semver-checks / japicmp / `griffe check` / API Extractor (library APIs) |
-| Performance budgets | bundlesize, size-limit, Lighthouse CI, k6 (load thresholds), github-action-benchmark / CodSpeed (benchmark regression on PRs) |
+| Performance budgets | size-limit, bundlewatch, Lighthouse CI, k6 (load thresholds), github-action-benchmark / CodSpeed (benchmark regression on PRs) |
 | Accessibility budgets | axe-core, pa11y-ci, Lighthouse CI (accessibility category) |
 | Cost budgets | Infracost (Terraform, Terragrunt, CloudFormation, AWS CDK) |
 | Structural rules | Custom scripts, ast-grep rules, Semgrep structural patterns |

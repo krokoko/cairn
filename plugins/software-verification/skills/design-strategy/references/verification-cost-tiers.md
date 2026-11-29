@@ -21,6 +21,12 @@ deterministic simulation at about 5 s per run, model checking at 30-60 s and bou
 Tiers are **orthogonal** to shift-left T1–T4: a check can run at T1 (post-write) or T3 (CI only).
 Prefer T1 for Check tier so agents self-correct before accumulating debt.
 
+| Cost tier | Ideal execution tier | Common mistake |
+|-----------|---------------------|----------------|
+| Check | T1 (per-file, post-write hook) | Only in CI (T3): the agent writes many files before feedback |
+| Verify-quick | T2-T3 (per-module, pre-commit or pre-push, CI) | Bundled into verify-full: too slow to run often |
+| Verify-full | T3-T4 (required CI check or nightly) | Run on every save: blocks agent iteration |
+
 ## Default gate contents by tier
 
 Adapt names to your stack; one tool per bug class within each tier.
@@ -55,20 +61,12 @@ Adapt names to your stack; one tool per bug class within each tier.
 ### Diff-scoped mutation testing
 
 Mutating only the code a PR changes makes mutation testing a review-time check: surviving mutants on
-changed lines become review findings.
-
-| Ecosystem | Diff-scoped or incremental mode |
-|-----------|---------------------------------|
-| Rust | `cargo mutants --in-diff <diff-file>` |
-| JS/TS | StrykerJS `--incremental` (restore `reports/stryker-incremental.json` from the base branch) |
-| JVM | PIT `withHistory` (incremental analysis; persist the history file between runs) |
-| .NET | Stryker.NET `since` |
-| Go | Gremlins `--diff` |
+changed lines become review findings. Per-tool flags for the change-scoped mode and for the break
+threshold: Mutation testing table in `../../assess-verification/references/dynamic-testing-signals.md`.
 
 Limits: a diff-scoped run misses code the change left less well tested elsewhere, and a test-only
 change (such as deleted tests) produces no mutants at all. Keep the scheduled full run, and set a
-break threshold: a mutation tool that cannot fail the build is a vacuous gate (config keys in
-`../../assess-verification/references/dynamic-testing-signals.md`).
+break threshold: a mutation tool that cannot fail the build is a vacuous gate.
 
 ## Routing by bug-surface class
 
@@ -89,7 +87,7 @@ Cross-check bug-surface with product risk:
 | Low | CI Check | CI verify-quick | Nightly optional | None |
 | Medium | Hook + CI Check | CI verify-quick | Pre-merge sample | Agent review |
 | High | Hook + CI Check | CI verify-quick | Required verify-full + signed attestation | Ship review |
-| Critical | Hook + CI Check | CI verify-quick | Required verify-full + signed attestation + formal evidence | Domain expert |
+| Critical | Hook + CI Check | CI verify-quick | Required verify-full + signed attestation + formal evidence where the class routes to it (B, C, D; not A or E) | Domain expert |
 
 Risk class decides review depth and whether verify-full is a required check; bug-surface class
 decides what verify-full contains (Class A: mutation on the core and full integration, no formal or

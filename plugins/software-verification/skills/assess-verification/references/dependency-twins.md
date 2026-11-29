@@ -10,7 +10,7 @@ can run itself (database, broker, cache), expect the real dependency in a contai
 |------|-----------------|--------------|----------------|
 | Interface mock | Framework mocks (`unittest.mock`, `jest.mock`, Mockito) | SDK or HTTP client stubbed inside the test tree | None: returns what the author assumed |
 | Recorded or spec-generated stub | WireMock, Microcks, Prism | `mappings/` + `__files/` dirs, WireMock dependency or image, VCR cassettes; Microcks or Prism fed from OpenAPI/AsyncAPI files | Recorded or spec-derived responses; stateless unless scripted; recordings rot silently |
-| Mock library | Moto (AWS, Python) | `moto` dependency, `@mock_aws` | Community-maintained reimplementation; stateful, in-process |
+| Mock library | Moto (AWS, Python) | `moto` dependency; `@mock_aws` (Moto 5+) or per-service decorators such as `@mock_s3` (Moto 4 and earlier) | Community-maintained reimplementation; stateful, in-process |
 | Stateful emulator | LocalStack, DynamoDB local / ExtendDB (AWS), Azurite (Azure), Firebase Emulator Suite | Images in compose files or CI `services:` (`localstack/localstack`, `amazon/dynamodb-local`, `extenddb/extenddb-dev`, `mcr.microsoft.com/azure-storage/azurite`); `emulators` block in `firebase.json`; `firebase emulators:exec` | Maintained emulator; a write changes the next read |
 | Behavioral twin | Agent-built clone | Twin source or image, fidelity suite, scenarios stored outside the repo | Measured: fidelity tests against the live service, holdout scenarios |
 | Vendor-hosted sandbox | Stripe Sandboxes + test clocks | Sandbox or test-mode keys named in the env template; a separate sandbox for CI | The vendor's own implementation; needs network and credentials |
@@ -42,11 +42,12 @@ are not test doubles. Do not count them.
 
 ```bash
 # Emulators, stubs and mock servers in compose, CI and build files
-grep -rnEi 'localstack|dynamodb-local|extenddb|azurite|fake-gcs|wiremock|mockoon|hoverfly|microcks' \
+grep -rnEi 'localstack|dynamodb-local|extenddb|azurite|fake-gcs|wiremock|mockoon|hoverfly|microcks' --exclude-dir=node_modules \
   --include='*.yml' --include='*.yaml' --include='pom.xml' --include='*.gradle*' --include='package.json' . 2>/dev/null
 
 # Moto and Firebase emulator usage
-grep -rnE 'mock_aws|emulators:(start|exec)' --include='*.py' --include='*.yml' --include='*.yaml' --include='package.json' . 2>/dev/null
+grep -rnE 'mock_aws|(from|import) moto([ .,]|$)|emulators:(start|exec)' --exclude-dir=node_modules \
+  --include='*.py' --include='*.yml' --include='*.yaml' --include='package.json' . 2>/dev/null
 grep -n '"emulators"' firebase.json 2>/dev/null
 
 # WireMock stub directories

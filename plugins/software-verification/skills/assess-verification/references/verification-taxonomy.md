@@ -99,6 +99,7 @@ the right thing.
 |----------|-----------------|----------|
 | Strong | Machine-checkable, deterministic, generalizes across inputs | Property checks, contracts, differential/reference comparison; exact I/O only while its expectation is traced to a current requirement |
 | Weak | Brittle, narrow, or unverified | Hardcoded expected values that rot as requirements change; satisfaction thresholds with no ground truth; an oracle copied without confirming it is itself correct |
+| Agent-writable | Meets the Strong row, but the code-writing agent can also edit it: no CODEOWNERS or agent deny rule on test, spec and verifier-config paths, and no holdout | Property tests in a directory the agent may rewrite. Record `weak (agent-writable)`; the remedy is to protect the paths, not to add an oracle |
 
 **Oracle rot**: tests keep passing although they no longer check anything meaningful. It is *more*
 dangerous than a missing oracle because it gives false confidence. Two forms: **asserts too little**

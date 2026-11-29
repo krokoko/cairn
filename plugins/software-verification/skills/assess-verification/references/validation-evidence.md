@@ -22,6 +22,7 @@ both per user-facing component; each fails differently without the other.
 | Shadow or canary analysis | `kind: AnalysisTemplate` (Argo Rollouts), Flagger `Canary` with `analysis:`, or another config that gates promotion automatically | Yes, if promotion is automated |
 | Synthetic journeys | Scheduled browser or API checks against production (`AWS::Synthetics::Canary`, a scheduled Playwright job) | Yes |
 | Human validation | Mobile beta distribution (`upload_to_testflight` / `pilot` or `firebase_app_distribution` in a `Fastfile`, `firebase appdistribution:distribute`, Gradle plugin `com.google.firebase.appdistribution`), preview or staging deployments people review, exploratory test charters or usability findings under `docs/` | No: a person is the oracle |
+| Simulated users | Reports from LLM personas or agent-driven usability runs (persona prompts, simulated-session transcripts) | No, and no person either: record it as agentic testing. It can pilot a study or a test script; it does not stand in for participants |
 | "No one complained" | Nothing in the repository | No: implicit |
 
 Human validation often lives outside the repository: with no signal, report "not inspectable from
@@ -39,3 +40,4 @@ working tree" rather than absent.
 Separate **review** (a person reads the change) from **validation** (a person uses the running
 product). Human validation is the least scalable oracle. Never count it toward autonomy candidates,
 and never recommend removing it where intent or usability is the open question.
+Sessions run by simulated users are not human validation, whatever the report is called.

@@ -79,8 +79,8 @@ rename, a blocking index build or a destructive drop fails before review.
 | Rails (PostgreSQL, MySQL, MariaDB) | strong_migrations | `strong_migrations` gem, `config/initializers/strong_migrations.rb` | Unsafe operations blocked at migrate time, with the safe expand/contract recipe |
 | Multi-database versioned migrations | Atlas `migrate lint` (Atlas Pro only since v0.38) | `atlas.hcl`, `atlas migrate lint` step | Destructive changes, breaking schema changes, table locks and rewrites |
 
-Count `safety_assured` blocks, `atlas:nolint` directives and excluded rules as overrides: report
-them like bypassed gates.
+Count `safety_assured` blocks, `atlas:nolint` directives, `squawk-ignore` and `squawk-ignore-file`
+comments, and excluded rules as overrides: report them like bypassed gates.
 
 ## Configuration and generated data (treat as a release)
 

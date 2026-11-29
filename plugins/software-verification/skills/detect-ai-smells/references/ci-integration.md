@@ -31,17 +31,23 @@ CI - slow (or verify-quick) — not optional. Load `detection-patterns-gates-for
 | **Warning** | PR annotation, does not block | Medium-severity (AI002, AI003, AI005, AI007, AI008, AI009, AI010); AI011 when no formal artifacts on disk |
 | **Informational** | Report only, trend tracked | Low-severity (AI006), new gates in trial period |
 
+These are the minimum levels for a smell's gates: list a gate under Weak enforcement only when it
+runs below its level. Threshold gates (mutation break threshold, patch-coverage floor, ratchets) block
+by construction whatever the smell's severity: without a failing threshold they are report-only.
+
 ## Mutation Gate Enforcement
 
 Mutation testing audits agent-written tests only when it can fail the build and fits a PR.
 
 | Failure | Signal | Fix |
 |---------|--------|-----|
-| Report-only | No break threshold: StrykerJS `thresholds.break: null`, Stryker.NET `break` 0, Gremlins thresholds 0, PIT without `mutationThreshold` | Set a break threshold; ratchet per PR (score must not decrease) |
-| Too slow for a PR | Full run only nightly; survivors surface after merge | Change-scoped run before merge (`--incremental`, `since`, `--in-diff`, `--diff`, `gitDiffRef`); full run nightly on the verified core |
+| Report-only | No break threshold is set, or it is left at a default that never fails | Set a break threshold; ratchet per PR (score must not decrease) |
+| Too slow for a PR | Full run only nightly; survivors surface after merge | Change-scoped run before merge; full run nightly on the verified core |
 | Exit code masked | `cargo mutants` followed by `\|\| true`, or `continue-on-error: true` | Remove the mask; list accepted survivors explicitly |
 
-Load `../../assess-verification/references/dynamic-testing-signals.md` for per-tool config keys.
+Per-tool threshold keys, their defaults and the change-scoped flags are in the Mutation testing table of
+`../../assess-verification/references/dynamic-testing-signals.md`: load it to check a mutation tool
+that is present, or to name the keys when recommending one.
 
 ## Feedback Quality Criteria
 

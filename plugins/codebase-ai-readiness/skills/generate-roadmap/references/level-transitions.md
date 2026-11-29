@@ -4,9 +4,16 @@ Requirements for advancing from one autonomy level to the next.
 
 ## Category floors
 
-A gating category meets a transition when its score reaches the lower bound of the target level's
-score band: **16** for L1, **36** for L2, **56** for L3, **76** for L4. L5 uses the stricter floors stated under
-"L4 to L5". "Below the floor for the target level" in the skill and its references means this rule.
+The assessment sets the level from the weighted overall score and then applies its caps, so a
+transition is planned against three conditions:
+
+1. The overall score reaches the lower bound of the target level's band: **16** for L1, **36** for L2, **56** for L3, **76** for L4, **91** for L5 (category weights: `../../assess-readiness/references/scoring-rubric.md`).
+2. Each gating category of every transition crossed reaches that same bound (its floor). A target of L5 uses the floors stated under "L4 to L5" instead: they are minimums, and condition 1 (91+) still applies. Raise the other categories only as far as the overall score needs.
+3. Every cap and missing prerequisite the report names is cleared.
+
+"Below the floor for the target level" in the skill and its references compares the named category
+with the bound in condition 1 (for L5, with its floor under "L4 to L5"), whether or not it gates the
+transition.
 
 ## L0 to L1: Human only -> Assisted
 
@@ -55,7 +62,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 - Strong feedforward surfaces: concise instruction file with verified commands and no configuration smells, module boundary enforcement, pre-commit hooks
 - Agents run inside an enforced boundary (OS sandbox or isolated runner, deny-by-default network, scoped credentials); always-on permission bypass is disabled outside it
 - Compound engineering in practice: corrections feed back into durable surfaces
-- Workflow artifacts for in-flight work (plans or specs) linked from agent entry docs
+- Workflow artifacts for in-flight work (plans or specs) linked from the instruction file
 - First-pass acceptance estimated or tracked; iteration cycles decreasing on bounded tasks
 
 **Gating categories:** Machine-readable intent, Testable boundaries, CI reliability, Deterministic environment and deployment, Architecture decisions, Progressive context disclosure, Feedforward surfaces, Compound engineering readiness
@@ -76,7 +83,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 - Mature compound engineering: feedback flywheel operational, first-pass acceptance high
 - Excellent context friendliness: files sized for agent windows, layered docs, retrieval-optimized naming
 
-**Gating categories:** Machine-readable intent (must be 90+), Feedforward surfaces (must be 85+), all other categories 75+
+**Gating categories:** Machine-readable intent (must be 90+), Feedforward surfaces (must be 85+), all other categories 76+
 
 **Hard prerequisites (all required — L5 is gated by the weakest, not the average):**
 At L5 humans leave the code-review loop entirely, so the safety net is the oracle, not a reviewer.

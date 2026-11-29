@@ -31,7 +31,7 @@ skipped still exits 0.
 | Report flag makes the tool exit 0 whatever it finds (`govulncheck -format sarif`) and no step reads the report | Vacuous gate: the scan can no longer fail the build |
 | Vendor-only format where a standard exists | Note lock-in (the evidence dies with the tool); it still counts as structured |
 | Attestation or SBOM produced, no verifier or scan in this repository's pipeline | Produced-only: name who verifies it (release gate, admission policy, downstream consumer) or mark it not inspectable; do not count it as a gate |
-| Product placed on the EU market, no SBOM | Flag it: the Cyber Resilience Act requires a machine-readable SBOM (obligation applies from 11 December 2027) |
+| Release or publish workflow (package, image or binary shipped to users) with no SBOM step | Flag the missing SBOM. Whether the product is placed on the EU market cannot be read from the repository, so state it as a condition: if it is, the Cyber Resilience Act requires a machine-readable SBOM (obligation applies from 11 December 2027) |
 
 ## Attestation predicates
 
@@ -59,7 +59,7 @@ produces. It must land where the fast loop replays it, not in a CI log.
 | cargo-fuzz, libFuzzer | `fuzz/artifacts/<target>/`, `fuzz/corpus/<target>/` (git-ignored by the default template) | Upload from CI; re-run the target on the artifact and promote it to a unit test |
 | Kani | `--concrete-playback=inplace` writes a `kani_concrete_playback_*` unit test (experimental) | `cargo kani playback` |
 | Apalache, Quint | ITF trace (`*.itf.json`, JSON with `vars` and `states`) | Model-based test driver |
-| TLC | Counterexample from `-dumpTrace json <file>` (needs CommunityModules) | Trace uploaded as a CI artifact and replayed against the implementation |
+| TLC | Counterexample from `-dumpTrace json <file>` (built into TLC; the `tla`, `dot` and `cbor` formats need CommunityModules) | Trace uploaded as a CI artifact and replayed against the implementation |
 
 Signals of loss: `proptest-regressions/` or `testdata/fuzz/` git-ignored; fuzz jobs with no artifact
 upload; model-checker traces printed and discarded. For the formal lane, Level 0 is a red proof with

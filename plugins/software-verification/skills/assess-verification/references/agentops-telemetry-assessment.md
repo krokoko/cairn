@@ -57,7 +57,7 @@ decide whether it was correct?". Record them separately: an observability level 
 
 | Indicator | Where to find it |
 |-----------|------------------|
-| Agent trace/logging config | OTLP collector config, `gen_ai.*` attributes in instrumentation, ATIF `trajectory.json` artifacts, a tracing backend SDK (e.g. Langfuse, Arize Phoenix). Agent CLI telemetry (Claude Code `CLAUDE_CODE_ENABLE_TELEMETRY`, Codex `[otel]`) is honoured only from user or managed config, so its absence in the repo is "not inspectable", not Level 0 |
+| Agent trace/logging config | OTLP collector config, `gen_ai.*` attributes in instrumentation, ATIF `trajectory.json` artifacts, a tracing backend SDK (e.g. Langfuse, Arize Phoenix). Agent CLI telemetry (Claude Code `CLAUDE_CODE_ENABLE_TELEMETRY`, Codex `[otel]`) is ignored in project settings and read from user or managed config or from the launch itself (Claude Code: shell or CI job `env:`; Codex: `-c` / `--config` overrides): check CI workflows, and when it is not set there, record "not inspectable", not Level 0 |
 | CI timing visibility | CI platform dashboards, timing artifacts |
 | Cost tracking | Billing alerts, usage dashboards, budget configs |
 | Quality metrics | Coverage trends, defect tracking, flake dashboards; deployment and rollback records (change fail rate, deployment rework rate) |

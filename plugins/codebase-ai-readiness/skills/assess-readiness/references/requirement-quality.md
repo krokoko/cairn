@@ -15,8 +15,8 @@ the cap rule and read IDs in their native form:
 | `openspec/specs/<capability>/spec.md`, `openspec/changes/<change>/` | `### Requirement:` (SHALL/MUST) with `#### Scenario:` | Requirement heading; delta specs per change | `openspec validate --all --strict` (structure only) |
 
 These are structured intent, not executable criteria: score **Executable acceptance criteria** only
-when a test, scenario or property traces back to an ID. A spec nothing tests is documentation and
-does not unlock L4.
+when a test, scenario or property traces back to an ID. A spec nothing tests is documentation: keep
+Machine-readable intent in the 26–50 band, so the spec-first cap holds the level at L3.
 
 ## Requirement quality checks
 
@@ -56,6 +56,6 @@ grep -rnE 'FR-[0-9]{3}|_Requirements: [0-9]|^### Requirement:' .kiro/specs specs
 grep -rniE '\b(when|while|where|if)\b.*\b(shall|must)\b' docs/requirements .kiro/specs specs openspec 2>/dev/null | wc -l
 grep -rniE '\b(shall|must)\b' docs/requirements .kiro/specs specs openspec 2>/dev/null | wc -l
 # Unmeasurable terms and open questions in requirement files
-grep -rniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate|etc\.)|NEEDS CLARIFICATION|\bTBD\b' \
+grep -rniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.|NEEDS CLARIFICATION|\bTBD\b|\?\?\?' \
   docs/requirements .kiro/specs specs openspec 2>/dev/null | head -20
 ```

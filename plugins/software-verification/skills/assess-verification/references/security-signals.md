@@ -28,23 +28,24 @@ and whether an alert can fail the build. A passive, unauthenticated baseline is 
 | Pre-commit or CI secret scan | `.gitleaks.toml`, a `betterleaks` hook or CI step, `.secrets.baseline` (detect-secrets), TruffleHog step | Secrets reach history |
 | Server-side push protection | `gh api repos/{owner}/{repo} --jq .security_and_analysis` shows `secret_scanning_push_protection` enabled (visible to admins only) | A local hook is skipped with `--no-verify` |
 | Known-vulnerability scan | `osv-scanner`, `pip-audit`, `npm audit`, `govulncheck`, `cargo audit`, `cargo deny check`, Trivy or Grype step in CI | Known CVEs merge unnoticed |
-| Update automation | `.github/dependabot.yml`, `renovate.json` | Pins go stale |
-| Release-age cooldown | Dependabot (3-day default; `cooldown` overrides), pnpm 11+ (1-day default); set explicitly elsewhere: `minimumReleaseAge` (Renovate, Bun), `min-release-age` in `.npmrc`, `exclude-newer` as a duration under `[tool.uv]`, `npmMinimalAgeGate` (Yarn). A value of 0 is a gap | Hours-old releases install unreviewed |
+| Update automation | `.github/dependabot.yml`; Renovate config (`renovate.json`, `.jsonc` or `.json5` in the root, `.github/` or `.gitlab/`; `.renovaterc*`; a `renovate` key in `package.json`) | Pins go stale |
+| Release-age cooldown | On by default: Dependabot (3 days; `cooldown` overrides), pnpm 11+ (1 day; `minimumReleaseAge` overrides) and Yarn 4.15+ (1 day; `npmMinimalAgeGate` overrides, and Yarn writes it as 0 when it migrates an older project). Set explicitly elsewhere: `minimumReleaseAge` (Renovate, or a `security:minimumReleaseAge*` preset, or `config:best-practices` for npm packages only; Bun), `min-release-age` in `.npmrc`, `exclude-newer` as a duration under `[tool.uv]`, `global-min-publish-age` in `.cargo/config.toml` (Cargo 1.100+), `solver.min-release-age` in `poetry.toml` (Poetry 2.4+), `--uploaded-prior-to` or `PIP_UPLOADED_PRIOR_TO` as a duration such as `P3D` (pip), `npmMinimalAgeGate` (Yarn before 4.15). A value of 0 is a gap | Hours-old releases install unreviewed |
 | New-dependency review | `actions/dependency-review-action` (vulnerabilities, `allow-licenses`); Socket Firewall or Safe Chain wrapper; CODEOWNERS on manifests and lockfiles | A hallucinated, malicious or wrongly licensed package installs |
-| Audited exceptions | `[[IgnoredVulns]]` with `reason` and `effectiveUntil` (OSV-Scanner); `statement` and `expired_at` in `.trivyignore.yaml`; VEX files | Findings silenced with no reason or expiry |
+| Install-script policy | Dependency install scripts blocked unless allowlisted: `allowScripts` in `package.json` (npm 12+), `allowBuilds` in `pnpm-workspace.yaml` (pnpm 10.26+; `onlyBuiltDependencies` before), `trustedDependencies` (Bun), `enableScripts` not `true` (Yarn 4.14+); `ignore-scripts=true` in `.npmrc` on npm 11 and earlier; `no-build = true` under `[tool.uv]` where every dependency ships a wheel. `dangerouslyAllowAllBuilds: true` or `dangerously-allow-all-scripts` is a gap | A new or compromised package runs code at install, before any scan |
+| Audited exceptions | `[[IgnoredVulns]]` with `reason` and an expiry (`effectiveUntil`, or `ignoreUntil` in files written before OSV-Scanner 2.7.1) (OSV-Scanner); `statement` and `expired_at` in `.trivyignore.yaml`; VEX files | Findings silenced with no reason or expiry |
 
 ## CI pipeline and release evidence
 
 | Control | Signal | Gap when absent |
 |---------|--------|-----------------|
-| Workflow lint | `zizmor` step or `zizmor.yml`; `actionlint` (syntax and expressions only) | Injection, `pull_request_target` misuse, broad `permissions` |
-| Actions pinned by SHA | `uses:` with a 40-character SHA; `pinact run --check`; repository policy requiring SHA pins | A moved tag runs new code with CI secrets |
-| Least-privilege token | Top-level `permissions:` block in each workflow | Default token can write to the repository |
+| Workflow lint | `zizmor` step or `zizmor.yml`; `actionlint` (syntax, expressions and untrusted inputs in inline scripts; not triggers, permission breadth or pins) | Injection, `pull_request_target` misuse, broad `permissions` |
+| Actions pinned by SHA or lockfile | `uses:` with a 40-character SHA, or a committed `.github/workflows/actions.lock` that lists the workflow (checked in CI by the `github/gh-actions-lock` verify action or `gh actions-lock --verify`; reusable workflows called from another repository are not locked); `pinact run --check`; repository policy requiring SHA pins or a lockfile | A moved tag runs new code with CI secrets |
+| Least-privilege token | Top-level `permissions:` block in each workflow | Token scope falls back to the repository default (`default_workflow_permissions` from `gh api repos/{owner}/{repo}/actions/permissions/workflow`): `write` on repositories and organizations created before February 2023 unless changed |
 | Workflow ownership | CODEOWNERS entry for `.github/workflows/` | An agent can edit the gate that judges it |
 | Scanner steps can fail | No `continue-on-error: true` or `--soft-fail`; Trivy run with `--exit-code 1`; `semgrep scan --error` | Scan runs, never blocks |
 | Posture summary | `ossf/scorecard-action`; read its Branch-Protection, Pinned-Dependencies, Token-Permissions and Dangerous-Workflow results | Platform settings stay uninspected |
 | Trusted publishing | `id-token: write` on the publish job; no `NPM_TOKEN`, `PYPI_API_TOKEN` or `TWINE_PASSWORD` secret | Long-lived registry token sits in CI |
-| SBOM and provenance | `syft` or `anchore/sbom-action` (CycloneDX or SPDX output); `actions/attest-build-provenance`, `cosign` step. Formats and consumers are in `evidence-formats.md` | No inventory of what shipped; artifact cannot be tied to a commit and workflow |
+| SBOM and provenance | `syft` or `anchore/sbom-action` (CycloneDX or SPDX output); `actions/attest` (or its wrapper `actions/attest-build-provenance`), `cosign` step. Formats and consumers are in `evidence-formats.md` | No inventory of what shipped; artifact cannot be tied to a commit and workflow |
 
 ## Rules
 

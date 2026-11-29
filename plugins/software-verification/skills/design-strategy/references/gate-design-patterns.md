@@ -14,8 +14,8 @@ Consolidate human review to three high-value gates instead of many low-value int
 
 | Anti-pattern | Symptom | Fix |
 |--------------|---------|-----|
-| Rubber-stamp gate | Reviewer approves >95% without changes | Remove gate or make it agent-only |
-| Bottleneck gate | PR queue grows faster than review capacity | Automate with agent pre-review, escalate only exceptions |
+| Rubber-stamp gate | Reviewer approves >95% without changes | Low or Medium risk: remove the gate or hand it to a qualified agent reviewer over deterministic checks. High or Critical: keep the human approval and fix what makes it unreadable (Approval theater in `gate-design-patterns-integrity.md`); never agent-only |
+| Bottleneck gate | PR queue grows faster than review capacity: time to first review and the count of unreviewed open PRs rise with PR volume | Automate with agent pre-review, escalate only exceptions |
 | Duplicate gate | Same check done by CI and human reviewer | Remove human check where CI is authoritative |
 | Late-stage gate | Issues caught at deploy that could be caught at PR | Shift check earlier (fail fast) |
 | Missing gate | High-risk changes ship with no human review | Add targeted approval for risk class |
