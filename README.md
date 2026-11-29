@@ -11,7 +11,7 @@
   <br />
 
   <a href="./LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" /></a>
-  <img alt="Works with Claude Code, Codex, Cursor, Kiro, and any Agent Plugins client" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Kiro%20%7C%20Agent%20Plugins-8A2BE2" />
+  <img alt="Works with Claude Code, Codex, Cursor, GitHub Copilot, Kiro, and any Agent Plugins or Agent Skills client" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Copilot%20%7C%20Kiro%20%7C%20Agent%20Plugins-8A2BE2" />
   <a href="https://agent-plugins.org/"><img alt="Agent Plugins 1.0.0" src="https://img.shields.io/badge/Agent%20Plugins-1.0.0-0D9488.svg" /></a>
 </div>
 
@@ -23,7 +23,7 @@
 
 AI coding agents can now generate code faster than humans can review it. The bottleneck has shifted from writing code to **trusting it**: can an agent change this codebase safely, without a human reading every line? Most codebases were built for human workflows (implicit knowledge, inconsistent tests, fragile CI, unclear ownership, and little machine-readable intent) and agents amplify those weaknesses at machine speed. The data behind this shift is collected, with sources, in [The Software Verification Landscape](https://krokoko.github.io/verification-landscape/#why).
 
-Cairn treats autonomy as something you **measure and earn**, not switch on. Install the plugins in Claude Code, Codex, Cursor, Kiro, or any client that implements the [Agent Plugins](https://agent-plugins.org/) specification, run a skill, and get back concrete, committable reports.
+Cairn treats autonomy as something you **measure and earn**, not switch on. Install the plugins in Claude Code, Codex, Cursor, GitHub Copilot, Kiro, or any other client that supports [Agent Plugins](https://agent-plugins.org/) or [Agent Skills](https://agentskills.io/), run a skill, and get back concrete, committable reports.
 
 ## What you get
 
@@ -39,66 +39,271 @@ Cairn treats autonomy as something you **measure and earn**, not switch on. Inst
 
 ### Installation
 
-Install the plugins in your AI agent:
+Install **both plugins** in your agent; expand yours below. Claude Code, Codex and Cursor have native manifests, and each plugin also ships a vendor-neutral [Agent Plugins](https://agent-plugins.org/) `plugin.json`, so other clients load it unchanged. Agents that only support [Agent Skills](https://agentskills.io/) get the five skills through a skills installer.
 
-**Claude Code:**
+The report-validation hooks are written for and tested in Claude Code only. In other clients the skills and references work the same, but don't count on automatic report checks.
 
-Add the marketplace
+<details>
+<summary><strong>Claude Code</strong> (recommended: includes the report-validation hooks)</summary>
 
-```bash
+In a Claude Code session, run these one at a time. Each `/plugin install` opens the plugin's details, where you choose a scope to finish:
+
+```text
 /plugin marketplace add krokoko/cairn
-```
-
-Add the plugins
-
-```bash
 /plugin install codebase-ai-readiness@cairn
 /plugin install software-verification@cairn
 ```
 
-**Codex:**
-
-1. Clone this repository locally.
-2. Open the repo in Codex so it discovers `.agents/plugins/marketplace.json`.
-3. Restart Codex, open the plugin directory, choose the **Cairn** marketplace, and install a plugin.
-
-Claude-specific PostToolUse hooks are not wired into Codex manifests; skills and references work the same.
-
-**Cursor** (and other [Agent Plugins](https://agent-plugins.org/) clients):
-
-Import this repository URL in the Cursor Marketplace. Each plugin ships a root `plugin.json` that follows the vendor-neutral Agent Plugins specification, so any client that implements it can load the skills without changes. Hooks are not part of that specification and only run in Claude Code.
-
-**Kiro:**
-
-Kiro supports the Agent Plugins specification through [Kiro powers](https://kiro.dev/blog/powers-supports-plugins/), so Cairn installs as a power with no Kiro-specific packaging.
-
-Clone this repository locally, then install each plugin in the Kiro IDE or the Kiro CLI. Either way, installed powers land in `~/.kiro/powers/installed/` and are tracked in `~/.kiro/powers/installed.json`, and each plugin's skills are then invocable as slash commands (`/assess-readiness`, `/generate-roadmap`, `/assess-verification`, `/design-strategy`, `/detect-ai-smells`).
-
-*Kiro IDE:* open the **Powers** panel, choose **Add custom power** → **Import power from a folder**, and select `plugins/codebase-ai-readiness`. Repeat for `plugins/software-verification`. The IDE accepts any folder with a root `plugin.json`.
-
-*Kiro CLI:*
+Or from a shell:
 
 ```bash
-kiro-cli powers install ./plugins/codebase-ai-readiness
-kiro-cli powers install ./plugins/software-verification
+claude plugin marketplace add krokoko/cairn
+claude plugin install codebase-ai-readiness@cairn
+claude plugin install software-verification@cairn
 ```
 
-> On the Kiro CLI, if the slash commands do not appear in a chat session after install, add the installed powers to an agent's resources so their skills are discovered:
->
-> ```json
-> {
->   "name": "cairn",
->   "resources": ["skill://~/.kiro/powers/installed/*/skills/*/SKILL.md"]
-> }
-> ```
->
-> Save as `~/.kiro/agents/cairn.json` and run `kiro-cli chat --agent cairn`. As with Codex and Cursor, Claude-specific PostToolUse hooks do not run in Kiro; skills and references work the same.
+Run `/reload-plugins` in an open session. Skills are namespaced by plugin, for example `/codebase-ai-readiness:assess-readiness`. Update with `claude plugin update codebase-ai-readiness@cairn`.
 
-If you use both the IDE and the CLI, install Cairn from only one of them. They share `~/.kiro/powers/installed.json` but write it in different formats: the IDE requires `"version": "1.0.0"` and a `registryId` on each entry, and `kiro-cli powers install` omits both. A CLI install therefore makes the IDE's Powers panel fail with `Invalid installed.json schema`. To recover, add `"version": "1.0.0"` at the top level and `"registryId": "user-added"` to each entry.
+<details>
+<summary>Share with your team</summary>
+
+Commit this to the repository's `.claude/settings.json`. When teammates trust the folder, Claude Code registers the marketplace and turns both plugins on:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "cairn": { "source": { "source": "github", "repo": "krokoko/cairn" } }
+  },
+  "enabledPlugins": {
+    "codebase-ai-readiness@cairn": true,
+    "software-verification@cairn": true
+  }
+}
+```
+
+Each teammate then installs them once per clone:
+
+```bash
+claude plugin install codebase-ai-readiness@cairn --scope project
+claude plugin install software-verification@cairn --scope project
+```
+
+</details>
+
+<details>
+<summary>VS Code extension, desktop app and claude.ai</summary>
+
+- **VS Code extension:** type `/plugins`, add `krokoko/cairn` on the **Marketplaces** tab, then install both plugins from the **Plugins** tab.
+- **Desktop app:** with the Claude Code CLI installed, add the marketplace from a shell as above, then click **+** next to the prompt box and choose **Add plugins**. Without the CLI, use **Customize > Plugins** as in the next bullet.
+- **Cloud sessions and claude.ai:** open [claude.ai/customize/plugins](https://claude.ai/customize/plugins), choose **Add > Add marketplace**, enter `krokoko/cairn` and add both plugins.
+
+</details>
+
+</details>
+
+<details>
+<summary><strong>OpenAI Codex</strong> (CLI and ChatGPT desktop app)</summary>
+
+```bash
+codex plugin marketplace add krokoko/cairn
+codex plugin add codebase-ai-readiness@cairn
+codex plugin add software-verification@cairn
+```
+
+Or, inside Codex, run `/plugins`, add `krokoko/cairn` on the **Add Marketplace** tab, then open the **Cairn** tab and install both plugins. Start a new session. Refresh later with `codex plugin marketplace upgrade cairn`.
+
+Run a skill by asking in natural language, for example "Assess the AI readiness of this repository". Codex loads only the first 8,000 bytes of a plugin skill you pick with `$`, and Cairn's skills are longer.
+
+**ChatGPT desktop app:** add the marketplace from a terminal as above (or open a clone of this repository as your project), restart the app, open **Plugins**, choose **Cairn** and install both plugins.
+
+**Codex IDE extension:** it doesn't support plugins; install the skills instead with `npx skills add krokoko/cairn --skill '*' -a codex`.
+
+</details>
+
+<details>
+<summary><strong>Cursor</strong></summary>
+
+1. Open **Customize** in the Cursor sidebar.
+2. Add a plugin source with **From GitHub Repository** and enter `https://github.com/krokoko/cairn`.
+3. Install `codebase-ai-readiness` and `software-verification`, at project or user scope.
+4. In Agent chat, type `/` and pick a skill such as `assess-readiness`.
+
+**Teams and Enterprise:** an admin opens **Dashboard > Plugins & MCPs > Team Marketplaces > Add Marketplace**, chooses **Import from Repo** with the same URL, and sets each plugin to Default Off, Default On or Required.
+
+**Offline:** copy `plugins/codebase-ai-readiness` and `plugins/software-verification` from a clone into `~/.cursor/plugins/local/`, then run **Developer: Reload Window**. On Enterprise plans an admin must first enable **Allow Local Plugin Imports**.
+
+</details>
+
+<details>
+<summary><strong>GitHub Copilot</strong> (CLI, VS Code, cloud agent)</summary>
+
+**Copilot CLI:**
+
+```bash
+copilot plugin marketplace add krokoko/cairn
+copilot plugin install codebase-ai-readiness@cairn
+copilot plugin install software-verification@cairn
+```
+
+**VS Code:** run **Chat: Manage Plugin Marketplaces** from the Command Palette, choose **Add Marketplace...** and enter `krokoko/cairn`. Then run **Chat: Open Customizations**, open **Browse** (or **Plugins > Browse Marketplace**), pick the Cairn marketplace in the source menu and install both plugins. Plugins installed with Copilot CLI are picked up automatically.
+
+**Copilot cloud agent (and repository defaults for the CLI and VS Code):** commit `.github/copilot/settings.json`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "cairn": { "source": { "source": "github", "repo": "krokoko/cairn" } }
+  },
+  "enabledPlugins": {
+    "codebase-ai-readiness@cairn": true,
+    "software-verification@cairn": true
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Kiro</strong> (IDE and CLI)</summary>
+
+Kiro installs each plugin as a [power](https://kiro.dev/docs/powers/installation/) (Kiro IDE 1.0.288 or later).
+
+**Kiro IDE:** open **Powers** (under **Kiro Settings** since Kiro IDE 1.5), choose **Add Custom Power > Import power from a repository URL**, and enter each plugin's URL:
+
+```text
+https://github.com/krokoko/cairn/tree/main/plugins/codebase-ai-readiness
+https://github.com/krokoko/cairn/tree/main/plugins/software-verification
+```
+
+From a clone, use **Import power from a folder** and select the same two folders instead.
+
+**Kiro CLI:** the CLI installs from a local path, so clone first, then start a new chat session to load the powers:
+
+```bash
+git clone https://github.com/krokoko/cairn.git
+kiro-cli powers install ./cairn/plugins/codebase-ai-readiness
+kiro-cli powers install ./cairn/plugins/software-verification
+```
+
+Powers activate from keywords in your prompt, or type `/` and pick a skill such as `/assess-readiness`.
+
+<details>
+<summary>Troubleshooting</summary>
+
+- **The agent can't find a skill's `references/` files:** Kiro loads power skills without their folder ([kirodotdev/Kiro#12536](https://github.com/kirodotdev/Kiro/issues/12536)). Tell the agent they are under `~/.kiro/powers/installed/<plugin>/skills/<skill>/`.
+- **Skills missing from a Kiro CLI chat:** add the installed powers to a custom agent. Save this as `~/.kiro/agents/cairn.json` and run `kiro-cli chat --agent cairn`:
+
+  ```json
+  {
+    "name": "cairn",
+    "tools": ["*"],
+    "resources": ["skill://~/.kiro/powers/installed/*/skills/*/SKILL.md"]
+  }
+  ```
+
+- **`Invalid installed.json schema` in the IDE after a CLI install:** older IDE versions and the CLI write `~/.kiro/powers/installed.json` in different formats (Kiro IDE 1.4.26 and later list CLI-installed powers). Update the IDE, or add `"version": "1.0.0"` at the top level of that file and `"registryId": "user-added"` to each entry.
+
+</details>
+
+</details>
+
+<details>
+<summary><strong>Devin</strong> (Devin CLI and Devin Desktop, formerly Windsurf)</summary>
+
+With the Devin CLI signed in (`devin auth login`):
+
+```bash
+devin plugins install krokoko/cairn#plugins/codebase-ai-readiness
+devin plugins install krokoko/cairn#plugins/software-verification
+```
+
+Without the CLI, add each plugin at [app.devin.ai](https://app.devin.ai) under **Customize > Plugins > Add plugin > From repository**: repository `krokoko/cairn`, subdirectory `plugins/codebase-ai-readiness`, then `plugins/software-verification`.
+
+Skills appear as `/codebase-ai-readiness:assess-readiness` and so on, in Devin CLI, Devin Desktop and Devin cloud sessions. Update with `devin plugins update`.
+
+</details>
+
+<details>
+<summary><strong>Factory Droid</strong></summary>
+
+```bash
+droid plugin marketplace add krokoko/cairn
+droid plugin install codebase-ai-readiness@cairn --scope user
+droid plugin install software-verification@cairn --scope user
+```
+
+Use `--scope project` instead to record both plugins in the repository's `.factory/settings.json`; each teammate still adds the marketplace once with `droid plugin marketplace add krokoko/cairn`. Run a skill with `/assess-readiness`.
+
+</details>
+
+<details>
+<summary><strong>JetBrains Junie</strong></summary>
+
+In Junie CLI:
+
+```text
+/extensions marketplace add krokoko/cairn
+/extensions install codebase-ai-readiness
+/extensions install software-verification
+```
+
+Choose project scope to record the install in `.junie/extensions.json`, which you can commit. For Junie inside a JetBrains IDE, install the skills: `npx skills add krokoko/cairn --skill '*' -a junie`.
+
+</details>
+
+<details>
+<summary><strong>Gemini CLI</strong></summary>
+
+Gemini CLI extensions need their own manifest, so install the skills into your project:
+
+```bash
+gemini skills install https://github.com/krokoko/cairn.git --path plugins/codebase-ai-readiness/skills --scope workspace
+gemini skills install https://github.com/krokoko/cairn.git --path plugins/software-verification/skills --scope workspace
+```
+
+Workspace scope matters: each skill reads references from its sibling skills, and Gemini CLI blocks reads outside the workspace. Gemini CLI activates a skill when your request matches it. Individual Google accounts moved to Antigravity CLI in June 2026; see **Google Antigravity**.
+
+</details>
+
+<details>
+<summary><strong>Google Antigravity</strong></summary>
+
+Install each plugin from a clone:
+
+```bash
+git clone https://github.com/krokoko/cairn.git
+agy plugin install ./cairn/plugins/codebase-ai-readiness
+agy plugin install ./cairn/plugins/software-verification
+```
+
+Or install the skills only: `npx skills add krokoko/cairn --skill '*' -a antigravity-cli`.
+
+</details>
+
+<details>
+<summary><strong>Any other agent</strong> (OpenCode, Amp, Cline, Goose, Zed and other Agent Skills clients)</summary>
+
+Install all five skills with one of these installers. With the [skills CLI](https://github.com/vercel-labs/skills) (needs Node.js 22.20 or later and git), set `-a` to your agent, for example `opencode`, `amp`, `cline`, `goose` or `zed`:
+
+```bash
+npx skills add krokoko/cairn --skill '*' -a opencode
+```
+
+Or with GitHub CLI 2.94.0 or later (`gh skill install --help` lists the agent names):
+
+```bash
+gh skill install krokoko/cairn --all --agent opencode
+```
+
+Add `-g` (skills CLI) or `--scope user` (GitHub CLI) to install for your user instead of the current project. Install every skill of a plugin together, because skills read references from their sibling skills.
+
+Other [Agent Plugins clients](https://agent-plugins.org/compatible-clients) can load `plugins/codebase-ai-readiness` and `plugins/software-verification` as they are; follow the client's setup instructions.
+
+</details>
 
 ### Usage
 
-Once installed, use the skills via slash commands in your AI agent:
+Run a skill from your agent, or just ask in natural language:
 
 ```text
 /assess-readiness              # Assess codebase AI readiness
@@ -107,6 +312,8 @@ Once installed, use the skills via slash commands in your AI agent:
 /design-strategy               # Design verification strategy
 /detect-ai-smells              # Assess AI smell detection gates
 ```
+
+Invocation varies by client: Claude Code and Devin namespace plugin skills (`/codebase-ai-readiness:assess-readiness`), and in Codex you ask in natural language (see the Codex notes above).
 
 ### Recommended workflow
 
@@ -124,6 +331,7 @@ Or use natural language triggers:
 - "What should I improve for AI readiness?"
 - "What verification do I need?"
 - "Design a verification strategy for this module"
+- "Do my gates catch AI slop?"
 
 ## Levels of autonomy
 
