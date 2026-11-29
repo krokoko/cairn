@@ -8,9 +8,11 @@ set -euo pipefail
 
 trap 'echo "{\"systemMessage\": \"WARNING: Report validation timed out.\"}"; exit 0' TERM
 
-# emit <ok|warn|fail> <user message> [model context] -> one JSON object on stdout
+# emit <ok|warn|fail> <user message> [model context] -> one JSON object on stdout.
+# Falls back to a fixed warning when python3 is missing or broken, so the hook still exits 0.
+# -I (isolated mode) keeps a json.py in the session's working directory from being imported.
 emit() {
-  python3 -c '
+  python3 -I -c '
 import json, sys
 status, message = sys.argv[1], sys.argv[2]
 out = {"systemMessage": message}
@@ -18,16 +20,35 @@ if status == "fail":
     context = sys.argv[3] if len(sys.argv) > 3 else message
     out["hookSpecificOutput"] = {"hookEventName": "PostToolUse", "additionalContext": context}
 print(json.dumps(out))
-' "$@"
+' "$@" 2>/dev/null \
+    || printf '%s\n' '{"systemMessage": "WARNING: validate-report.sh needs a working python3 on PATH. Report validation skipped."}'
 }
 
 INPUT=$(cat)
+
+# Only report files matter: leave every other Write/Edit without starting Python.
+case "$INPUT" in
+  *readiness-report.md* | *readiness-roadmap.md*) ;;
+  *) exit 0 ;;
+esac
+
+# Python prints the path, or a one-line error, on stdout; stderr (interpreter or shim warnings) is
+# dropped so that it can never be mistaken for the path.
 PARSE_ERROR=""
-FILE_PATH=$(echo "$INPUT" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('tool_input',{}).get('file_path',''))" 2>&1) || PARSE_ERROR="$FILE_PATH"
+FILE_PATH=$({ printf '%s' "$INPUT" | python3 -I -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+    tool_input = data.get("tool_input") if isinstance(data, dict) else None
+    path = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    print(path if isinstance(path, str) else "")
+except Exception as exc:
+    print(f"{type(exc).__name__}: {exc}")
+    sys.exit(1)
+'; } 2>/dev/null) || PARSE_ERROR=${FILE_PATH:-python3 is missing or failed to start}
 
 if [ -n "$PARSE_ERROR" ]; then
-  FIRST_LINE=${PARSE_ERROR%%$'\n'*}
-  emit warn "WARNING: validate-report.sh could not parse hook input: ${FIRST_LINE}. Validation skipped."
+  emit warn "WARNING: validate-report.sh could not parse hook input: ${PARSE_ERROR}. Validation skipped."
   exit 0
 fi
 
@@ -48,9 +69,10 @@ has_h2() {
   grep -qiE "^##[[:space:]]+${1}([[:space:]]|\$)" "$FILE_PATH"
 }
 
-# section_body <heading text> -> the lines of that H2 section, heading excluded
+# section_body <heading text> -> the lines of that H2 section, heading excluded.
+# LC_ALL=C: section names are ASCII, and BSD awk aborts on a byte that is not valid UTF-8.
 section_body() {
-  awk -v want="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" '
+  LC_ALL=C awk -v want="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" '
     /^##[ \t]/ {
       line = tolower($0)
       sub(/^##[ \t]+/, "", line)
@@ -71,28 +93,43 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
     fi
   done
 
-  # Overall score: a "Score: N/100" line with N from 0 to 100
+  # Overall score: a "Score: N/100" line with N from 0 to 100 (emphasis placement is free)
   if has_h2 "Overall Score"; then
     body=$(section_body "Overall Score")
-    if ! grep -qE 'Score:[*]*[[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100' <<< "$body"; then
+    if ! grep -qE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' <<< "$body"; then
       ERRORS="${ERRORS}Overall Score must contain a line such as '**Score: 62/100**'. "
     fi
   fi
 
-  # Autonomy level: a "Level: L0-L5" line anywhere in the section
+  # Autonomy level: a "Level: L0-L5" line anywhere in the section, plus the cap and containment
+  # lines that generate-roadmap reads back
   if has_h2 "Recommended Autonomy Level"; then
     body=$(section_body "Recommended Autonomy Level")
-    if ! grep -qE 'Level:[*]*[[:space:]]*L[0-5]([^0-9]|$)' <<< "$body"; then
+    if ! grep -qE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' <<< "$body"; then
       ERRORS="${ERRORS}Autonomy level must be L0-L5 on a 'Level:' line. "
     fi
+    for label in "Autonomy cap applied" "Containment"; do
+      if ! grep -qE "${label}[*]*:" <<< "$body"; then
+        ERRORS="${ERRORS}Recommended Autonomy Level must contain a '**${label}:**' line. "
+      fi
+    done
   fi
 
-  # Category breakdown: one table row per category
+  # Category breakdown: one row per category, matched by name (generate-roadmap keys on the names)
   if has_h2 "Category Breakdown"; then
     body=$(section_body "Category Breakdown")
-    rows=$(grep -E '^\|' <<< "$body" | grep -vcE '^\|[[:space:]]*(Category[[:space:]]*\||:?-)' || true)
-    if [ "${rows:-0}" -lt 15 ]; then
-      ERRORS="${ERRORS}Category Breakdown must list all 15 categories (found ${rows:-0} rows). "
+    missing=""
+    for category in "Structure and modularity" "Documentation" "Testable boundaries" "CI reliability" \
+      "Typing strength" "Deterministic environment and deployment" "Architecture decisions" \
+      "Machine-readable intent" "Progressive context disclosure" "Hidden state and magic" \
+      "Repository-scale reasoning" "Failure mode legibility" "Feedforward surfaces" \
+      "Compound engineering readiness" "Context engineering friendliness"; do
+      if ! grep -qiE "^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|" <<< "$body"; then
+        missing="${missing}${category}; "
+      fi
+    done
+    if [ -n "$missing" ]; then
+      ERRORS="${ERRORS}Category Breakdown must list all 15 categories by name; missing: ${missing}"
     fi
   fi
 fi
@@ -107,7 +144,7 @@ fi
 
 if [ -n "$ERRORS" ]; then
   emit fail "Report validation failed: ${ERRORS}Please fix the report structure." \
-    "${FILENAME} does not match its report template. ${ERRORS}"
+    "${FILENAME} does not match the codebase-ai-readiness report template. ${ERRORS}This check applies to the report written by the plugin's skills; a file with the same name from another source is not expected to match."
 else
   emit ok "Report structure validated successfully."
 fi

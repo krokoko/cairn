@@ -74,6 +74,29 @@ def test_cross_plugin_link_is_rejected() -> None:
     assert vr.ref_crosses_plugin(other, skill), "a link into another plugin must be reported"
 
 
+def test_cross_plugin_link_in_plugin_readme_is_rejected() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        (root / "README.md").write_text("# Root\n", encoding="utf-8")
+        for name in ("alpha", "beta"):
+            (root / "plugins" / name).mkdir(parents=True)
+            (root / "plugins" / name / "README.md").write_text(f"# {name}\n", encoding="utf-8")
+        readme = root / "plugins" / "alpha" / "README.md"
+        readme.write_text(
+            "[file](../beta/README.md) [anchor](../beta/README.md#usage) [dir](../beta/)\n"
+            "[root](../../README.md#getting-started) [own](./README.md) [web](https://example.com/a.md)\n",
+            encoding="utf-8",
+        )
+        saved = (vr.ROOT, vr.PLUGINS_DIR)
+        vr.ROOT, vr.PLUGINS_DIR = root, root / "plugins"
+        try:
+            assert readme in vr.collect_plugin_docs(), "plugin READMEs must be scanned"
+            hits = vr.doc_cross_plugin_links(readme)
+        finally:
+            vr.ROOT, vr.PLUGINS_DIR = saved
+    assert hits == ["../beta/", "../beta/README.md", "../beta/README.md#usage"], hits
+
+
 def test_orphan_reference_fails_the_run() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
@@ -96,6 +119,84 @@ def test_orphan_reference_fails_the_run() -> None:
     assert without_orphan == 0, "a fully linked tree must pass"
 
 
+def run_tree(files: dict[str, str]) -> int:
+    """Exit code of the validator on a throwaway repository made of `files`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        for rel, text in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        saved = (vr.ROOT, vr.PLUGINS_DIR)
+        vr.ROOT, vr.PLUGINS_DIR = root, root / "plugins"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return vr.main()
+        finally:
+            vr.ROOT, vr.PLUGINS_DIR = saved
+
+
+TREE = {
+    "plugins/alpha/skills/one/SKILL.md": "Load `references/linked.md`.\n",
+    "plugins/alpha/skills/one/references/linked.md": "# Linked\n",
+    "plugins/beta/skills/uno/SKILL.md": "Load `references/b.md`.\n",
+    "plugins/beta/skills/uno/references/b.md": "# B\n",
+}
+ALPHA_SKILL = "plugins/alpha/skills/one/SKILL.md"
+
+
+def test_cross_plugin_link_forms_fail_the_run() -> None:
+    other = "../../../beta/skills/uno/references/b.md"
+    for text in (
+        f"Load `references/linked.md` and [tiers]({other}#tiers).\n",
+        f"Load `references/linked.md`, then read {other} for tiers.\n",
+        f"Load `references/linked.md` and [tiers][t].\n\n[t]: {other}\n",
+    ):
+        assert run_tree({**TREE, ALPHA_SKILL: text}) == 1, f"not reported: {text!r}"
+
+
+def test_link_out_of_the_plugin_fails_the_run() -> None:
+    text = "Load `references/linked.md` and `../../../../docs/GUIDE.md`.\n"
+    assert run_tree({**TREE, ALPHA_SKILL: text, "docs/GUIDE.md": "# Guide\n"}) == 1
+
+
+def test_plugin_readme_may_link_to_repository_files() -> None:
+    # A skill must not leave its plugin, but a plugin README may point at the root README.
+    tree = {**TREE, "README.md": "# Root\n"}
+    root_link = "[root README](../../README.md#getting-started)\n"
+    assert run_tree({**tree, "plugins/alpha/README.md": root_link}) == 0
+    other_plugin = "[other plugin](../beta/skills/uno/SKILL.md)\n"
+    assert run_tree({**tree, "plugins/alpha/README.md": other_plugin}) == 1
+
+
+def test_broken_cross_skill_link_with_anchor_fails_the_run() -> None:
+    text = "Load `references/linked.md` and [x](../two/references/missing.md#a).\n"
+    assert run_tree({**TREE, ALPHA_SKILL: text}) == 1
+
+
+def test_hidden_files_are_not_orphans() -> None:
+    assert run_tree({**TREE, "plugins/alpha/skills/one/references/.DS_Store": "x"}) == 0
+
+
+def test_assessed_repository_paths_are_not_broken_links() -> None:
+    text = (
+        "Load `references/linked.md`. Look for `./manage.py`, `./scripts/verify.sh` "
+        "and `references/<topic>.md`.\n"
+    )
+    assert run_tree({**TREE, ALPHA_SKILL: text}) == 0
+
+
+def test_unresolved_plugin_paths_still_fail_the_run() -> None:
+    for ref in (
+        "./linkd.md",
+        "../two/references/missing.md",
+        "docs/references/api.md",
+        "plugins/beta/skills/uno/references/b.md",
+    ):
+        text = f"Load `references/linked.md` and `{ref}`.\n"
+        assert run_tree({**TREE, ALPHA_SKILL: text}) == 1, f"not reported: {ref}"
+
+
 def test_bare_filename_examples_are_not_internal_links() -> None:
     skill = SV / "detect-ai-smells" / "SKILL.md"
     assert not vr.ref_is_internal_link("AGENTS.md")
@@ -111,7 +212,15 @@ def main() -> int:
         test_cwd_relative_does_not_use_skill_root_fallback,
         test_cross_skill_path_within_plugin,
         test_cross_plugin_link_is_rejected,
+        test_cross_plugin_link_in_plugin_readme_is_rejected,
         test_orphan_reference_fails_the_run,
+        test_cross_plugin_link_forms_fail_the_run,
+        test_link_out_of_the_plugin_fails_the_run,
+        test_plugin_readme_may_link_to_repository_files,
+        test_broken_cross_skill_link_with_anchor_fails_the_run,
+        test_hidden_files_are_not_orphans,
+        test_assessed_repository_paths_are_not_broken_links,
+        test_unresolved_plugin_paths_still_fail_the_run,
         test_bare_filename_examples_are_not_internal_links,
     ]
     failed = 0

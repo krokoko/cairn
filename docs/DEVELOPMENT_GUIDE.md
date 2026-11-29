@@ -34,7 +34,8 @@ Custom markdownlint rules in `tools/`:
 
 - `markdownlint-skill-length.cjs` — SKILL.md hard max 400 lines / 6500 words (fails build); 350-line / 5500-word advisory printed to stderr without failing
 - `markdownlint-reference-length.cjs` — references max 150 lines
-- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format and directory match, description length
+- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format, length and directory match, description length, `compatibility` length
+- `markdownlint-no-external-urls.cjs` — no external URLs in skills or references (the landscape link in `toolchain-catalog.md` is allowlisted)
 
 ## Creating a new plugin
 
@@ -62,7 +63,7 @@ Create `plugins/my-plugin/skills/my-skill/references/*.md`. Keep each file under
 
 ### 5. Add hooks (optional)
 
-If your skill produces a structured output file, add a PostToolUse hook and a report template reference, and keep the validator's section list equal to the template's H2 headings. See `docs/DESIGN_GUIDELINES.md`.
+If your skill produces a structured output file, add a PostToolUse hook and a report template reference, and keep the validator's section list equal to the template's H2 headings. Register the validator and template pair in `tests/validators/run.sh` (`check_template_coverage` and `check_template_reverse`): the drift guard only checks the pairs listed there. See `docs/DESIGN_GUIDELINES.md`.
 
 ### 6. Register in all marketplaces
 

@@ -29,14 +29,14 @@ Takes an existing readiness report and generates a detailed improvement plan to 
 | Category | What it measures |
 |----------|-----------------|
 | Structure and modularity | Directory organization, module boundaries, naming, architectural isolation |
-| Documentation | README, API docs, ADRs, changelogs |
-| Testable boundaries | Test coverage, isolation, fixtures |
+| Documentation | README, API docs, changelogs |
+| Testable boundaries | Test-to-source ratio, isolation, seams and test doubles, mutation testing |
 | CI reliability | Pipeline existence, required checks, flakiness handling, verdict integrity |
 | Typing strength | Annotations, strict mode, escape hatches |
 | Deterministic environment and deployment | Containers, reproducible envs, seed data, Infrastructure as Code |
 | Architecture decisions | ADRs, design docs, ownership |
 | Machine-readable intent | Schemas, contracts, property tests, specs and their quality |
-| Progressive context disclosure | Agent context files, layered docs, cross-linking |
+| Progressive context disclosure | Instruction files, layered docs, cross-linking |
 | Hidden state and magic | Env var docs, config schemas, explicit defaults |
 | Repository-scale reasoning | Naming consistency, predictable patterns |
 | Failure mode legibility | Error handling, structured errors, fail-fast |
@@ -46,7 +46,7 @@ Takes an existing readiness report and generates a detailed improvement plan to 
 
 ## Relationship to the Software Verification plugin
 
-This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings before recommending a level. The two work well together but can be used independently.
+This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings before recommending a level; without one it recommends one level lower unless it finds property, contract or reference checks, or gating mutation testing, on critical modules. The two work well together but can be used independently.
 
 ## Installation
 

@@ -31,19 +31,24 @@ function loadAllowedProperties() {
 
 const ALLOWED_PROPERTIES = loadAllowedProperties();
 
-function extractDescription(frontmatter) {
-  // Capture the full block scalar: terminate at the next non-indented line (top-level key)
-  // or true end of string. `$(?![\s\S])` matches only end-of-string, not end-of-line under /m,
-  // so multi-line descriptions are captured in full (not truncated to the first line).
-  const block = frontmatter.match(/^description:\s*\|\s*\n([\s\S]*?)(?=\n\S|$(?![\s\S]))/m);
+// Value of a top-level scalar key, or null when the key is absent. Handles plain and quoted
+// scalars on the key line, block scalars (`|`, `>`, with indentation or chomping indicators)
+// and a plain scalar that starts on the next line.
+function extractScalar(frontmatter, key) {
+  // When the key line holds nothing but an optional block-scalar header, the value is the
+  // indented lines that follow; the capture stops at the next top-level key, so multi-line
+  // values are read in full and an empty value never swallows the next key.
+  const block = frontmatter.match(
+    new RegExp(`^${key}:[ \\t]*(?:[|>][0-9+-]*)?[ \\t]*\\n((?:[ \\t]+[^\\n]*\\n?|\\n)*)`, "m")
+  );
   if (block) {
-    return block[1].replace(/\n[ \t]+/g, " ").trim();
+    return block[1].replace(/\s*\n\s*/g, " ").trim();
   }
-  const single = frontmatter.match(/^description:\s*(.+)$/m);
+  const single = frontmatter.match(new RegExp(`^${key}:[ \\t]*(.*)$`, "m"));
   if (single) {
     return single[1].trim().replace(/^["']|["']$/g, "");
   }
-  return "";
+  return null;
 }
 
 module.exports = {
@@ -80,8 +85,15 @@ module.exports = {
       if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
         onError({
           lineNumber: 2,
-          detail: `Skill name must be kebab-case with no leading, trailing or doubled hyphen: "${name}"`,
+          detail: `Skill name must start with a lowercase letter and use only a-z, 0-9 and single hyphens, with no leading, trailing or doubled hyphen: "${name}"`,
           context: "Invalid name format",
+        });
+      }
+      if (name.length > 64) {
+        onError({
+          lineNumber: 2,
+          detail: `Skill name exceeds 64 characters (current: ${name.length})`,
+          context: "Name too long",
         });
       }
       const dirName = path.basename(path.dirname(params.name));
@@ -94,7 +106,7 @@ module.exports = {
       }
     }
 
-    const description = extractDescription(frontmatter);
+    const description = extractScalar(frontmatter, "description");
     if (!description) {
       onError({
         lineNumber: 2,
@@ -112,6 +124,15 @@ module.exports = {
         lineNumber: 2,
         detail: `Description exceeds 1024 characters (current: ${description.length})`,
         context: "Description too long",
+      });
+    }
+
+    const compatibility = extractScalar(frontmatter, "compatibility");
+    if (compatibility !== null && (compatibility.length < 1 || compatibility.length > 500)) {
+      onError({
+        lineNumber: 2,
+        detail: `"compatibility" must be 1-500 characters when present (current: ${compatibility.length})`,
+        context: "Invalid compatibility",
       });
     }
 

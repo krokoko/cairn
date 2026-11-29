@@ -7,6 +7,7 @@ customRules:
   - ./tools/markdownlint-skill-length.cjs
   - ./tools/markdownlint-reference-length.cjs
   - ./tools/markdownlint-frontmatter.cjs
+  - ./tools/markdownlint-no-external-urls.cjs
 
 globs:
   - "**/*.md"

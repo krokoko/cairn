@@ -3,12 +3,14 @@
 #
 # Covers each validator branch (good report passes, report missing a section
 # fails and names it, headings must be real H2 lines, score / level / category
-# checks, leftover placeholders, non-report files are ignored, failures reach
-# the model through additionalContext) plus a two-way template-drift guard:
-# every section a validator requires must exist as a heading in the matching
-# report template, and every H2 in a template must be required by its
-# validator. The drift guard is what catches a validator falling out of sync
-# with its template (the class of bug these tests were added for).
+# / tier checks, leftover placeholders, non-report files are ignored, failures
+# reach the model through additionalContext), the hook contract (malformed
+# input, a missing or failing python3, a json.py in the working directory)
+# plus a two-way template-drift guard: every section a validator requires must
+# exist as an H2 in the matching report template, and every H2 in a template
+# must be required by its validator. The drift guard is what catches a
+# validator falling out of sync with its template (the class of bug these
+# tests were added for).
 #
 # Deps: bash, python3 (same as the validators themselves). Exit 0 = all pass.
 set -uo pipefail
@@ -79,12 +81,19 @@ PY
 # ---------------------------------------------------------------------------
 # Readiness validator
 # ---------------------------------------------------------------------------
-CATEGORY_ROWS=$(for i in $(seq 1 15); do printf '| Category %s | 50 | ok |\n' "$i"; done)
+CATEGORY_ROWS=$(printf '| %s | 50 | ok |\n' \
+  "Structure and modularity" "Documentation" "Testable boundaries" "CI reliability" \
+  "Typing strength" "Deterministic environment and deployment" "Architecture decisions" \
+  "Machine-readable intent" "Progressive context disclosure" "Hidden state and magic" \
+  "Repository-scale reasoning" "Failure mode legibility" "Feedforward surfaces" \
+  "Compound engineering readiness" "Context engineering friendliness")
 READINESS_REPORT_OK=$(cat <<EOF
 ## Overall Score
 **Score: 50/100**
 ## Recommended Autonomy Level
 **Level: L2 — Reviewed**
+**Autonomy cap applied:** none
+**Containment:** not inspectable
 ## Category Breakdown
 | Category | Score | Notes |
 |----------|-------|-------|
@@ -121,14 +130,35 @@ expect "readiness-report: Title-Case heading validates" "$out" "validated succes
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/Score pending}")
 expect "readiness-report: missing score fails" "$out" "Overall Score must contain"
 
-# All 15 category rows are required
-out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Category 15 | 50 | ok |/}")
-expect "readiness-report: missing category row fails" "$out" "15 categories"
+# All 15 categories are required, by name
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Typing strength |/| Types |}")
+expect "readiness-report: renamed category row fails" "$out" "15 categories"
+expect "readiness-report: missing category is named" "$out" "Typing strength"
+
+# The cap and containment lines are required (generate-roadmap reads them)
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Containment:\*\* not inspectable/}")
+expect "readiness-report: missing Containment line fails" "$out" "Containment:"
 
 # A failure reaches the model (additionalContext); a pass stays a user-facing notice
 expect "readiness-report: failure carries additionalContext" "$out" '"additionalContext"'
 out=$(run_validator "$READINESS" "readiness-report.md" "$READINESS_REPORT_OK")
 expect_absent "readiness-report: success has no additionalContext" "$out" "additionalContext"
+
+# Emphasis placement on the score, level, cap and containment lines is not significant; the
+# score is out of 100
+styled="${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/**Score**: 50/100}"
+styled="${styled/\*\*Level: L2 — Reviewed\*\*/**Level**: **L2** — Reviewed}"
+styled="${styled/\*\*Autonomy cap applied:\*\*/**Autonomy cap applied**:}"
+styled="${styled/\*\*Containment:\*\*/**Containment**:}"
+out=$(run_validator "$READINESS" "readiness-report.md" "$styled")
+expect "readiness-report: label-style score, level, cap and containment lines validate" "$out" "validated successfully"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/50\/100/50/1000}")
+expect "readiness-report: score out of 1000 fails" "$out" "Overall Score must contain"
+
+# A byte that is not valid UTF-8 must not abort the validator (BSD awk stops on it in a UTF-8 locale)
+printf '%s\ncaf\xe9\n' "$READINESS_REPORT_OK" >"$TMP/readiness-report.md"
+out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/readiness-report.md" | LC_ALL=en_US.UTF-8 bash "$READINESS" 2>/dev/null)
+expect "readiness-report: a byte that is not valid UTF-8 does not abort validation" "$out" "validated successfully"
 
 # Roadmap file
 ROADMAP_OK=$(cat <<'EOF'
@@ -147,6 +177,48 @@ out=$(run_validator "$READINESS" "notes.md" "## Whatever")
 expect_absent "readiness: unrelated file is ignored" "$out" "validation"
 
 # ---------------------------------------------------------------------------
+# Hook contract, both validators: a malformed input is named in the warning,
+# stderr output from python3 is never mistaken for the file path, and without
+# a usable python3 the hook is silent for other files, prints one JSON warning
+# for a report and exits 0
+# ---------------------------------------------------------------------------
+mkdir -p "$TMP/noisy" "$TMP/nopy" "$TMP/badpy"
+# noisy: a shim that warns on stderr, then runs the real interpreter
+printf '#!/bin/sh\necho "shim warning" >&2\nexec "%s" "$@"\n' \
+  "$(python3 -c 'import sys; print(sys.executable)')" >"$TMP/noisy/python3"
+# nopy: a PATH with the tools the validators call and no python3
+for tool in bash cat basename grep awk tr env; do ln -sf "$(command -v "$tool")" "$TMP/nopy/$tool"; done
+# badpy: a python3 that fails to run (a broken interpreter or version-manager shim)
+printf '#!/bin/sh\necho "python3: not usable" >&2\nexit 127\n' >"$TMP/badpy/python3"
+chmod +x "$TMP/noisy/python3" "$TMP/badpy/python3"
+
+for script in "$READINESS" "$VERIFICATION"; do
+  name="$(basename "$script")"
+  report="readiness-report.md"
+  [[ "$script" == "$VERIFICATION" ]] && report="verification-report.md"
+  printf '## Nothing\n' >"$TMP/$report"
+  report_input="$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/$report")"
+  other_input="$(printf '{"tool_input":{"file_path":"%s/notes.md"}}' "$TMP")"
+
+  out=$(printf '%s {not json' "$report" | bash "$script"); code=$?
+  expect "$name: parse warning names the JSON error" "$out" "JSONDecodeError"
+  expect "$name: parse warning exits 0" "exit=$code" "exit=0"
+
+  out=$(printf '%s' "$report_input" | PATH="$TMP/noisy:$PATH" bash "$script" 2>/dev/null)
+  expect "$name: stderr from python3 does not hide a failure" "$out" "validation failed"
+
+  out=$(printf '%s' "$other_input" | PATH="$TMP/nopy" bash "$script" 2>&1); code=$?
+  expect "$name: without python3 an unrelated file is silent, exit 0" "[$out][$code]" "[][0]"
+  out=$(printf '%s' "$report_input" | PATH="$TMP/nopy" bash "$script" 2>/dev/null); code=$?
+  expect "$name: without python3 a report gets a warning" "$out" "needs a working python3"
+  expect "$name: without python3 the hook exits 0" "exit=$code" "exit=0"
+
+  out=$(printf '%s' "$report_input" | PATH="$TMP/badpy:$PATH" bash "$script" 2>/dev/null); code=$?
+  expect "$name: a failing python3 still yields a JSON warning" "$out" '{"systemMessage": "WARNING'
+  expect "$name: a failing python3 still exits 0" "exit=$code" "exit=0"
+done
+
+# ---------------------------------------------------------------------------
 # Verification validator
 # ---------------------------------------------------------------------------
 # Build a complete report body from the validator's own required-section list,
@@ -155,6 +227,9 @@ build_body() {
   local script="$1" fname="$2"
   sections_required_by "$script" "$fname" | while IFS= read -r s; do
     printf '## %s\n' "$s"
+    if [[ "$s" == "Verification Maturity" ]]; then
+      printf '**Overall tier**: 3/5 — Generative\n'
+    fi
   done
 }
 
@@ -182,16 +257,44 @@ expect "verification-report: failure carries additionalContext" "$out" '"additio
 out=$(run_validator "$VERIFICATION" verification-report.md "$body"$'\n''**Overall tier**: X/5 — [Tier Name]')
 expect "verification-report: template placeholder fails" "$out" "placeholders remain"
 
+# A numeric maturity tier from 0 to 5 is required
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/3\/5/9/5}")
+expect "verification-report: out-of-range tier fails" "$out" "Verification Maturity must contain"
+out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v 'Overall tier')")
+expect "verification-report: missing tier line fails" "$out" "Verification Maturity must contain"
+
+# Y/3 from the strategy template is a placeholder; version text such as 2.X/3.X is not
+body="$(build_body "$VERIFICATION" verification-strategy.md)"
+out=$(run_validator "$VERIFICATION" verification-strategy.md "$body"$'\n''**Current level**: 2/3 → **Target level**: Y/3')
+expect "verification-strategy: Y/3 placeholder fails" "$out" "placeholders remain"
+out=$(run_validator "$VERIFICATION" verification-strategy.md "$body"$'\n''Supports Python 2.X/3.X and Java 8.X/11.X.')
+expect "verification-strategy: version text is not a placeholder" "$out" "validated successfully"
+
 # Regression guard for the specific section whose omission was the original bug.
 body="$(build_body "$VERIFICATION" verification-report.md)"
 expect "verification-report: validator requires Requirement Traceability" "$body" "## Requirement Traceability"
 
+# A json.py in the session's working directory must not be imported by the validators
+# (hooks run in the session's current directory, usually the assessed repository).
+SHADOW="$TMP/shadow"
+mkdir -p "$SHADOW"
+printf 'raise SystemExit("shadowed json imported")\n' >"$SHADOW/json.py"
+out=$(cd "$SHADOW" && run_validator "$READINESS" "readiness-report.md" "$READINESS_REPORT_OK")
+expect "readiness-report: a json.py in the working directory is not imported" "$out" "validated successfully"
+out=$(cd "$SHADOW" && run_validator "$VERIFICATION" verification-report.md "$body")
+expect "verification-report: a json.py in the working directory is not imported" "$out" "validated successfully"
+
 # ---------------------------------------------------------------------------
 # Template-drift guard, both directions: every section a validator requires
-# must exist as a heading in the matching template, and every H2 inside a
-# template's fenced block must be required by the validator. This is what
+# must exist as an H2 inside the matching template's fenced block, and every
+# H2 inside that block must be required by the validator. This is what
 # catches validator/template drift before it ships.
 # ---------------------------------------------------------------------------
+# template_h2s <template> -> the text of every "## Heading" inside the template's fenced block
+template_h2s() {
+  awk '/^```/ { fence = !fence; next } fence && /^## / { sub(/^## /, ""); print }' "$1"
+}
+
 check_template_coverage() {
   local script="$1" fname="$2" template="$3"
   if [[ ! -f "$template" ]]; then
@@ -199,9 +302,12 @@ check_template_coverage() {
     echo "FAIL: template not found for $fname: $template"
     return
   fi
+  local headings
+  headings="$(template_h2s "$template")"
   while IFS= read -r section; do
     [[ -z "$section" ]] && continue
-    if grep -qF "## $section" "$template"; then
+    # Same rule as has_h2 in the validators: a real H2 in the fenced block, any case, suffix allowed.
+    if grep -qiE "^${section}([[:space:]]|\$)" <<< "$headings"; then
       PASS=$((PASS + 1))
     else
       FAIL=$((FAIL + 1))
@@ -224,7 +330,7 @@ check_template_reverse() {
       FAIL=$((FAIL + 1))
       echo "FAIL: drift — $(basename "$template") has '## $heading' but the '$fname' validator does not require it"
     fi
-  done < <(awk '/^```/ { fence = !fence; next } fence && /^## / { sub(/^## /, ""); print }' "$template")
+  done < <(template_h2s "$template")
 }
 
 SV_REF="$REPO_ROOT/plugins/software-verification/skills"
@@ -250,6 +356,13 @@ check_template_reverse "$READINESS" readiness-report.md \
   "$AR_REF/assess-readiness/references/report-template.md"
 check_template_coverage "$READINESS" readiness-roadmap.md \
   "$AR_REF/generate-roadmap/references/roadmap-template.md"
+
+# The readiness validator also matches text inside sections (category names, score, level, cap
+# and containment lines), so a report that follows the template must pass it.
+filled="$(awk '/^```/ { fence = !fence; next } fence' "$AR_REF/assess-readiness/references/report-template.md" \
+  | sed -e 's|XX/100|50/100|' -e 's|LX|L2|')"
+out=$(run_validator "$READINESS" readiness-report.md "$filled")
+expect "readiness-report: a report that follows the template validates" "$out" "validated successfully"
 
 # ---------------------------------------------------------------------------
 # Reference path resolution (validate-references.py)
