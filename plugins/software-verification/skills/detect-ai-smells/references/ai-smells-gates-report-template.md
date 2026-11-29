@@ -8,23 +8,24 @@ Write `ai-smells-gates-report.md` with the following structure:
 ## Gate Coverage Summary
 
 **Overall coverage**: X/11 smell categories with at least partial automated detection
-**Enforcement level**: [Blocking / Warning / None] for detected smells
+**Enforcement level**: [Blocking / Warning / Informational / None] for detected smells
+**Gate maturity level**: X/3
 
 ## Coverage Matrix
 
-| Smell | Gate exists? | Tool/mechanism | Enforcement | Feedback quality |
-|-------|-------------|----------------|-------------|------------------|
-| AI001: Plausible Fabrication | ... | ... | ... | ... |
-| AI002: Cargo-Cult Patterns | ... | ... | ... | ... |
-| AI003: Architecture Astronaut | ... | ... | ... | ... |
-| AI004: Shallow Error Handling | ... | ... | ... | ... |
-| AI005: Tests Mirroring Implementation | ... | ... | ... | ... |
-| AI006: Symmetry Without Substance | ... | ... | ... | ... |
-| AI007: Local Reasoning Violations | ... | ... | ... | ... |
-| AI008: Implicit Drift | ... | ... | ... | ... |
-| AI009: Happy-Path-Only Coverage | ... | ... | ... | ... |
-| AI010: Vacuous Tests | ... | ... | ... | ... |
-| AI011: Vacuous Formal Specs | ... | ... | ... | ... |
+| Smell | Coverage (Full/Partial/None) | Tool/mechanism | Stage | Enforcement | Feedback quality |
+|-------|------------------------------|----------------|-------|-------------|------------------|
+| AI001: Plausible Fabrication | ... | ... | ... | ... | ... |
+| AI002: Cargo-Cult Patterns | ... | ... | ... | ... | ... |
+| AI003: Architecture Astronaut | ... | ... | ... | ... | ... |
+| AI004: Shallow Error Handling | ... | ... | ... | ... | ... |
+| AI005: Tests Mirroring Implementation | ... | ... | ... | ... | ... |
+| AI006: Symmetry Without Substance | ... | ... | ... | ... | ... |
+| AI007: Local Reasoning Violations | ... | ... | ... | ... | ... |
+| AI008: Implicit Drift | ... | ... | ... | ... | ... |
+| AI009: Happy-Path-Only Coverage | ... | ... | ... | ... | ... |
+| AI010: Vacuous Tests | ... | ... | ... | ... | ... |
+| AI011: Vacuous Formal Specs | ... | ... | ... | ... | ... |
 
 ## Git History Hygiene
 
@@ -34,7 +35,12 @@ Write `ai-smells-gates-report.md` with the following structure:
 | PR descriptions | ... | ... | ... |
 | PR-to-issue linking | ... | ... | ... |
 | Test coverage with changes | ... | ... | ... |
+| Doc co-change (API, CLI, config paths) | ... | ... | ... |
 | PR size awareness | ... | ... | ... |
+| Review scaled to diff size | ... | ... | ... |
+| Test-gaming controls | ... | ... | ... |
+
+**Vibe-coding risk**: Low / Medium / High (N points), or not inspectable
 
 ## Gap Analysis
 
@@ -45,7 +51,10 @@ Write `ai-smells-gates-report.md` with the following structure:
 - [List gates that exist but only as warnings or reports]
 
 ### Missing fitness functions
-- [List where trend tracking would help]
+- [List where trend tracking or a ratchet would help]
+
+### Security gates
+- [SAST with security rules, secret and dependency scanning, negative authorization tests: present? blocking?]
 
 ## Recommendations
 
