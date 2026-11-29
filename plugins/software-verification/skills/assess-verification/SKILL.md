@@ -11,53 +11,58 @@ allowed-tools: Read Bash Glob Grep
 
 # Software Verification Assessment
 
-Assess the current verification maturity of a codebase. Produce a `verification-report.md` with maturity tier, component breakdown, missing oracles, exactness analysis, human review requirements, autonomy candidates, feedback loop completeness, workflow gate assessment, and shift-left positioning.
+Assess the current verification maturity of a codebase. Produce a `verification-report.md` with maturity tier, component breakdown, bug-surface classification, missing oracles, exactness analysis, human review requirements, autonomy candidates, feedback loop completeness, workflow gate assessment, shift-left assessment, documentation verification, AgentOps telemetry, requirement traceability, and verification debt.
 
 ## Workflow
 
 ### Step 1: Inventory existing verification
 
-Search for all verification-related artifacts:
+Search the codebase given as argument (default: current directory) for verification artifacts. Record each
+method as **present** (artifact or config on disk) and **live** (a CI job or hook runs it and can fail); present but
+not live is a gap. Each group lists headline signals: load its reference for per-ecosystem signals and liveness evidence.
 
-**Testing:**
-- Test files: `*_test.*`, `*_spec.*`, `test_*.*`, `tests/`, `__tests__/`
-- Test config: `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `vitest.config.*`
-- Property tests: imports of `hypothesis`, `fast-check`, `proptest`, `QuickCheck`
-- Fuzzing: `fuzz/`, `*_fuzz_test.go`, `cargo-fuzz` config, `AFL` configs
-- Mutation testing: `mutmut`, `stryker.conf.*`, `cargo-mutants` config
+**Testing** (load `references/dynamic-testing-signals.md`):
+- Test files and config: `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.*`, `tests/`, `__tests__/`, `src/test/`; `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `vitest.config.*`
+- Property tests: imports of `hypothesis`, `fast-check`, `proptest`, `rapid`, `QuickCheck`; stateful (reference-model) use: `RuleBasedStateMachine`, `fc.commands`, `prop_state_machine!`, `StateMachineActions`
+- Fuzzing: `fuzz/fuzz_targets/` (cargo-fuzz), Go `func FuzzXxx(f *testing.F)` with `testdata/fuzz/`, libFuzzer (`-fsanitize=fuzzer`) or AFL++ (`afl-fuzz`) in build or CI config, `.clusterfuzzlite/`
+- Mutation testing and coverage gates: `mutmut`, `stryker.conf.*` / `stryker.config.*`, `cargo-mutants`, `pitest` plugin (is a break threshold set?); `codecov.yml` (project and `patch` status), `diff-cover` in CI
+- Concurrency and simulation: schedule exploration (`loom`, `shuttle`, `lincheck`, Coyote), deterministic simulation testing (`turmoil`, `madsim`, Antithesis); confirm a CI job enables each harness
+- End-to-end, UI and non-functional budgets: `playwright.config.*`, `cypress.config.*`, visual baselines (`*-snapshots/`), accessibility checks (`@axe-core/*`, `.pa11yci`), load tests, benchmarks, Lighthouse CI or size budgets; a job that only uploads a report is a dashboard, not an oracle
+- Dependencies and data: stand-ins (`moto`, WireMock `mappings/`, emulator images in compose files or CI `services:`, Testcontainers, vendor sandbox keys); data-quality tests (dbt `data_tests:`, Great Expectations, Soda, `datacontract.yaml`)
+- Persisted counterexamples: `proptest-regressions/` and `testdata/fuzz/` committed (not git-ignored), fuzz crash artifacts uploaded from CI or promoted to tests
 
-**Static analysis:**
-- Linters: `.eslintrc*`, `ruff.toml`, `.golangci.yml`, `clippy.toml`
-- Type checkers: `tsconfig.json`, `mypy.ini`, `pyrightconfig.json`
-- SAST tools: `.semgrep/`, `codeql-config.yml`
-- Sanitizers: ASan/TSan/UBSan flags in build configs or CI
-- Profiling: `pprof`, `perf`, `py-spy` configurations or scripts
+**Static analysis and formal artifacts** (load `references/static-and-formal-signals.md`):
+- Linters: `eslint.config.*` (flat config; ESLint 10 no longer reads `.eslintrc*`), `biome.json`, `ruff.toml` or `[tool.ruff]` in `pyproject.toml`, `.golangci.*`, `clippy.toml`, `.clang-tidy`; glue-file linters (`shellcheck`, `hadolint`, `actionlint`, `sqlfluff`)
+- Type checkers: `tsconfig.json`, `mypy.ini` or `[tool.mypy]`, `pyrightconfig.json` or `[tool.pyright]`, NullAway (Java), `<Nullable>enable</Nullable>` (C#)
+- SAST / code scanning: `.semgrep/` or `.semgrep.yml`, CodeQL (`github/codeql-action` or default setup), `sonar-project.properties`
+- Sanitizers and profiling: `-fsanitize=` flags in build configs or CI, `go test -race`, `cargo miri test`, Valgrind steps (can each fail the job?); `pprof`, `perf`, `py-spy` configurations or scripts
+- Schemas and compatibility gates: `*.schema.json`, `*.proto`, `openapi.*`, `asyncapi.*`, `*.graphql`, `*.avsc`; breaking-change gates (`oasdiff breaking`, `buf breaking`); migration lint (`.squawk.toml`, `strong_migrations`)
+- Contracts: assertions, `icontract`, `deal`, `invariant`; consumer-driven contracts (`pact/`, `pacts/`, Pact broker config, Stubborn Contract or Spring Cloud Contract stubs) with provider verification
+- Formal specs and proofs: `*.tla` (a `*.cfg` only beside a `*.tla`), `*.als`, `*.qnt`, `*.pproj`, `*.dfy`, Lean `lakefile.*`, Rocq `_CoqProject` / `_RocqProject`, `#[kani::proof]`, `verus!`; record the CI step that runs each
 
-**Security and supply chain:**
-- Dependency / SCA scanning: Dependabot (`.github/dependabot.yml`), Renovate, Snyk, `npm audit`, `pip-audit`, `osv-scanner`, `govulncheck` in CI
-- Secret scanning: `gitleaks`, `detect-secrets`, `trufflehog` configs or hooks
-- IaC scanning: `tfsec`, `checkov`, `kics`, `terrascan` configs or CI steps
+**Security and supply chain** (load `references/security-signals.md`; each applicable position with no method is verification debt):
+- Dependency / SCA scanning: Dependabot (`.github/dependabot.yml`), Renovate, Snyk, `npm audit`, `pip-audit`, `osv-scanner`, `govulncheck` in CI; release-age cooldown; new-dependency review
+- Secret scanning: `gitleaks`, `betterleaks`, `detect-secrets`, `trufflehog` configs or hooks; server-side push protection
+- IaC checks: scanners (`checkov`, `kics`, `trivy config`, `tflint`, `cfn-lint`), policy (`conftest`, `*.guard`, `cdk-nag`), tests (`*.tftest.hcl`); `tfsec` and `terrascan` are legacy signals
+- Design-time and running-system checks: threat model files (`*.tc.json`, `ThreatDragonModels/`, pytm), dynamic security testing (ZAP, Nuclei), LLM red teaming (`garak`, `pyrit`, `promptfoo redteam`), `SECURITY.md`
+- Pipeline and release: workflow lint (`zizmor`), actions pinned by full commit SHA, least-privilege `permissions:`, trusted publishing, SBOM and provenance steps
 
-**Contracts and schemas:**
-- Schemas: `*.schema.json`, `*.proto`, `openapi.*`, `*.graphql`
-- Contracts: assertions, `icontract`, `contracts` library imports, `invariant`
-- Consumer-driven contracts: `pact/`, `pacts/`, Pact broker config, Spring Cloud Contract stubs
-- Formal specs: `*.tla`, `*.cfg` (TLC), `*.als`, `*.dfy`
-
-**CI and operational:**
+**CI and operational** (load `references/operational-signals.md`; record each method as configured, gating or absent):
 - CI config: `.github/workflows/`, `.gitlab-ci.yml`
-- Coverage: `codecov.yml`, coverage report configs
-- Canary/shadow: feature flag configs, deployment configs, traffic splitting
+- Progressive delivery and shadow: `kind: Rollout` / `AnalysisTemplate`, Flagger `Canary`, feature-flag SDKs, traffic mirroring; note whether configuration, flag and reference-data changes take the same staged path
+- Production oracles and resilience: SLOs as code, burn-rate alert rules, post-deploy smoke, synthetic checks; fail points, Toxiproxy, chaos experiments with a steady-state hypothesis, scheduled restore tests
+- Evals for LLM features and agent workflows: `promptfooconfig.yaml`, `inspect_ai` tasks, `deepeval test run`, Harbor task directories (`task.toml` + `instruction.md`), `evals/`; a CI job that fails on a threshold or on a drop against a stored baseline; prompts and model IDs versioned in the repository
+- Human validation channels: beta distribution (`upload_to_testflight`, `firebase_app_distribution`), preview deployments people review, exploratory test charters under `docs/`
 
 ### Step 2: Classify components
 
-Identify distinct components or modules. For each, determine:
+Load `references/decision-framework.md` for classification guidance, `references/verification-taxonomy.md` to name methods consistently, and `references/method-failure-modes.md` to understand risks of current methods and gaps in assurance.
 
-Load `references/decision-framework.md` for classification guidance. Load `references/method-failure-modes.md` to understand risks of current methods and gaps in assurance.
+Identify distinct components or modules. For each, determine (Determinism has no report column: it drives the Exactness Analysis in Step 6):
 
 | Property | Options |
 |----------|---------|
-| **Archetype** | Deterministic library, CRUD/API service, Distributed/stateful, Safety/security kernel, ML-backed, Data pipeline, Infrastructure/IaC, Legacy monolith, Agent-written |
+| **Archetype** | Deterministic library, CRUD/API service, User interface (web/mobile), Distributed/stateful, Safety/security kernel, ML-backed, Data pipeline, Infrastructure/IaC, Legacy monolith, Agent-written |
 | **Criticality** | High (safety, security, money, core data), Medium (business logic), Low (UI, utilities) |
 | **Determinism** | Deterministic, Concurrent/distributed, Probabilistic/learned |
 | **Current verification** | List which methods are already applied |
@@ -71,16 +76,18 @@ class (A–E):
 |-------|------|------------------------|
 | A | Local invariant | Usually no — ceremony risk |
 | B | Arithmetic / conservation | Yes — property tests, checked ops, bounded proofs |
-| C | Protocol / concurrency | Yes — model check, DST, schedule exploration |
-| D | Untrusted input | Yes — fuzz + sanitizers |
+| C | Protocol / concurrency | Yes — model check, deterministic simulation testing (DST), schedule exploration |
+| D | Untrusted input | Yes — fuzz + sanitizers (native parsers); authorization tests + DAST (deployed HTTP/API) |
 | E | Probabilistic / learned | Operational oracles, not unit formal stack |
 
 Record evidence (spec language, domain type, failure modes), recommended verification **depth**
-(floor / standard / deep), and **ceremony risk** when maturity tier 4+ formal-method tools exist on
-Class A with no gap.
+(floor / standard / deep, defined in the reference), and **ceremony risk** when maturity tier 4+
+formal-method tools exist on Class A with no gap. Load `references/formal-evidence.md` to name the next
+rung on the formality ladder (one rung at a time) and to check spec reuse before adding a second spec.
 
 Use bug-surface to calibrate maturity expectations: Class C at maturity tier 2 with no formal path is a
-critical gap; Class A at maturity tier 4 with full formal stack may be over-investment.
+critical gap; Class A at maturity tier 4 with full formal stack may be over-investment. A component is
+**under-instrumented** when it is Class B, C or D and below its mandatory floor, or at maturity tier < 3.
 
 ### Step 4: Score verification maturity
 
@@ -94,36 +101,31 @@ Load `references/maturity-model.md` and assign a tier (0-5):
 - **Tier 5**: Evidence pipeline with replay, shadow, canary, automated promotion
 
 Score both the overall codebase and each individual component. **Apply Step 3 bug-surface when scoring:**
-Class C/D at maturity tier < 3 → note as under-instrumented in component notes; Class A at maturity
-tier ≥ 4 with no identified gap → note ceremony risk. The maturity tier column and Bug-Surface section
+list under-instrumented components on the Under-instrumented line of the Bug-Surface section; Class A at
+maturity tier ≥ 4 with no identified gap → note ceremony risk. The maturity tier column and Bug-Surface section
 must be consistent — do not assign tier 4 to a Class A counter without documenting why.
+
+Count evidence, not files: an operational method counts toward Tier 4-5 only when Step 1 recorded it as
+gating, and a formal artifact only when it passes **Qualifying formal evidence** in `references/formal-evidence.md`.
 
 ### Step 5: Identify missing oracles
 
 For each component, answer: "Can we determine if the output is correct?"
 
-Load `references/verification-taxonomy.md` for oracle types.
+Load `references/verification-taxonomy.md` for the eleven oracle types (exact, metamorphic, differential,
+contract, temporal, statistical, performance envelope, replay, behavioral twin, LLM-as-Judge, human) and
+when each applies.
 
-| Oracle type | When applicable |
-|-------------|----------------|
-| Exact expected output | Deterministic, well-specified inputs/outputs |
-| Metamorphic relations | Output hard to predict but transformations have known effects |
-| Differential oracle | Multiple implementations or versions to compare |
-| Contract | API/interface must conform to a schema or protocol |
-| Temporal | State transitions or event ordering must follow protocol rules |
-| Statistical threshold | Stochastic outputs with bounded distributions |
-| Performance envelope | Measurable load/latency/resource bounds that must hold |
-| Replay/held-out data | Historical inputs with known-good outputs |
-| Behavioral twin | Third-party integrations where interface mocks can't verify real behavior |
-| LLM-as-Judge | Non-deterministic output where human review is too slow/costly |
-| Human judgment | Ambiguous outputs requiring domain expertise |
-
-For components with third-party integrations, specifically assess:
-- Are external services verified via behavioral twins or only interface mocks?
+For components with third-party integrations, load `references/dependency-twins.md` and assess:
+- Which stand-in kind verifies each integration (interface mock through vendor sandbox), and what fidelity evidence exists?
 - Are integration scenarios stored externally as holdout sets (inaccessible to agents)?
 - Is verification measured as satisfaction (probabilistic) or boolean pass/fail?
 
 Flag components with **no oracle at all** as critical gaps. Flag third-party integrations verified only via interface mocks as oracle weakness — agents can fabricate plausible API behavior that mocks will not catch.
+
+For user-facing components, load `references/validation-evidence.md` and record whether the evidence is
+verification-only, validation-only or both. Check the non-functional attributes table in
+`references/decision-framework.md`: an attribute with no budget that can fail the build is a missing oracle.
 
 For each oracle that exists, also rate its **strength**, not just its presence (see the "Oracle
 strength" section in `references/verification-taxonomy.md`):
@@ -132,11 +134,14 @@ strength" section in `references/verification-taxonomy.md`):
   reference/differential comparison). Scales without a human in the loop.
 - **Weak**: brittle or unverified (hardcoded expected values that rot as requirements change, an
   oracle copied without checking it is itself correct, satisfaction thresholds with no ground truth).
+- **Reach**: an oracle the code-writing agent can also edit (no CODEOWNERS or agent deny rule on test, spec
+  and verifier-config paths, no holdout) is not strong; see `../design-strategy/references/gate-design-patterns-integrity.md`.
 
 This matters because autonomy is capped by oracle strength: a component can have an oracle and still
-be unsafe for autonomous change if that oracle is weak. Flag **oracle rot** — tests that pass while
-the requirement has drifted, so the oracle no longer asserts the right thing — as a distinct gap from
-"no oracle"; it is more dangerous because it gives false confidence.
+be unsafe for autonomous change if that oracle is weak. Flag **oracle rot** — tests that keep passing
+while no longer checking anything meaningful — as a distinct gap from "no oracle"; it is more
+dangerous because it gives false confidence. Record its form: weak assertion (mutation testing finds
+it) or stale expectation (only a requirement trace or a review of the expectation finds it).
 
 ### Step 6: Classify correctness feasibility
 
@@ -155,6 +160,10 @@ Components that require human review:
 - Security/compliance boundaries
 - Novel code with no regression baseline
 
+Separate **review** (a person reads the change) from **validation** (a person uses the running product) and
+record the validation channel for user-facing components. Where no automated oracle exists, also record
+**containment** (write scope, runtime scope, reversibility): no oracle and no containment ranks first in the debt.
+
 ### Step 8: Identify autonomy candidates
 
 Components where AI agents could iterate autonomously:
@@ -163,20 +172,31 @@ Components where AI agents could iterate autonomously:
 - Property tests or contracts covering key invariants
 - Low blast radius or easy rollback
 - Clear, well-scoped responsibilities
+- At least one strong oracle, no oracle rot flagged in Step 5 and, for user-facing behavior, one explicit
+  **validation** oracle (traced acceptance criterion, SLO or thresholded domain metric)
+
+Load `references/agent-containment.md` and record the containment level (0-3) of the boundary the agent
+would run in. A component with a weak or missing oracle is a candidate only inside a level 2+ boundary,
+and then for iteration, never for unreviewed merge. Readiness: Ready = all criteria met; Near-ready = one
+quick-win gap; Not ready = no strong oracle, or a High-criticality component with open gaps. Confidence =
+share of the evidence inspected rather than inferred.
 
 ### Step 9: Assess feedback loop completeness
 
 Evaluate whether verification outputs can be consumed by agents for self-correction.
 
-Load `references/feedback-loop-model.md` for maturity levels and assessment criteria.
+Load `references/feedback-loop-model.md` for maturity levels and assessment criteria, and
+`references/evidence-formats.md` for the producer and consumer signals of each standard format.
 
 Search for indicators:
-- **Structured output formats**: JUnit XML generation, SARIF reports, JSON test summaries, coverage in lcov/cobertura
+- **Structured output formats**: a standard format per evidence type (SARIF, JUnit XML or CTRF, LCOV or Cobertura, CycloneDX or SPDX; tool-specific JSON still counts; ITF traces or Kani concrete-playback tests for formal tools) **and** a step that consumes it; a report nothing reads is write-only evidence
 - **CI artifact storage**: Upload steps in CI config (actions/upload-artifact, artifacts: paths)
 - **API accessibility**: GitHub Checks API usage, status check webhooks, CI notification configs
-- **Agent re-execution triggers**: Workflow dispatch events, retry-on-failure configs, bot-triggered re-runs
+- **Agent re-execution triggers**: Workflow dispatch events, re-run-failed-jobs triggers, bot-triggered re-runs (not test-level auto-retries)
 - **Failure attribution**: Error formatters that include file paths and line numbers, PR annotations
+- **Reproducibility and output budget**: seeds, schedules, traces or recordings stored for randomized, concurrent and end-to-end failures; quiet or summary reporters with a fixed greppable failure prefix and detail in log files
 - **Agent-accessible observability**: Local observability stack (Loki, Prometheus, Tempo, Vector), queryable logs/metrics/traces, per-worktree app isolation
+- **Agent-observable UI and scanners**: browser or device automation exposed to the agent (Playwright MCP or CLI, Chrome DevTools MCP, Maestro MCP) with UI evidence (trace, video, screenshots) stored as CI artifacts; a scanner MCP server in the project MCP config, or a post-write hook running the scanner
 
 For each verification method found in Step 1, classify its feedback loop level (0-3):
 
@@ -184,35 +204,44 @@ For each verification method found in Step 1, classify its feedback loop level (
 |--------|--------------|-----------|---------------------|
 | ... | ... | ... | ... |
 
-Flag methods at Level 0-1 as gaps: verification exists but agents cannot act on its results.
+Overall level = the lowest level among merge-gating checks (tests, types, lint). Flag methods at Level 0-1 as gaps: verification exists but agents cannot act on its results.
 
 ### Step 10: Assess workflow gate placement
 
 Identify all human review and approval checkpoints in the development workflow:
 
-- **PR review requirements**: Branch protection rules, CODEOWNERS, required approvals count
+- **PR review requirements**: Branch rules (rulesets or classic branch protection), CODEOWNERS and whether owner review is required, required approvals count
 - **Deployment gates**: Manual approval steps in CI/CD, environment protection rules
 - **Change advisory**: CAB processes, architecture review boards referenced in docs
 - **Compliance gates**: Security review requirements, audit sign-offs
+- **Agent review**: reviewer config in the tree (`.coderabbit.yaml`, `REVIEW.md`, `.cursor/BUGBOT.md`, `.pr_agent.toml`, a `## Code Review Rules` section in `AGENTS.md`), a review action in CI, or a `copilot_code_review` rule. Classify each as **advisory** (comments only, the default for hosted reviewers) or **enforcing** (a required check fails on its findings, or policy counts its approval); only enforcing review is a gate
+- **Agent approval prompts**: per-action permission prompts, allow/deny rules, auto-approval and sandbox settings in agent config (e.g. `.claude/settings.json` `permissions`); read them with `references/agent-containment.md`
 
-Branch protection rules and required-approval counts live in the hosting platform's settings, not
-the working tree. Read them with `gh api` (e.g. `gh api repos/{owner}/{repo}/branches/{branch}/protection`)
-when available; if `gh`/network is unavailable, mark these "not inspectable from working tree" rather
-than assuming they are absent.
+Load `references/gate-integrity.md`. Branch rules and required-approval counts live in the hosting
+platform, not the working tree: read them with the `gh api` probes in that reference (rulesets first,
+then classic branch protection). If `gh`/network is unavailable, mark these "not inspectable from
+working tree" rather than assuming they are absent.
 
-For each gate, evaluate:
+For each gate, evaluate (risk class = Low / Medium / High / Critical, from Step 2 criticality and blast radius):
 
-| Gate | Risk class served | Rejection rate (if estimable) | Could agent pre-review replace? | Produces actionable feedback? |
-|------|-------------------|-------------------------------|-------------------------------|-------------------------------|
-| ... | ... | ... | ... | ... |
+| Gate | Risk class | Enforced or advisory | Throughput concern (rejection rate if estimable) | Actionable feedback? | Recommendation |
+|------|------------|----------------------|--------------------------------------------------|----------------------|----------------|
+| ... | ... | ... | ... | ... | Keep / Automate / Remove / Add |
 
 Identify:
 - **Bottleneck gates**: Required human review on low-risk changes where CI is authoritative
-- **Missing gates**: High-risk components with no human checkpoint
+- **Missing gates**: High-risk components with no human checkpoint; configuration, flag, policy-data or generated-file
+  changes that reach production without validation, staged rollout or review (`../design-strategy/references/config-change-safety.md`)
 - **Duplicate gates**: Same validation done by both CI and human reviewer
 - **Bypassable gates**: Local-only checks an agent can skip (`git commit --no-verify`, push without CI).
   A gate that only fires client-side is not enforceable — the authoritative gate must be server-side
-  (branch protection + required status checks). Flag any check that exists only as a skippable local hook.
+  (ruleset or branch protection + required status checks). Flag any check that exists only as a skippable local hook.
+- **Masked and unreliable gates**: failure masks (`continue-on-error: true`, `|| true`, `--passWithNoTests`), skipped
+  required jobs, stale-base gates and retry-masked flakes; estimate flake rate from run history, never from configuration
+- **Theater gates**: Approvals the human cannot realistically evaluate (near-100% approval rate, high-volume agent
+  permission prompts, diffs too large to read)
+- **Agent-only or LLM-only gates**: an agent's approval can satisfy the only required approval on a High or Critical path,
+  or a risk class (for example security) is checked only by an LLM reviewer; require a deterministic check underneath
 
 ### Step 11: Assess shift-left positioning
 
@@ -221,9 +250,9 @@ Evaluate whether checks run at the earliest possible point in the development lo
 Load `references/shift-left-model.md` for the tier model and indicators.
 
 Search for shift-left indicators:
-- **Pre-commit hooks**: `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, `.git/hooks/`
-- **Post-tool-use hooks**: Agent hook configs running checks after each file write
-- **Watch mode / focused tests**: `jest --watch`, `vitest`, `cargo-watch`, scripts for changed-files-only test runs
+- **Pre-commit and pre-push hooks**: `.pre-commit-config.yaml`, `prek.toml`, `.husky/`, `lefthook.yml`, `.git/hooks/`
+- **Post-tool-use and completion hooks**: Agent hook configs running checks after each file write; a hook that blocks "done" until checks pass (e.g. a `Stop` hook in `.claude/settings.json`)
+- **Watch mode / focused tests**: `jest --watch`, `vitest`, `bacon` or `watchexec` (legacy: `cargo-watch`), `pytest-watcher`, scripts for changed-files-only test runs
 - **Editor-time checks**: LSP config, IDE settings running type checker on save
 
 For each verification method found in Step 1, classify its current execution tier (T1-T4):
@@ -233,6 +262,7 @@ For each verification method found in Step 1, classify its current execution tie
 | ... | ... | ... | ... |
 
 Flag checks that run only at T3-T4 but could run at T1-T2 (e.g., type checking only in CI, no pre-commit hooks, no focused test mode).
+Then map the inventory to the eight lifecycle stages (same reference) and list every applicable stage with no check as a gap.
 
 ### Step 12: Assess documentation verification
 
@@ -243,18 +273,15 @@ Load `references/documentation-verification.md` for assessment dimensions and ma
 Search for indicators:
 - **Auto-generation**: OpenAPI/Swagger from annotations, TypeDoc, rustdoc, Sphinx autodoc, `protoc-gen-doc`
 - **Doc build in CI**: Docs site build step that fails on errors, broken refs, missing pages
-- **Link validation**: `markdown-link-check`, `linkinator`, internal cross-ref checks
-- **Example testing**: `doctest` (Python/Rust), tested code blocks in Markdown, `markdown-exec`
+- **Link validation**: `lychee`, `markdown-link-check`, `linkinator`; internal links gated per PR, external links on a schedule
+- **Example and procedure testing**: `doctest` (Python/Rust), tested code blocks in Markdown (Sybil / `pytest --markdown-docs`, Twoslash, `markdown-exec`); README quickstart or runbook commands executed in CI
 - **Schema-doc sync**: OpenAPI validated against implementation, generated client docs
+- **Deterministic drift checks**: generated docs regenerated and diffed in CI (`git diff --exit-code`, `terraform-docs --output-check`, `cog --check`); doc-comment lint (`eslint-plugin-jsdoc`, `pydoclint`, `#![deny(missing_docs)]`)
 - **Doc freshness**: PRs requiring doc updates alongside code changes, stale-doc detection
 - **ADR/changelog enforcement**: ADR templates for architectural changes, changelog entries per PR
+- **Agent instruction files**: `AGENTS.md` / `CLAUDE.md` / rules files validated against the repo (an instruction-file linter, or CI running the documented commands); run the self-check in the reference and list missing paths
 
-Classify overall documentation verification level (0-3):
-- **Level 0**: Docs are manually maintained, no automated sync or validation
-- **Level 1**: Some docs auto-generated (e.g., API docs from code) but no CI validation
-- **Level 2**: Doc build in CI, link checking, example testing for some docs
-- **Level 3**: Full sync enforcement — docs derived from code, freshness tracked, examples tested, schema-doc pipeline validated
-
+Classify the overall documentation verification level (0-3) with the maturity table in the reference.
 Flag Level 0-1 as a risk: stale docs become a fabrication vector for agents relying on them for context.
 
 ### Step 13: Assess AgentOps telemetry
@@ -265,23 +292,17 @@ Load `references/agentops-telemetry.md` and `references/agentops-telemetry-asses
 
 Search for indicators of operational visibility into verification:
 
-- **Trajectory telemetry**: Agent trace/logging configs, tool call tracking, session metadata
+- **Trajectory telemetry**: OpenTelemetry GenAI spans or ATIF trajectories, OTLP collector config, tool call tracking, session metadata (agent CLI telemetry lives in user or managed settings — record "not inspectable", do not score it absent)
 - **Cost telemetry**: CI timing visibility, token usage tracking, billing alerts or budget configs
 - **Quality telemetry**: Coverage trend tracking, flake dashboards, defect rate monitoring, mutation testing reports
 - **Autonomy compliance telemetry**: Audit logs, override tracking, escalation frequency logging
 - **Domain telemetry**: Business-outcome instrumentation, funnel/conversion analytics, anomaly thresholds on domain KPIs — the stream that catches silent failures (green infra, broken behavior)
 
-For each telemetry stream, classify the current level (0-3):
-
-| Stream | Current level | Key gaps | Impact on verification improvement |
-|--------|--------------|----------|-------------------------------------|
-| Trajectory | ... | ... | ... |
-| Cost | ... | ... | ... |
-| Quality | ... | ... | ... |
-| Autonomy compliance | ... | ... | ... |
-| Domain | ... | ... | ... |
+For each of the five streams, classify the current level (0-3) with the per-stream rubric in the assessment
+reference, and record its key gaps and their impact on verification improvement.
 
 Flag critical gaps: verification that cannot be improved because there is no measurement of its effectiveness.
+Observability is not evaluation: traces without an eval gate make an agent workflow visible, not decidable.
 
 ### Step 14: Assess requirement traceability
 
@@ -291,15 +312,15 @@ three RTM properties; do not invent your own scale.
 
 Search for these signals:
 
-- **Requirement anchors**: `docs/requirements/`, `docs/specs/`, EARS-style statements, structured issue templates
-- **Executable acceptance criteria**: Gherkin `.feature` files and BDD step definitions (Cucumber, Behave, SpecFlow)
+- **Requirement anchors**: `docs/requirements/`, `docs/specs/`, `.kiro/specs/*/requirements.md`, `specs/*/spec.md`, `openspec/specs/`, EARS-style statements, structured issue templates
+- **Executable acceptance criteria**: Gherkin `.feature` files and BDD step definitions (Cucumber, Behave, godog, Reqnroll; SpecFlow packages are a legacy signal); property-based tests linked to the acceptance criterion they check
 - **PR → issue links**: this lives in git history, not the working tree — use `git log` (e.g.
   `git log --oneline -50`) and, if available, `gh pr list`. A valid link is a closing keyword
   (`Closes #123`, `Fixes #123`), a bare `#123`/`Refs:`, or a tracker key (e.g. `PROJ-123`). Sample
   recent merges and report the fraction lacking any link rather than asserting a number you cannot compute.
   If git history or `gh` is unavailable, mark this signal "not inspectable" rather than guessing.
 - **Coverage-by-requirement**: any report mapping requirements to tests (not just lines to tests)
-- **Trace tooling**: Kiro, SpecKit, OpenSpec, BMAD `trace`, AI-DLC
+- **Trace tooling**: Kiro (`.kiro/specs/<feature>/`), Spec Kit (`.specify/`, `specs/<NNN-feature>/`), OpenSpec (`openspec/specs/`, `openspec/changes/`), BMAD Test Architect `bmad-tea-trace`, AI-DLC; docs-as-code tracers (OpenFastTrace tags, StrictDoc `*.sdoc`, Sphinx-Needs, TRLC `*.rsl`); compare last-commit dates of specs and the code they govern
 
 Classify the overall level (0-3). Assess the three RTM properties (scope verification, impact analysis,
 test sufficiency) and flag the failure each gap allows. Flag Level 0-1 as critical: **intent drift** is
@@ -307,8 +328,9 @@ caught only by slow, fully-human review, which cannot keep pace with agents.
 
 ### Step 15: Consolidate verification debt
 
-Roll up every gap surfaced in Steps 4-14 (missing/weak oracles, oracle rot, feedback-loop gaps,
-shift-left gaps, doc-verification gaps, telemetry blind spots, traceability gaps) into a single
+Roll up every gap surfaced in Steps 3-14 (missing/weak oracles, oracle rot, validation gaps,
+under-instrumented bug-surfaces, unchecked security positions, missing or bypassable gates, feedback-loop
+gaps, shift-left and stage gaps, doc-verification gaps, telemetry blind spots, traceability gaps) into a single
 ticketable backlog. This is consolidation, not new analysis — collect findings already made.
 
 For each entry produce: component, debt type, severity, current → required state, and remediation.
@@ -321,4 +343,8 @@ as issues/Jira tickets with a `verification-debt` label.
 
 Load `references/report-template.md` for the output structure.
 
-Write `verification-report.md` following the template, including all sections assessed in Steps 1-15 (maturity tier through verification debt).
+Write `verification-report.md` at the root of the assessed codebase, following the template and including all sections
+assessed in Steps 1-15 (maturity tier through verification debt). Create it with the file-write tool, not shell
+redirection, so the report validator hook runs; if it reports a problem, fix the report and write it again. Before
+finishing, check that all fourteen `##` sections are present with their exact headings and that no template
+placeholder (`X/5`, `X/3`, `[Tier Name]`, `[Level Name]`) remains.
