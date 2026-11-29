@@ -6,7 +6,7 @@ deliberate investment in **shared repo context** paired with **codebase guardrai
 ## Why this transition matters
 
 - Local maxima feel like full adoption — the next step needs explicit investment, not more chat usage.
-- **Context is the multiplier**: generic tools need `AGENTS.md`, plans, and CI gates to produce safe output.
+- **Context is the multiplier**: generic tools need an instruction file, plans, and CI gates to produce safe output.
 - When codegen is fast, the bottleneck shifts to tests, review cycles, and artifacts — address that next.
 
 ## Codebase critical path
@@ -21,9 +21,9 @@ For each codebase requirement, pair one repo enabler:
 
 | Codebase requirement | Repo enabler |
 |---------------------|--------------|
-| Strict types in CI | Instruction file with 10+ rules + ADR/spec links |
+| Strict types in CI | Concise instruction file (verified commands, constraints the code cannot show) + ADR/spec links |
 | Reliable, blocking CI | Test-with-code policy in CONTRIBUTING; CI enforces |
-| Module boundaries | Boundary linter + agent review checklist in `AGENTS.md` |
+| Module boundaries | Boundary linter + agent review checklist in the instruction file |
 | Integration tests on critical paths | `docs/plans/` + first packaged skill for repeatable workflows |
 | Merge-blocking checks | PR label/template for agent-assisted work |
 

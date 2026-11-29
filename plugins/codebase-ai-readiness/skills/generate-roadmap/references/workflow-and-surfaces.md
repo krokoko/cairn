@@ -7,7 +7,7 @@ the target level, improvements need two parallel tracks—not only stronger CI o
 
 Mechanisms that apply to every agent session:
 
-- Instruction files with growing project-specific rules
+- Instruction files kept concise, current and consistent across agent formats
 - Pre-commit and CI gates (types, lint, boundaries, security)
 - Custom agent skills for repo-specific repeated tasks
 - Regression tests for bugs found during agent work
@@ -31,13 +31,14 @@ Load `../../assess-readiness/references/workflow-artifacts.md` for discovery pat
 When both tracks are weak, prioritize in this order:
 
 1. **Fast feedback** — CI + types + pre-commit (unblocks safe iteration)
-2. **Entry point** — `AGENTS.md` / `CLAUDE.md` linking to workflow dirs and rules
+2. **Entry point** — an instruction file (`AGENTS.md`; other agent files import or point to it) linking to workflow dirs and rules
 3. **First workflow artifact dir** — e.g. `docs/plans/` with template for active work
 4. **First packaged skill** — one repeatable workflow (review, small feature, or deploy check)
 5. **Flywheel** — after each agent correction, update rules or tests; log in plan/review doc
 
 ## Roadmap section
 
-If the readiness report shows workflow artifacts absent or compound engineering below 51,
-add a roadmap subsection **## Session infrastructure (dual track)** with paired actions from
+If the readiness report shows workflow artifacts absent, or compound engineering readiness or
+progressive context disclosure below the floor for the target level (`level-transitions.md`),
+add a roadmap section **## Session infrastructure (dual track)** with paired actions from
 Track A and Track B. Do not recommend only CI fixes without artifact or skill steps.
