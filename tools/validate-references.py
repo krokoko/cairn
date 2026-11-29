@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detect broken links and orphaned reference files across all plugins."""
+"""Detect broken links, cross-plugin links and orphaned reference files across all plugins."""
 
 from __future__ import annotations
 
@@ -101,6 +101,28 @@ def ref_is_broken(ref: str, source_file: Path) -> bool:
     return not any(path.exists() for path in candidates)
 
 
+def plugin_of(path: Path) -> str | None:
+    """Name of the plugin a path belongs to, or None when it is outside plugins/."""
+    try:
+        parts = path.resolve().relative_to(PLUGINS_DIR).parts
+    except ValueError:
+        return None
+    return parts[0] if parts else None
+
+
+def ref_crosses_plugin(ref: str, source_file: Path) -> bool:
+    """True when ref resolves to an existing file in another plugin (plugins are self-contained)."""
+    if not ref_is_internal_link(ref) or "*" in ref or "?" in ref:
+        return False
+    source_plugin = plugin_of(source_file)
+    if source_plugin is None:
+        return False
+    return any(
+        path.exists() and plugin_of(path) not in (None, source_plugin)
+        for path in resolve_ref(ref, source_file)
+    )
+
+
 def collect_all_resource_files() -> set[Path]:
     files: set[Path] = set()
     for refs_dir in PLUGINS_DIR.glob("*/skills/*/references"):
@@ -128,6 +150,7 @@ def main() -> int:
 
     reachable: set[Path] = set()
     broken_links: list[tuple[Path, str]] = []
+    cross_plugin_links: list[tuple[Path, str]] = []
     queue: deque[Path] = deque(entry_points)
     visited: set[Path] = set()
 
@@ -142,6 +165,9 @@ def main() -> int:
         for ref in refs:
             if ref_is_broken(ref, current):
                 broken_links.append((current, ref))
+                continue
+            if ref_crosses_plugin(ref, current):
+                cross_plugin_links.append((current, ref))
                 continue
             for candidate in resolve_ref(ref, current):
                 if candidate.exists():
@@ -160,20 +186,27 @@ def main() -> int:
             print(f"  BROKEN {source.relative_to(ROOT)} -> {ref}")
         print()
 
+    if cross_plugin_links:
+        print(f"Cross-plugin links ({len(cross_plugin_links)}) — plugins must be self-contained:")
+        for source, ref in sorted(cross_plugin_links, key=lambda item: (str(item[0]), item[1])):
+            print(f"  CROSS-PLUGIN {source.relative_to(ROOT)} -> {ref}")
+        print()
+
     if orphans:
         print(f"Orphaned files ({len(orphans)}):")
         for path in sorted(orphans):
             print(f"  ORPHAN {path.relative_to(ROOT)}")
         print()
 
-    if not broken_links and not orphans:
+    failed = bool(broken_links or cross_plugin_links or orphans)
+    if not failed:
         print(f"All {len(all_resources)} reference files are reachable. No broken links.\n")
 
     print(
         f"Summary: {len(all_resources) - len(orphans)}/{len(all_resources)} reachable, "
-        f"{len(orphans)} orphaned, {len(broken_links)} broken"
+        f"{len(orphans)} orphaned, {len(broken_links)} broken, {len(cross_plugin_links)} cross-plugin"
     )
-    return 1 if broken_links else 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

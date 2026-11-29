@@ -1,6 +1,6 @@
 # Cairn
 
-See [AGENTS.md](./AGENTS.md) for repository layout and development workflow.
+@AGENTS.md
 
 Install plugins from this marketplace in Claude Code:
 

@@ -77,10 +77,10 @@ module.exports = {
       });
     } else {
       const name = nameMatch[1].trim().replace(/^["']|["']$/g, "");
-      if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+      if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
         onError({
           lineNumber: 2,
-          detail: `Skill name must be kebab-case: "${name}"`,
+          detail: `Skill name must be kebab-case with no leading, trailing or doubled hyphen: "${name}"`,
           context: "Invalid name format",
         });
       }

@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
+import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -59,9 +62,38 @@ def test_cwd_relative_does_not_use_skill_root_fallback() -> None:
     assert not candidates[0].exists()
 
 
-def test_preexisting_cross_plugin_skill_path() -> None:
+def test_cross_skill_path_within_plugin() -> None:
     skill = REPO_ROOT / "plugins/codebase-ai-readiness/skills/assess-readiness/SKILL.md"
     assert_not_broken(skill, "../generate-roadmap/references/l2-to-l3-hinge.md")
+    assert not vr.ref_crosses_plugin("../generate-roadmap/references/l2-to-l3-hinge.md", skill)
+
+
+def test_cross_plugin_link_is_rejected() -> None:
+    skill = REPO_ROOT / "plugins/codebase-ai-readiness/skills/assess-readiness/SKILL.md"
+    other = "../../../software-verification/skills/assess-verification/references/maturity-model.md"
+    assert vr.ref_crosses_plugin(other, skill), "a link into another plugin must be reported"
+
+
+def test_orphan_reference_fails_the_run() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        skill_dir = root / "plugins" / "demo" / "skills" / "demo-skill"
+        (skill_dir / "references").mkdir(parents=True)
+        (skill_dir / "SKILL.md").write_text("Load `references/linked.md`.\n", encoding="utf-8")
+        (skill_dir / "references" / "linked.md").write_text("# Linked\n", encoding="utf-8")
+        orphan = skill_dir / "references" / "orphan.md"
+        orphan.write_text("# Orphan\n", encoding="utf-8")
+        saved = (vr.ROOT, vr.PLUGINS_DIR)
+        vr.ROOT, vr.PLUGINS_DIR = root, root / "plugins"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                with_orphan = vr.main()
+                orphan.unlink()
+                without_orphan = vr.main()
+        finally:
+            vr.ROOT, vr.PLUGINS_DIR = saved
+    assert with_orphan == 1, "an orphaned reference must fail the run"
+    assert without_orphan == 0, "a fully linked tree must pass"
 
 
 def test_bare_filename_examples_are_not_internal_links() -> None:
@@ -77,7 +109,9 @@ def main() -> int:
         test_reference_same_skill_relative_path,
         test_skill_local_reference_path,
         test_cwd_relative_does_not_use_skill_root_fallback,
-        test_preexisting_cross_plugin_skill_path,
+        test_cross_skill_path_within_plugin,
+        test_cross_plugin_link_is_rejected,
+        test_orphan_reference_fails_the_run,
         test_bare_filename_examples_are_not_internal_links,
     ]
     failed = 0
@@ -86,9 +120,9 @@ def main() -> int:
         try:
             test()
             print(f"PASS {name}")
-        except AssertionError as exc:
+        except Exception as exc:  # noqa: BLE001 - a crash in one test must count as a failure
             failed += 1
-            print(f"FAIL {name}: {exc}")
+            print(f"FAIL {name}: {type(exc).__name__}: {exc}")
     print(f"\nReference validator tests: {len(tests) - failed} passed, {failed} failed")
     return 1 if failed else 0
 

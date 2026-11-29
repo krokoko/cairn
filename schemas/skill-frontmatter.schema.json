@@ -8,7 +8,7 @@
   "properties": {
     "name": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
       "maxLength": 64,
       "description": "Kebab-case skill identifier, must match the directory name"
     },
@@ -24,6 +24,7 @@
     },
     "compatibility": {
       "type": "string",
+      "minLength": 1,
       "maxLength": 500,
       "description": "Environment requirements"
     },

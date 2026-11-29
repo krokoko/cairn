@@ -2,11 +2,13 @@
 # Tests for the PostToolUse report validators in both plugins.
 #
 # Covers each validator branch (good report passes, report missing a section
-# fails and names it, non-report files are ignored, autonomy-level regex) plus
-# a template-drift guard: every section a validator requires must exist as a
-# heading in the matching report template. The drift guard is what catches a
-# validator falling out of sync with its template (the class of bug these
-# tests were added for).
+# fails and names it, headings must be real H2 lines, score / level / category
+# checks, leftover placeholders, non-report files are ignored, failures reach
+# the model through additionalContext) plus a two-way template-drift guard:
+# every section a validator requires must exist as a heading in the matching
+# report template, and every H2 in a template must be required by its
+# validator. The drift guard is what catches a validator falling out of sync
+# with its template (the class of bug these tests were added for).
 #
 # Deps: bash, python3 (same as the validators themselves). Exit 0 = all pass.
 set -uo pipefail
@@ -77,12 +79,16 @@ PY
 # ---------------------------------------------------------------------------
 # Readiness validator
 # ---------------------------------------------------------------------------
-READINESS_REPORT_OK=$(cat <<'EOF'
+CATEGORY_ROWS=$(for i in $(seq 1 15); do printf '| Category %s | 50 | ok |\n' "$i"; done)
+READINESS_REPORT_OK=$(cat <<EOF
 ## Overall Score
-50/100
-## Category Breakdown
+**Score: 50/100**
 ## Recommended Autonomy Level
-L2
+**Level: L2 — Reviewed**
+## Category Breakdown
+| Category | Score | Notes |
+|----------|-------|-------|
+$CATEGORY_ROWS
 ## Workflow artifacts
 ## Collaboration effectiveness
 ## Blockers
@@ -102,6 +108,27 @@ expect "readiness-report: missing section fails" "$out" "validation failed"
 READINESS_BAD_LEVEL="${READINESS_REPORT_OK/L2/high autonomy}"
 out=$(run_validator "$READINESS" "readiness-report.md" "$READINESS_BAD_LEVEL")
 expect "readiness-report: invalid autonomy level fails" "$out" "L0-L5"
+
+# Headings must be real H2 lines: an H3 with the same text does not count
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\#\# Blockers/### Blockers}")
+expect "readiness-report: H3 heading does not satisfy a required H2" "$out" "Missing required section: '## Blockers'"
+
+# Heading case is not significant
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\#\# Workflow artifacts/## Workflow Artifacts}")
+expect "readiness-report: Title-Case heading validates" "$out" "validated successfully"
+
+# A numeric score line is required
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/Score pending}")
+expect "readiness-report: missing score fails" "$out" "Overall Score must contain"
+
+# All 15 category rows are required
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Category 15 | 50 | ok |/}")
+expect "readiness-report: missing category row fails" "$out" "15 categories"
+
+# A failure reaches the model (additionalContext); a pass stays a user-facing notice
+expect "readiness-report: failure carries additionalContext" "$out" '"additionalContext"'
+out=$(run_validator "$READINESS" "readiness-report.md" "$READINESS_REPORT_OK")
+expect_absent "readiness-report: success has no additionalContext" "$out" "additionalContext"
 
 # Roadmap file
 ROADMAP_OK=$(cat <<'EOF'
@@ -147,14 +174,23 @@ done
 out=$(run_validator "$VERIFICATION" "notes.md" "## Whatever")
 expect_absent "verification: unrelated file is ignored" "$out" "validation"
 
+# Headings must be real H2 lines; leftover template placeholders fail
+body="$(build_body "$VERIFICATION" verification-report.md)"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body//\#\# /### }")
+expect "verification-report: H3 headings do not satisfy required H2s" "$out" "validation failed"
+expect "verification-report: failure carries additionalContext" "$out" '"additionalContext"'
+out=$(run_validator "$VERIFICATION" verification-report.md "$body"$'\n''**Overall tier**: X/5 — [Tier Name]')
+expect "verification-report: template placeholder fails" "$out" "placeholders remain"
+
 # Regression guard for the specific section whose omission was the original bug.
 body="$(build_body "$VERIFICATION" verification-report.md)"
 expect "verification-report: validator requires Requirement Traceability" "$body" "## Requirement Traceability"
 
 # ---------------------------------------------------------------------------
-# Template-drift guard: every section a validator requires must exist as a
-# heading in the matching template. This is what catches validator/template
-# drift before it ships.
+# Template-drift guard, both directions: every section a validator requires
+# must exist as a heading in the matching template, and every H2 inside a
+# template's fenced block must be required by the validator. This is what
+# catches validator/template drift before it ships.
 # ---------------------------------------------------------------------------
 check_template_coverage() {
   local script="$1" fname="$2" template="$3"
@@ -174,6 +210,23 @@ check_template_coverage() {
   done < <(sections_required_by "$script" "$fname")
 }
 
+# check_template_reverse <script> <report-filename> <template>: every "## Heading"
+# inside the template's fenced block must be in the validator's required list.
+check_template_reverse() {
+  local script="$1" fname="$2" template="$3"
+  local required
+  required="$(sections_required_by "$script" "$fname")"
+  while IFS= read -r heading; do
+    [[ -z "$heading" ]] && continue
+    if grep -qxF "$heading" <<< "$required"; then
+      PASS=$((PASS + 1))
+    else
+      FAIL=$((FAIL + 1))
+      echo "FAIL: drift — $(basename "$template") has '## $heading' but the '$fname' validator does not require it"
+    fi
+  done < <(awk '/^```/ { fence = !fence; next } fence && /^## / { sub(/^## /, ""); print }' "$template")
+}
+
 SV_REF="$REPO_ROOT/plugins/software-verification/skills"
 check_template_coverage "$VERIFICATION" verification-report.md \
   "$SV_REF/assess-verification/references/report-template.md"
@@ -181,11 +234,22 @@ check_template_coverage "$VERIFICATION" verification-strategy.md \
   "$SV_REF/design-strategy/references/strategy-report-template.md"
 check_template_coverage "$VERIFICATION" ai-smells-gates-report.md \
   "$SV_REF/detect-ai-smells/references/ai-smells-gates-report-template.md"
+check_template_reverse "$VERIFICATION" verification-report.md \
+  "$SV_REF/assess-verification/references/report-template.md"
+check_template_reverse "$VERIFICATION" verification-strategy.md \
+  "$SV_REF/design-strategy/references/strategy-report-template.md"
+check_template_reverse "$VERIFICATION" ai-smells-gates-report.md \
+  "$SV_REF/detect-ai-smells/references/ai-smells-gates-report-template.md"
 
-# Readiness report template lives in a reference; roadmap template is inline in
-# the SKILL, so only the report is drift-checked here.
+# Readiness templates. The roadmap template has conditional sections, so it is
+# checked in the forward direction only.
+AR_REF="$REPO_ROOT/plugins/codebase-ai-readiness/skills"
 check_template_coverage "$READINESS" readiness-report.md \
-  "$REPO_ROOT/plugins/codebase-ai-readiness/skills/assess-readiness/references/report-template.md"
+  "$AR_REF/assess-readiness/references/report-template.md"
+check_template_reverse "$READINESS" readiness-report.md \
+  "$AR_REF/assess-readiness/references/report-template.md"
+check_template_coverage "$READINESS" readiness-roadmap.md \
+  "$AR_REF/generate-roadmap/references/roadmap-template.md"
 
 # ---------------------------------------------------------------------------
 # Reference path resolution (validate-references.py)
@@ -193,14 +257,17 @@ check_template_coverage "$READINESS" readiness-report.md \
 REF_OUT="$(python3 "$REPO_ROOT/tests/validators/test_validate_references.py")"
 REF_EXIT=$?
 printf '%s\n' "$REF_OUT"
+REF_FAILS=0
 while IFS= read -r line; do
   case "$line" in
     PASS*) PASS=$((PASS + 1)) ;;
-    FAIL*) FAIL=$((FAIL + 1)) ;;
+    FAIL*) FAIL=$((FAIL + 1)); REF_FAILS=$((REF_FAILS + 1)) ;;
   esac
 done <<< "$REF_OUT"
-if [[ "$REF_EXIT" -ne 0 ]]; then
-  : # failures already counted via FAIL lines
+if [[ "$REF_EXIT" -ne 0 && "$REF_FAILS" -eq 0 ]]; then
+  # The module crashed (import error, syntax error) before it could report a failed test.
+  FAIL=$((FAIL + 1))
+  echo "FAIL: test_validate_references.py exited $REF_EXIT without reporting a failed test"
 fi
 
 # ---------------------------------------------------------------------------

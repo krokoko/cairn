@@ -16,10 +16,10 @@ Plugin marketplace for making codebases ready for autonomous AI development.
 
 ## Before changing plugins
 
-Run `mise run build` (lint + reference integrity). See [CONTRIBUTING.md](./CONTRIBUTING.md).
+Run `mise run build` (lint, reference integrity, validator tests, secret scan). See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## Size limits
 
 - `SKILL.md`: max 400 lines
 - `references/*.md`: max 150 lines each
-- Split content across reference files when limits are exceeded
+- Split content across reference files when limits are exceeded; every reference must be linked from its `SKILL.md` or from another linked reference, and no link may cross plugins

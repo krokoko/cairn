@@ -37,7 +37,7 @@ description = "Run all linters"
 depends = ["lint:md", "lint:manifests", "lint:cross-refs", "lint:json"]
 
 [tasks."validate:refs"]
-description = "Detect broken links and orphaned reference files"
+description = "Detect broken links, cross-plugin links and orphaned reference files"
 run = "python3 tools/validate-references.py"
 
 [tasks."test:validators"]
@@ -58,7 +58,7 @@ depends = ["build"]
 
 [tasks."security:secrets"]
 description = "Scan for secrets with gitleaks"
-run = "gitleaks detect --source . --no-banner"
+run = "gitleaks git --no-banner --log-opts=HEAD ."
 
 [tasks."pre-commit"]
 description = "Run pre-commit on all files"

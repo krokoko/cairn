@@ -6,7 +6,7 @@ This guide explains how to create, validate, and test plugins for the Cairn mark
 
 - [mise](https://mise.jdx.dev/) for task running and tool management
 - Node.js 24+ (via mise) for markdownlint and ajv
-- Python 3.10+ for reference integrity checks
+- Python 3.11+ for reference integrity checks
 - Bash for hook scripts
 
 Install tools:
@@ -25,16 +25,16 @@ mise install
 | Manifests | `mise run lint:manifests` | JSON Schema via ajv: Claude, Codex, and Agent Plugins manifests plus the three marketplace registries |
 | Cross-refs | `mise run lint:cross-refs` | Claude + Codex + Cursor marketplaces vs plugin dirs; version sync across manifests |
 | JSON | `mise run lint:json` | JSON validity of all `.json` files |
-| References | `mise run validate:refs` | Broken links and orphan reference files |
-| Validators | `mise run test:validators` | Report-validator hook scripts + template-drift guard |
-| Secrets | `mise run security:secrets` | gitleaks secret scan (runs as part of `build`) |
+| References | `mise run validate:refs` | Broken links, links that cross plugins, and orphan reference files (each fails the task) |
+| Validators | `mise run test:validators` | Report-validator hook scripts + two-way template-drift guard + reference-validator tests |
+| Secrets | `mise run security:secrets` | gitleaks scan of the current branch history (runs as part of `build`) |
 | Pre-commit | `mise run pre-commit` | Optional local hook bundle |
 
 Custom markdownlint rules in `tools/`:
 
 - `markdownlint-skill-length.cjs` — SKILL.md hard max 400 lines / 6500 words (fails build); 350-line / 5500-word advisory printed to stderr without failing
 - `markdownlint-reference-length.cjs` — references max 150 lines
-- `markdownlint-frontmatter.cjs` — SKILL frontmatter vs schema
+- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format and directory match, description length
 
 ## Creating a new plugin
 
@@ -58,11 +58,11 @@ Create `plugins/my-plugin/skills/my-skill/SKILL.md` with YAML frontmatter and a 
 
 ### 4. Add reference documents
 
-Create `plugins/my-plugin/skills/my-skill/references/*.md`. Keep each file under 150 lines. Link them from `SKILL.md` so `tools/validate-references.py` can reach them.
+Create `plugins/my-plugin/skills/my-skill/references/*.md`. Keep each file under 150 lines. Link them from `SKILL.md` (or from another linked reference) so `tools/validate-references.py` can reach them; an unlinked reference fails `mise run validate:refs`.
 
 ### 5. Add hooks (optional)
 
-If your skill produces a structured output file, add a PostToolUse hook. See `docs/DESIGN_GUIDELINES.md`.
+If your skill produces a structured output file, add a PostToolUse hook and a report template reference, and keep the validator's section list equal to the template's H2 headings. See `docs/DESIGN_GUIDELINES.md`.
 
 ### 6. Register in all marketplaces
 
@@ -70,13 +70,15 @@ Add entries to `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.j
 
 ## Testing a plugin
 
-**Claude Code:** `/plugin marketplace add krokoko/cairn` then install the plugin.
+**Claude Code:** `claude --plugin-dir ./plugins` loads every plugin in your working tree for one session (`/plugin marketplace add krokoko/cairn` installs the published default branch, not your local changes). Before a release, `claude plugin validate plugins/<plugin-name> --strict` checks the manifest and hooks; it needs the Claude Code CLI, so it is not part of `mise run build`.
 
-**Codex:** Open this repo; install from the Cairn marketplace in the plugin UI.
+**Codex:** from the repository root, `codex plugin marketplace add "$PWD"` registers the working tree as a local marketplace; then `codex plugin add <plugin-name>@cairn` and start a new session.
 
-**Cursor (Agent Plugins):** Import this repository URL in the Cursor Marketplace; Cursor reads `.cursor-plugin/marketplace.json` and each plugin's root `plugin.json`.
+**Cursor (Agent Plugins):** copy the plugin folder into `~/.cursor/plugins/local/<plugin-name>` and run **Developer: Reload Window**; Cursor reads each plugin's root `plugin.json`. A team marketplace imported from the repository uses `.cursor-plugin/marketplace.json`.
 
-Verify each skill follows its workflow, loads references, produces the expected report format, and hooks validate output when applicable.
+**Kiro:** `kiro-cli powers install ./plugins/<plugin-name>`, or in the IDE **Powers** → **Add Custom Power** → **Import power from a folder**.
+
+Verify each skill follows its workflow, loads references, produces the expected report format, and hooks validate output when applicable (hooks run in Claude Code only; in other clients the skill's last step re-checks the report headings).
 
 ## Code style
 
