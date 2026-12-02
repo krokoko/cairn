@@ -17,7 +17,7 @@ Design a tailored verification strategy for specific components or the full code
 
 ### Step 1: Load prior assessment
 
-Search for `verification-report.md` in the codebase. If it exists, read the component breakdown, maturity tier, and identified gaps. Each later step names the report section it consumes; the Verification Debt rows seed the roadmap (keep their IDs). Load `../assess-verification/references/verification-effectiveness.md` for the qualification statuses and evidence rules, and read the report's Verification Effectiveness and Assurance section: its `unqualified`, `partially qualified` and `stale` rows become qualification experiments (Step 7). A report without that section comes from an earlier plugin version: treat qualification as not assessed (neither qualified nor unqualified), say so and recommend re-running `/assess-verification`. This skill designs and never runs the project's build, tests, scanners, mutation or fault injection: qualification experiments are recommendations for the team to run as isolated jobs.
+Search for `verification-report.md` in the codebase. If it exists, read the component breakdown, maturity tier, and identified gaps. Each later step names the report section it consumes; the Verification Debt rows seed the roadmap (keep their IDs). Load `../assess-verification/references/verification-effectiveness.md` for the qualification statuses and evidence rules, and read the report's Verification Effectiveness and Assurance section: its `unqualified`, `partially qualified` and `stale` rows seed the qualification experiments (Step 7). A report without that section comes from an earlier plugin version: treat qualification as not assessed (neither qualified nor unqualified), say so and recommend re-running `/assess-verification`. This skill designs and never runs the project's build, tests, scanners, mutation or fault injection: qualification experiments are recommendations for the team to run as isolated jobs.
 
 If no report exists, perform a lightweight discovery:
 - Identify main components/modules from directory structure
@@ -137,7 +137,7 @@ Recommend:
 - Pre-commit or pre-push hook, or CI, for **Verify-quick**
 - Required CI check or nightly for **Verify-full**, with contents per the routing table: A mutation and full integration when verify-full is required, no formal or simulation tools by default; B mutation; C simulation and schedule exploration; D fuzzing and sanitizers; E eval and operational jobs
 - Explicit auditable opt-outs for Class A + Low risk (never silent skip)
-- **Qualification experiments** (section of that name in the cost-tier reference): one scoped experiment per `unqualified`, `partially qualified` or `stale` row of the report's Verification Effectiveness and Assurance table, keyed by its debt ID, with its cost tier, the evidence to retain and what triggers requalification; an access or retention action for a `not inspectable` row; nothing for `not applicable`. With no report, or one without that section, write that qualification was not assessed: plan no experiment from a guess
+- **Qualification experiments** (section of that name in the cost-tier reference): one scoped experiment per `unqualified`, `partially qualified` or `stale` row of the report's Verification Effectiveness and Assurance table, keyed by its debt ID, with its cost tier, the evidence to retain and what triggers requalification, except the rows the reference routes to a control (Step 10) or treats like `not inspectable`; an action that makes the evidence readable for a `not inspectable` row; nothing for `not applicable`. With no report, or one without that section, write that qualification was not assessed: plan no experiment from a guess
 
 Flag components where verify-full tools run on every save (blocks agents) or Check tier runs only in
 CI (late feedback).
@@ -200,7 +200,7 @@ If `verification-report.md` exists, read the Workflow Gate Assessment section. O
 
 Recommend gate consolidation toward the three-checkpoint model:
 
-1. **Gates to remove or automate**: Low-risk reviews where CI is authoritative, rubber-stamp approvals on Low or Medium risk paths; never where the check that would replace the review is `unqualified`, `partially qualified`, `stale` or `not inspectable` in the report
+1. **Gates to remove or automate**: Low-risk reviews where CI is authoritative, rubber-stamp approvals on Low or Medium risk paths; never where the check that would replace the review is `unqualified`, `partially qualified`, `stale` or `not inspectable` in the report, or, on a Medium risk path, where qualification was not assessed (no report, or one without the Verification Effectiveness and Assurance section)
 2. **Gates to add**: High-risk components lacking human checkpoints
 3. **Gates to reposition**: Checks happening too late (at deploy) that should be at PR time
 4. **Feedback improvements**: Gates that reject without actionable context for agents

@@ -59,7 +59,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 - Deterministic environment and deployment (reproducible environment, infrastructure as code)
 - Architecture decisions are documented
 - CI is the authority for merge decisions: required checks cannot be masked and test the merge result
-- No material qualification gap: where a verification report exists, no gating check on a Critical or High risk component is unqualified or stale (retained evidence shows that the check detects the faults it is relied on for)
+- No material qualification gap: where a verification report exists, no gating check on a Critical or High risk component is unqualified or stale (retained evidence shows that the check works)
 - Strong feedforward surfaces: concise instruction file with verified commands and no configuration smells, module boundary enforcement, pre-commit hooks
 - Agents run inside an enforced boundary (OS sandbox or isolated runner, deny-by-default network, scoped credentials); always-on permission bypass is disabled outside it
 - Compound engineering in practice: corrections feed back into durable surfaces

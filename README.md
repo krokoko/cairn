@@ -325,7 +325,7 @@ For a full autonomy readiness pass on a codebase:
 4. `/design-strategy` → `verification-strategy.md`
 5. `/detect-ai-smells` → `ai-smells-gates-report.md`
 
-Run `/assess-readiness` again after `/assess-verification` when the autonomy level should reflect oracle findings and qualification gaps: the readiness report then cites verification debt IDs (`VD-n`) in its blockers.
+Run `/assess-readiness` and then `/generate-roadmap` again after `/assess-verification` when the autonomy level should reflect oracle findings and qualification gaps: the readiness report then cites verification debt IDs (`VD-n`) in its blockers, and the roadmap in the actions that close them.
 
 Or use natural language triggers:
 

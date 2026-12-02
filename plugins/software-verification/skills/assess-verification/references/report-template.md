@@ -129,12 +129,13 @@ Write `verification-report.md` with the following structure:
 
 | Check / property | Component | Risk class | Enforcement | Qualification | Qualified scope (fault class; configuration) | Evidence (reference @ revision) | Last qualified | Observed scope (examined / expected; exclusions) | Gap | Remediation (debt ID) |
 |------------------|-----------|------------|-------------|---------------|----------------------------------------------|---------------------------------|----------------|--------------------------------------------------|-----|-----------------------|
-| ... | ... | Critical / High / Medium / Low | present / live / gating / enforcing | unqualified / partially qualified / qualified / stale / not inspectable / not applicable | ... | ... | YYYY-MM-DD or — | ... | absent: / failed: / to confirm: ... | ... (VD-n) |
+| ... | ... | Critical / High / Medium / Low | live / gating / enforcing | unqualified / partially qualified / qualified / stale / not inspectable / not applicable | ... | ... | YYYY-MM-DD or — | ... | absent: / failed: / to confirm: ... | ... (VD-n) |
 
 ## Verification Debt
 
 Consolidated, ticketable backlog rolled up from the gaps found in every section above (missing/weak oracles, bug-surface and gate gaps, feedback-loop gaps, shift-left and stage gaps, doc-verification gaps, telemetry blind spots, traceability gaps, qualification gaps).
 One row = one liability = one fileable issue, cited by its ID from every section that surfaced it. IDs are stable: a liability a previous report listed keeps its ID, and no ID is reused or renumbered.
+**Highest ID issued** (the previous report's value, raised by each new ID; never lowered when a fixed liability leaves the table): VD-n
 
 | ID | Component | Debt type | Severity | Current → Required | Remediation |
 |----|-----------|-----------|----------|--------------------|-------------|

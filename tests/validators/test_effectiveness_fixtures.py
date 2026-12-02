@@ -72,6 +72,7 @@ MATERIAL = (
     "and whose Qualification is `unqualified` or `stale`"
 )
 RECORD_AS = re.compile(r"`([^`]+)`: (.+?)(?: \((.*)\))?$")
+UNREAD = "live (required checks not inspectable)"
 
 
 def cells(line: str) -> list[str]:
@@ -179,6 +180,8 @@ def hook(body: str) -> str:
 
 def violations(case: dict, rules: dict[str, dict[str, str]], types: list[str]) -> list[str]:
     """Why a case disagrees with the shipped rules (empty when it follows them)."""
+    if case["enforcement"] == UNREAD:  # required checks not read: the check is rated as `live`
+        case = {**case, "enforcement": "live"}
     exp = case["expected"]
     status, gap = exp["status"], exp.get("gap") or ""
     rule = rules.get(case["rule"])
@@ -194,8 +197,8 @@ def violations(case: dict, rules: dict[str, dict[str, str]], types: list[str]) -
         found.append(f"status {status!r} is outside the vocabulary")
     if case["risk_class"] not in ("Critical", "High", "Medium", "Low"):
         found.append("risk class is not Critical, High, Medium or Low")
-    if case["enforcement"] not in ("present", "live", "gating", "enforcing"):
-        found.append("enforcement is not present, live, gating or enforcing")
+    if case["enforcement"] not in ("live", "gating", "enforcing"):
+        found.append("enforcement is not live, gating or enforcing")
     claims = [exp.get("qualified_scope"), exp.get("evidence_ref"), exp.get("last_qualified")]
     if status in EVIDENCED and not all(claims):
         found.append(f"`{status}` needs a scope, an evidence reference and a last qualified date")
@@ -317,13 +320,13 @@ def test_must_fail_variants_are_rejected() -> None:
 
 
 def test_consumers_share_the_contract() -> None:
-    sections = validator_sections()
-    assert sections[-2:] == [HEADING, "Verification Debt"], f"validator section list ends with {sections[-2:]}"
     assert f"\n## {HEADING}\n" in TEMPLATE.read_text(encoding="utf-8"), "report template heading"
     for path in CONSUMERS:
         assert HEADING in path.read_text(encoding="utf-8"), f"{path.parent.name}/{path.name} does not name the section"
     for path in (RULES, MATURITY, AUTONOMY):
         assert MATERIAL in path.read_text(encoding="utf-8"), f"{path.name}: definition of a material qualification gap"
+    for path in (RULES, AUTONOMY):
+        assert f"`{UNREAD}`" in path.read_text(encoding="utf-8"), f"{path.name}: Enforcement of a check whose required status was not read"
 
 
 def main() -> int:

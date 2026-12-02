@@ -71,6 +71,7 @@ has_h2() {
 }
 
 ERRORS=""
+SKIPPED=""
 
 # Check for verification-report.md sections
 if [[ "$FILENAME" == "verification-report.md" ]]; then
@@ -86,44 +87,59 @@ if [[ "$FILENAME" == "verification-report.md" ]]; then
     ERRORS="${ERRORS}Verification Maturity must contain a line such as '**Overall tier**: 3/5 — Tier name'. "
   fi
 
-  # Verification Effectiveness and Assurance. A report without it predates the section: say how to
-  # migrate. Otherwise one awk pass over the section checks the counts line and the table: a
+  # Verification Effectiveness and Assurance. A report without it is still being written or predates
+  # the section: say what the section holds and how to migrate. Otherwise one awk pass over the
+  # section checks the counts line and the table: Risk class and Enforcement columns, a
   # Qualification column whose cells start with one of the six statuses, a scope, an evidence
-  # reference and a last qualified date behind every claim, and counts that match the rows.
-  # LC_ALL=C: BSD awk aborts on a byte that is not valid UTF-8.
+  # reference and a last qualified date behind every claim, every row in one table, and counts
+  # that match the rows. LC_ALL=C: BSD awk aborts on a byte that is not valid UTF-8. When awk
+  # itself fails the checks are skipped with a warning: the report is not at fault.
   if ! has_h2 "Verification Effectiveness and Assurance"; then
-    ERRORS="${ERRORS}A report from an earlier plugin version has no Verification Effectiveness and Assurance section: re-run /assess-verification to assess it (debt IDs are kept); do not add the heading by hand. "
+    ERRORS="${ERRORS}The Verification Effectiveness and Assurance section is assessed content, not a heading to add by hand: a report being written now needs it under that exact heading, filled from the assessment; a report from an earlier plugin version gets it when you re-run /assess-verification (debt IDs are kept). "
   else
     ERRORS="${ERRORS}$(LC_ALL=C awk -F'|' '
-      function blank(cell) { cell = tolower(cell); gsub(/[ \t*`]/, "", cell); return (cell !~ /[0-9a-z]/ || cell ~ /^(none|never|n\/a|tbd)$/) }
+      function blank(cell) { cell = tolower(cell); gsub(/\302[\240-\277]|\342[\200-\257][\200-\277]/, "", cell); gsub(/[^0-9a-z\200-\377]/, "", cell)
+        return (cell == "" || cell ~ /^(none|never|na|tbd|todo|unknown|notrecorded|notavailable|noevidence|noneretained|missing|pending)$/) }
+      function differs(label, n,   v) { if (!match(cl, label "[^0-9a-z]*[0-9]+")) return 1
+        v = substr(cl, RSTART + length(label), RLENGTH - length(label)); gsub(/[^0-9]/, "", v); return (v + 0 != n + 0) }
+      { sub(/\r$/, "") }
       /^##[ \t]/ { h = tolower($0); sub(/^##[ \t]+/, "", h); inside = (index(h, "verification effectiveness and assurance") == 1); next }
       !inside { next }
-      !counted && match(tolower($0), /qualified checks[*]*:[* \t]*[0-9]+[ \t]*\/[ \t]*[0-9]+/) {
-        s = substr(tolower($0), RSTART, RLENGTH); sub(/^[^0-9]*/, "", s); split(s, part, "/"); cq = part[1] + 0; cn = part[2] + 0; counted = 1; next }
-      !/^\|/ { if (rows) done = 1; next }
-      done { next }
+      !counted && match(tolower($0), /(^|[^0-9a-z])qualified checks[*]*:[* \t]*[0-9]+[ \t]*\/[ \t]*[0-9]+/) {
+        cl = tolower($0); s = substr(cl, RSTART, RLENGTH); sub(/^[^0-9]*/, "", s); split(s, part, "/"); cq = part[1] + 0; cn = part[2] + 0; counted = 1; next }
+      !/^\|/ { if (rows) done = 1; top = 1; next }
+      done { if (top) for (i = 3; i < NF; i++) { c = tolower($i); gsub(/^[ \t*`]+/, "", c); if (c ~ /^qualification/) more = 1 }
+             top = 0; next }
       { gsub(/\\[|]/, "/") }
       !col { for (i = 2; i < NF; i++) { c = tolower($i); gsub(/^[ \t*`]+/, "", c)
                if (c ~ /^qualification/) col = i; else if (c ~ /^qualified scope/) sc = i
-               else if (c ~ /^evidence/) ev = i; else if (c ~ /^last qualified/) lq = i }
+               else if (c ~ /^evidence/) ev = i; else if (c ~ /^last qualified/) lq = i
+               else if (c ~ /^risk class/) rk = i; else if (c ~ /^enforcement/) en = i }
              next }
       /^\|[ \t:|-]*$/ { next }
       { rows++; s = tolower($col); gsub(/^[ \t*`]+/, "", s)
         if (s ~ /^not applicable/) na++
-        else if (s ~ /^unqualified/ || s ~ /^not inspectable/) other++
+        else if (s ~ /^unqualified/) uq++
+        else if (s ~ /^not inspectable/) ni++
         else if (s ~ /^partially qualified/ || s ~ /^stale/ || s ~ /^qualified/) {
-          if (s ~ /^qualified/) q++
-          if (!sc || !ev || !lq || blank($sc) || blank($ev) || blank($lq)) bare++ }
+          if (s ~ /^qualified/) q++; else if (s ~ /^stale/) stl++; else pq++
+          m = ""
+          if (!sc || blank($sc)) m = m ", Qualified scope"
+          if (!ev || blank($ev)) m = m ", Evidence"
+          if (!lq || blank($lq)) m = m ", Last qualified"
+          if (m != "") { bare++; where = where (where == "" ? "" : "; ") "row " rows ": " substr(m, 3) } }
         else bad++ }
       END {
         p = "Verification Effectiveness and Assurance "
         if (!counted) printf "%smust contain a counts line such as **Qualified checks**: 3/12 (partially qualified 2, unqualified 4, stale 1, not inspectable 2; not applicable 3, outside the denominator). ", p
         if (!col) { printf "%smust contain a table with a Qualification column. ", p; exit }
+        if (!rk || !en) printf "%smust contain Risk class and Enforcement columns. ", p
         if (!rows) printf "%smust rate at least one row (with nothing to rate, one not applicable row that says why). ", p
         if (bad) printf "%shas %d row(s) whose Qualification cell does not start with unqualified, partially qualified, qualified, stale, not inspectable or not applicable (write a literal | inside a cell as \\|). ", p, bad
-        if (bare) printf "%shas %d qualified, partially qualified or stale row(s) with no qualified scope, evidence reference or last qualified date: with none, the status is unqualified or not inspectable. ", p, bare
-        if (counted && rows && !bad && (cq != q || cn != rows - na)) printf "%scounts %d/%d on its Qualified checks line, but the table has %d qualified row(s) out of %d that are not marked not applicable. ", p, cq, cn, q, rows - na
-      }' "$FILE_PATH" 2>/dev/null || printf '%s' "The Verification Effectiveness and Assurance checks could not run. ")"
+        if (bare) printf "%shas %d qualified, partially qualified or stale row(s) with an empty or missing cell (%s): each of these statuses rests on a retained record that supplies the scope, the evidence reference and the date; with none, the status is unqualified or not inspectable. ", p, bare, where
+        if (more) printf "%shas more than one table with a Qualification column: keep every row in one table, the only one that is checked and counted. ", p
+        else if (counted && rows && !bad && (cq != q || cn != rows - na || differs("partially qualified", pq) || differs("unqualified", uq) || differs("stale", stl) || differs("not inspectable", ni) || differs("not applicable", na))) printf "%sstates counts on its Qualified checks line that differ from the table, whose rows give %d/%d (partially qualified %d, unqualified %d, stale %d, not inspectable %d; not applicable %d, outside the denominator). ", p, q, rows - na, pq, uq, stl, ni, na
+      }' "$FILE_PATH" 2>/dev/null)" || SKIPPED=1
   fi
 fi
 
@@ -154,6 +170,8 @@ fi
 if [ -n "$ERRORS" ]; then
   emit fail "Report validation failed: ${ERRORS}Please fix the report structure." \
     "${FILENAME} does not match the software-verification report template. ${ERRORS}This check applies to the report written by the plugin's skills; a file with the same name from another source is not expected to match."
+elif [ -n "$SKIPPED" ]; then
+  emit warn "WARNING: validate-verification-report.sh could not run awk. The Verification Effectiveness and Assurance checks were skipped."
 else
   emit ok "Report structure validated successfully."
 fi

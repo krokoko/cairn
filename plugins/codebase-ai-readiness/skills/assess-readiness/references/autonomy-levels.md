@@ -55,25 +55,25 @@ Qualification is a second finding, read from a verification report and never ass
 retained evidence shows that a check works. The report's Verification Effectiveness and Assurance
 table gives each rated check one status: `unqualified` (no evidence that it works, or evidence that
 it does not), `partially qualified` (demonstrated, with a secondary element missing), `qualified`
-(shown for the scope written beside it and no further), `stale` (qualified before the check, its
-rules or its environment changed), `not inspectable` (the evidence could not be read) or
+(shown for the scope written beside it and no further), `stale` (qualified before a material change to the check, its
+rules, its environment or the scope it must cover), `not inspectable` (the evidence could not be read) or
 `not applicable` (not expected at that risk). A required or configured check is not evidence that it works.
 
 ## Caps and prerequisites
 
 Apply every rule after mapping the score. Rules do not stack: the recommended level is the lowest
 level any one rule allows. A rule fired when it allows less than the score-mapped level or raises a
-blocker; a cap whose trigger holds but whose limit is not below the score-mapped level did not fire.
-Name every rule that fired in the report.
+blocker; a cap whose trigger holds but whose limit is not below the score-mapped level did not fire,
+unless it raises a blocker. Name every rule that fired in the report.
 
 | Rule | Trigger | Effect |
 |------|---------|--------|
 | Spec-first cap | Machine-readable intent below 51, or no requirement files and no executable acceptance criteria | At most L3 |
 | Testable-boundaries cap | Testable boundaries below 51 | At most L3 |
 | Weak oracles | A `verification-report.md` in the codebase rates the oracle weak or none on a critical component (its Missing Oracles table) | At most L3 |
-| Assurance gaps | The Verification Effectiveness and Assurance table of a `verification-report.md` in the codebase has a material qualification gap: a row whose Enforcement is `gating` or `enforcing`, whose Risk class is Critical or High, and whose Qualification is `unqualified` or `stale` | At most L3; at any level, one blocker per gap naming the check and its `VD-n` debt ID |
+| Assurance gaps | The Verification Effectiveness and Assurance table of a `verification-report.md` in the codebase has a material qualification gap: a row whose Enforcement is `gating` or `enforcing`, whose Risk class is Critical or High, and whose Qualification is `unqualified` or `stale` | At most L3. When the score maps to L3 or higher, one blocker per gap naming the check and its `VD-n` debt ID. Below L3 the rule did not fire: the gaps block L4, not the next level, and one closing line under Blockers lists their debt IDs as such |
 | Unknown oracle strength | No `verification-report.md` in the codebase, and no property, contract or reference checks and no gating mutation testing found on critical modules (Testable boundaries, Machine-readable intent) | One level below the score-mapped level; oracle assessment is the blocker |
-| Assurance not established | The score maps to L4 or L5 and the Assurance gaps rule did not fire, but qualification of the critical checks is unknown: no `verification-report.md`, a report with no such section (written by an earlier plugin version) or with no row in it, or a Critical or High risk row rated `not inspectable` | No cap; the level is provisional; blocker "qualification of critical checks to confirm" |
+| Assurance not established | The score maps to L4 or L5 and the Assurance gaps rule did not fire, but qualification of the critical checks is not established: no `verification-report.md`, a report with no such section (written by an earlier plugin version) or with no row in it, or a Critical or High risk row that is rated `not inspectable`, or that is `unqualified` or `stale` and whose Enforcement is only `live` (also written `live (required checks not inspectable)`) | No cap; the level is provisional; blocker "qualification of critical checks to confirm", with the `VD-n` debt ID of a `live` row. At a score of 91+ the L5 prerequisite "Strong oracle on every critical path" is not inspectable: L4 |
 | L5 hard prerequisites | Score 91+ but any prerequisite below is missing | L4; list each missing prerequisite under Blockers |
 | Containment | Recommended level L3+ and containment below level 2 or not inspectable (`agent-containment.md`) | No cap; blocker for unattended operation (L4+) |
 
@@ -89,7 +89,7 @@ inspectable" prerequisite is not met: recommend L4 and list it as a blocker to c
 | Prerequisite | Repository evidence |
 |--------------|---------------------|
 | Executable specifications for critical behavior | Gherkin/BDD scenarios, contracts or schemas that run in CI (`spec-first-artifacts.md`) |
-| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle and no material qualification gap on them |
+| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle and no material qualification gap on them (not inspectable while the Assurance not established rule fires) |
 | Staging or simulation environment | A deploy workflow to a pre-production environment; simulation or local stand-ins used by tests |
 | Telemetry that detects silent failures | Telemetry SDK (OpenTelemetry) plus alert rules or SLO definitions in the repository; domain-outcome metrics |
 | Progressive delivery with automated rollback | Rollout manifests or deploy config with automated analysis or alarms (Argo Rollouts, CodeDeploy); a feature-flag SDK counts only with a kill switch or rollback rule tied to an alert |

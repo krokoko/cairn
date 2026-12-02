@@ -30,7 +30,9 @@ collaboration effectiveness recommendations, alignment note (if any), every auto
 the verification debt IDs (`VD-n`) cited under Blockers, and the containment line. A report from an
 earlier plugin version has no containment line and a yes/no cap line: treat containment as "not
 recorded", read the cap from Blockers, and recommend re-running `/assess-readiness`. A report that
-cites no debt ID gets none: never invent one.
+cites no debt ID gets none: never invent one. When it cites one and a `verification-report.md`
+exists in the codebase, read the Remediation of that row in its Verification Debt table: it is the
+action that closes the ID.
 
 ### Step 2: Determine target level
 
