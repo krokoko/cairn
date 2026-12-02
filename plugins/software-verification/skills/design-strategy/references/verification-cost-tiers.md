@@ -93,6 +93,22 @@ Risk class decides review depth and whether verify-full is a required check; bug
 decides what verify-full contains (Class A: mutation on the core and full integration, no formal or
 simulation tools).
 
+## Qualification experiments
+
+A gate that was never shown to fail is unqualified, whatever it enforces. Plan one scoped experiment per `unqualified`, `partially qualified` or `stale` row of the report's Verification Effectiveness and Assurance table (statuses and rules: `../../assess-verification/references/verification-effectiveness.md`), in the cheapest tier that can falsify the claim.
+
+| Experiment | Qualifies | Tier | Evidence to retain | Requalify when |
+|------------|-----------|------|--------------------|----------------|
+| Fail on empty, plus an execution manifest (expected against examined counts, skips with reasons) | Execution completeness | Check | The manifest of each run | The declared scope changes |
+| Rule test or known-bad fixture with a paired clean control | Fault detection of a rule, policy or custom gate | Check | Rule that fired, clean result, commit | The rule, the tool version or its configuration changes |
+| New or changed behavioral tests and bug reproductions run on the base revision, where they must fail on an assertion | Behavioral discrimination | Verify-quick | Test, base and candidate revision, failure reason | Each change; preservation tests are exempt |
+| Targeted mutants on stated invariants, survivors triaged (equivalent or irrelevant ones recorded with a reason) | Fault detection of a test suite | Verify-full; diff-scoped at PR time | Survivor list with commit and configuration | The suite, the mutation configuration or the tool changes |
+| Reachability assertions on simulation, fuzz and chaos runs | Execution completeness of randomized checks | Verify-full | States reached per run | The model or the scenario set changes |
+| Reviewer probe set: seeded defects, clean controls, review-scope record (`review-gate-design.md`) | Reviewer qualification | Verify-full, scheduled | Results per defect class with the reviewer configuration | Model, instructions or tools change: back to advisory until it passes |
+
+Depth follows risk class: targeted faults on each critical invariant at Critical and High, one Check-tier experiment at Medium, none at Low or for Class A beyond its floor. Never set a universal mutation score or kill-rate target. A `not inspectable` row gets an access or retention action, not an experiment.
+Run each experiment as an **isolated qualification job**: its own job on fixtures or a scratch copy, a read-only token, no deploy credentials, the result uploaded with its commit, its definition and fixtures on protected paths. Wire each requalification trigger as a CI path filter on the files it names. When it fires keep the last qualifying result: until the re-run passes, the check is stale, not qualified.
+
 ## Anti-patterns
 
 | Anti-pattern | Fix |
@@ -113,3 +129,4 @@ For each target component, specify:
 2. **Verify-quick commands** — CI job or local alias
 3. **Verify-full commands** — required check vs nightly
 4. **Skip justification** — explicit opt-out when class A and risk Low (auditable, not silent)
+5. **Qualification experiments** — one row per debt ID: scope, experiment, tier, evidence to retain, requalification trigger

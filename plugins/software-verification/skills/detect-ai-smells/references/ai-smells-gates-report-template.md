@@ -56,6 +56,9 @@ Write `ai-smells-gates-report.md` with the following structure:
 ### Security gates
 - [SAST with security rules, secret and dependency scanning, negative authorization tests: present? blocking?]
 
+### Unqualified gates
+- [AI005, AI009, AI010 and AI011 gates that are enforced with no retained evidence that they work, or whose evidence is stale or shows a failure: gate, qualification status (or "not inspectable"), evidence reference or "none", and the `VD-n` ID when `verification-report.md` lists the same liability; "none" when every such gate has evidence]
+
 ## Recommendations
 
 ### Quick wins (add to existing CI)

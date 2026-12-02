@@ -40,6 +40,9 @@ human-reviewed baseline. Reserve the hardest-to-reverse changes for a human to a
 | Instruction integrity | Reviewer rules are read from the base branch, or owned through CODEOWNERS, so a PR cannot rewrite its own review |
 | Independence | Different instructions from the generator; reads the requirement, not the generator's rationale |
 | Audit | Agent approvals are logged with reasons; humans sample them weighted by risk |
+| Clean control | Known-good changes in the probe set are not flagged: a reviewer that flags everything passes the seeded-defect probe too |
+| Review scope | Each review records the files and context it read against the files changed; an unread file on a High or Critical risk path fails the review. Scope shows what was read, never that it was understood |
+| Configuration and requalification | Probe results name the model, instruction revision and tools; a change to any of them returns the reviewer to advisory until the probe set passes again |
 
 Agent review is advisory unless a finding is reproduced or recurs across runs; it never replaces
 the deterministic checks of the same risk class (limits in `oracle-patterns.md`, reproduction rule
@@ -74,4 +77,4 @@ Detect existing conventions with `grep -rnE '(SAFETY|INVARIANT|ASSUMPTION|OBLIGA
 
 1. Tier rules for this repository: change facts, thresholds, approvals per risk class.
 2. Where the policy lives and which required checks enforce it.
-3. Qualification plan for each agent reviewer: probe set, metrics, exit criteria from advisory.
+3. Qualification plan for each agent reviewer: probe set with clean controls, metrics, exit criteria from advisory, the scope it qualifies for (risk class, defect classes) and what triggers requalification.

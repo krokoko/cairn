@@ -5,7 +5,10 @@
 # fails and names it, headings must be real H2 lines, score / level / category
 # / tier checks, leftover placeholders, non-report files are ignored, failures
 # reach the model through additionalContext), the hook contract (malformed
-# input, a missing or failing python3, a json.py in the working directory)
+# input, a missing or failing python3, a json.py in the working directory),
+# the content checks of the Verification Effectiveness and Assurance section,
+# the judgment fixtures in tests/validators/fixtures (through
+# test_effectiveness_fixtures.py)
 # plus a two-way template-drift guard: every section a validator requires must
 # exist as an H2 in the matching report template, and every H2 in a template
 # must be required by its validator. The drift guard is what catches a
@@ -230,6 +233,11 @@ build_body() {
     if [[ "$s" == "Verification Maturity" ]]; then
       printf '**Overall tier**: 3/5 — Generative\n'
     fi
+    if [[ "$s" == "Verification Effectiveness and Assurance" ]]; then
+      printf '**Qualified checks**: 1/1 (partially qualified 0, unqualified 0, stale 0, not inspectable 0; not applicable 0, outside the denominator)\n'
+      printf '| Check / property | Qualification | Qualified scope | Evidence (reference @ revision) | Last qualified |\n|---|---|---|---|---|\n'
+      printf '| unit tests (totals conserve) | qualified | sign faults; jest config | rule-test report @ 4f2a9c1 | 2026-11-20 |\n'
+    fi
   done
 }
 
@@ -262,6 +270,46 @@ out=$(run_validator "$VERIFICATION" verification-report.md "${body/3\/5/9/5}")
 expect "verification-report: out-of-range tier fails" "$out" "Verification Maturity must contain"
 out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v 'Overall tier')")
 expect "verification-report: missing tier line fails" "$out" "Verification Maturity must contain"
+
+# Verification Effectiveness and Assurance: required, with a counts line that matches the table,
+# one of the six statuses at the start of every Qualification cell, and evidence behind every claim
+expect "verification-report: validator requires Verification Effectiveness and Assurance" "$body" "## Verification Effectiveness and Assurance"
+qrow='| qualified | sign faults; jest config | rule-test report @ 4f2a9c1 | 2026-11-20 |'
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/: 1\/1 (/: X/N (}")
+expect "verification-report: unfilled counts line fails" "$out" "must contain a counts line"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/| qualified |/| verified |}")
+expect "verification-report: status outside the vocabulary fails" "$out" "does not start with unqualified"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/rule-test report @ 4f2a9c1/—}")
+expect "verification-report: qualified with no evidence reference fails" "$out" "with none, the status is unqualified or not inspectable"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/: 1\/1 (/: 1/2 (}")
+expect "verification-report: counts that do not match the table fail" "$out" "on its Qualified checks line"
+unrated="${body/: 1\/1 (/: 0/1 (}"
+for cells in '| unqualified | — | — | — |' '| partially qualified | sign faults | probe job @ 4f2a9c1 | 2026-11-20 |' \
+  '| **Stale** | sign faults | probe job @ 4f2a9c1 | 2026-06-12 |' '| not inspectable | — | — | — |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${unrated/$qrow/$cells}")
+  expect "verification-report: row '$cells' validates" "$out" "validated successfully"
+done
+exempt='| Not applicable: Low risk | — | — | — |'
+out=$(run_validator "$VERIFICATION" verification-report.md "${unrated/$qrow/$exempt}")
+expect "verification-report: not applicable counted in the denominator fails" "$out" "on its Qualified checks line"
+nothing_rated="${body/: 1\/1 (/: 0/0 (}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${nothing_rated/$qrow/$exempt}")
+expect "verification-report: a not applicable row outside the denominator validates" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/unit tests (totals/unit \\| lint (totals}")
+expect "verification-report: an escaped pipe in a cell validates" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v '^| unit tests')")
+expect "verification-report: a table with no row fails" "$out" "at least one row"
+out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v '^|')")
+expect "verification-report: a section with no table fails" "$out" "table with a Qualification column"
+# A report from an earlier plugin version has no such section: the failure says to re-run the assessment
+earlier="$(printf '%s\n' "$body" | grep -vE '^## Verification Effectiveness|^\*\*Qualified checks|^\|')"
+out=$(run_validator "$VERIFICATION" verification-report.md "$earlier")
+expect "verification-report: an earlier-version report names the missing section" "$out" "Missing required section: '## Verification Effectiveness and Assurance'"
+expect "verification-report: an earlier-version report is told to re-run the assessment" "$out" "re-run /assess-verification"
+# A byte that is not valid UTF-8 must not abort the awk pass
+printf '%s\ncaf\xe9\n' "$body" >"$TMP/verification-report.md"
+out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/verification-report.md" | LC_ALL=en_US.UTF-8 bash "$VERIFICATION" 2>/dev/null)
+expect "verification-report: a byte that is not valid UTF-8 does not abort validation" "$out" "validated successfully"
 
 # Y/3 from the strategy template is a placeholder; version text such as 2.X/3.X is not
 body="$(build_body "$VERIFICATION" verification-strategy.md)"
@@ -365,23 +413,26 @@ out=$(run_validator "$READINESS" readiness-report.md "$filled")
 expect "readiness-report: a report that follows the template validates" "$out" "validated successfully"
 
 # ---------------------------------------------------------------------------
-# Reference path resolution (validate-references.py)
+# Python test modules: reference path resolution (validate-references.py) and the
+# verification-effectiveness fixtures. Each prints one PASS or FAIL line per test.
 # ---------------------------------------------------------------------------
-REF_OUT="$(python3 "$REPO_ROOT/tests/validators/test_validate_references.py")"
-REF_EXIT=$?
-printf '%s\n' "$REF_OUT"
-REF_FAILS=0
-while IFS= read -r line; do
-  case "$line" in
-    PASS*) PASS=$((PASS + 1)) ;;
-    FAIL*) FAIL=$((FAIL + 1)); REF_FAILS=$((REF_FAILS + 1)) ;;
-  esac
-done <<< "$REF_OUT"
-if [[ "$REF_EXIT" -ne 0 && "$REF_FAILS" -eq 0 ]]; then
-  # The module crashed (import error, syntax error) before it could report a failed test.
-  FAIL=$((FAIL + 1))
-  echo "FAIL: test_validate_references.py exited $REF_EXIT without reporting a failed test"
-fi
+for module in test_validate_references.py test_effectiveness_fixtures.py; do
+  MOD_OUT="$(python3 "$REPO_ROOT/tests/validators/$module")"
+  MOD_EXIT=$?
+  printf '%s\n' "$MOD_OUT"
+  MOD_FAILS=0
+  while IFS= read -r line; do
+    case "$line" in
+      PASS*) PASS=$((PASS + 1)) ;;
+      FAIL*) FAIL=$((FAIL + 1)); MOD_FAILS=$((MOD_FAILS + 1)) ;;
+    esac
+  done <<< "$MOD_OUT"
+  if [[ "$MOD_EXIT" -ne 0 && "$MOD_FAILS" -eq 0 ]]; then
+    # The module crashed (import error, syntax error) before it could report a failed test.
+    FAIL=$((FAIL + 1))
+    echo "FAIL: $module exited $MOD_EXIT without reporting a failed test"
+  fi
+done
 
 # ---------------------------------------------------------------------------
 echo

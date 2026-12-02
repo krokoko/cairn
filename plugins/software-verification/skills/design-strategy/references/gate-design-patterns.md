@@ -49,7 +49,7 @@ Worse than no gate: a gate that **manufactures confidence**. Common vacuous patt
 | Secret scanner with no rules | Always green | Fail if config empty; ship default ruleset |
 | TLA+ invariant that constrains nothing | TLC passes vacuously | Anti-vacuity mutation table — flip guard, expect violation |
 | Coverage gate on wrong package | Green while core untested | Scope coverage to verified core crate/module |
-| Mutation testing never run | High line coverage, hollow tests | Run mutants on core; fail on surviving mutants |
+| Mutation testing never run | High line coverage, hollow tests | Run mutants on core; fail on survivors that are not recorded with a reason (equivalent or irrelevant), not on a universal score |
 | BDD scenarios exist but no REQ linkage | Scenarios drift from intent | Meta-gate: every active REQ has tagged scenario |
 | Traceability matrix maintained by hand | Agent/human drift undetected | Deterministic script parses IDs/tags; fail on gaps |
 

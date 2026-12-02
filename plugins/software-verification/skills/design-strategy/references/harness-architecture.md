@@ -59,7 +59,8 @@ assumptions. Keeps validation reproducible and attributable.
 
 ### Evidence record
 
-Method, tool, property, verdict, artifact hash, runtime, assumptions, links to
+Method, tool and configuration identity, property, verdict, commit, run ID, observed scope (expected,
+examined, skipped, excluded with reason), artifact hash, runtime, assumptions, links to
 trace/crash/proof (prefer replayable artifacts: ITF trace, generated regression test). Lets policy
 engines reason over heterogeneous evidence. Formal-lane records add prover and solver versions, the
 axioms and assumptions relied on, trusted-base components (translator, extractor, external code),
@@ -73,7 +74,8 @@ tags. Turns incidents and historical failures into durable regression assets.
 ### Promotion policy
 
 Required checks by risk class, rollback policy, approval thresholds, low-confidence
-escalation rules. Converts evidence into action consistently.
+escalation rules, and what an exhausted verification budget does: it escalates, it never
+approves. Converts evidence into action consistently.
 
 ## Harness metrics
 

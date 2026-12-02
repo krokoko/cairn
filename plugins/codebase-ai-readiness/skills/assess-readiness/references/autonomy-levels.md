@@ -51,6 +51,14 @@ Oracle strength: **strong** = machine-checkable, deterministic and general (prop
 contracts, reference comparison); **weak** = hard-coded expectations nobody re-checks, or thresholds
 with no ground truth; **unknown** = not assessed.
 
+Qualification is a second finding, read from a verification report and never assessed here: what
+retained evidence shows that a check works. The report's Verification Effectiveness and Assurance
+table gives each rated check one status: `unqualified` (no evidence that it works, or evidence that
+it does not), `partially qualified` (demonstrated, with a secondary element missing), `qualified`
+(shown for the scope written beside it and no further), `stale` (qualified before the check, its
+rules or its environment changed), `not inspectable` (the evidence could not be read) or
+`not applicable` (not expected at that risk). A required or configured check is not evidence that it works.
+
 ## Caps and prerequisites
 
 Apply every rule after mapping the score. Rules do not stack: the recommended level is the lowest
@@ -63,9 +71,16 @@ Name every rule that fired in the report.
 | Spec-first cap | Machine-readable intent below 51, or no requirement files and no executable acceptance criteria | At most L3 |
 | Testable-boundaries cap | Testable boundaries below 51 | At most L3 |
 | Weak oracles | A `verification-report.md` in the codebase rates the oracle weak or none on a critical component (its Missing Oracles table) | At most L3 |
+| Assurance gaps | The Verification Effectiveness and Assurance table of a `verification-report.md` in the codebase has a material qualification gap: a row whose Enforcement is `gating` or `enforcing`, whose Risk class is Critical or High, and whose Qualification is `unqualified` or `stale` | At most L3; at any level, one blocker per gap naming the check and its `VD-n` debt ID |
 | Unknown oracle strength | No `verification-report.md` in the codebase, and no property, contract or reference checks and no gating mutation testing found on critical modules (Testable boundaries, Machine-readable intent) | One level below the score-mapped level; oracle assessment is the blocker |
+| Assurance not established | The score maps to L4 or L5 and the Assurance gaps rule did not fire, but qualification of the critical checks is unknown: no `verification-report.md`, a report with no such section (written by an earlier plugin version) or with no row in it, or a Critical or High risk row rated `not inspectable` | No cap; the level is provisional; blocker "qualification of critical checks to confirm" |
 | L5 hard prerequisites | Score 91+ but any prerequisite below is missing | L4; list each missing prerequisite under Blockers |
 | Containment | Recommended level L3+ and containment below level 2 or not inspectable (`agent-containment.md`) | No cap; blocker for unattended operation (L4+) |
+
+Assurance rules: read the table rows, not the summary on the report's Overall tier line. A row that
+is `partially qualified` or `not applicable` never caps. A debt ID that fires both the Weak oracles
+rule and the Assurance gaps rule is listed once. For a report with no such section, recommend
+re-running the verification assessment: never infer a status here.
 
 L5 hard prerequisites and where to look. Mark a row "not applicable" for libraries and CLIs with
 no deployment; mark it "not inspectable" when the evidence lives outside the repository. A "not
@@ -74,7 +89,7 @@ inspectable" prerequisite is not met: recommend L4 and list it as a blocker to c
 | Prerequisite | Repository evidence |
 |--------------|---------------------|
 | Executable specifications for critical behavior | Gherkin/BDD scenarios, contracts or schemas that run in CI (`spec-first-artifacts.md`) |
-| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle on them |
+| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle and no material qualification gap on them |
 | Staging or simulation environment | A deploy workflow to a pre-production environment; simulation or local stand-ins used by tests |
 | Telemetry that detects silent failures | Telemetry SDK (OpenTelemetry) plus alert rules or SLO definitions in the repository; domain-outcome metrics |
 | Progressive delivery with automated rollback | Rollout manifests or deploy config with automated analysis or alarms (Argo Rollouts, CodeDeploy); a feature-flag SDK counts only with a kill switch or rollback rule tied to an alert |

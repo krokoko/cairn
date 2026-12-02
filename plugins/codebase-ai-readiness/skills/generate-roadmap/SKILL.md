@@ -27,9 +27,10 @@ If no report exists, inform the user: "No readiness report found. Run `/assess-r
 
 Also extract from the report: workflow artifacts summary, compound engineering score,
 collaboration effectiveness recommendations, alignment note (if any), every autonomy cap that fired,
-and the containment line. A report from an earlier plugin version has no containment line and a
-yes/no cap line: treat containment as "not recorded", read the cap from Blockers, and recommend
-re-running `/assess-readiness`.
+the verification debt IDs (`VD-n`) cited under Blockers, and the containment line. A report from an
+earlier plugin version has no containment line and a yes/no cap line: treat containment as "not
+recorded", read the cap from Blockers, and recommend re-running `/assess-readiness`. A report that
+cites no debt ID gets none: never invent one.
 
 ### Step 2: Determine target level
 
@@ -76,11 +77,12 @@ For each recommended action, specify:
 - **Effort**: Small (hours), Medium (days), Large (weeks)
 - **Impact**: Expected score improvement for the category
 - **Dependencies**: Other actions that should happen first (record them in the Details column)
-- **Details**: Specific files to create/modify, tools to install, configs to add
+- **Details**: Specific files to create/modify, tools to install, configs to add; the `VD-n` ID when the action closes a verification debt row the report cites (cite it: never restate the row or mint an ID)
 
-Order actions by: (1) unblock the next level first, (2) alignment-driven priority when the
-report flags a mismatch (see Step 3), (3) highest impact/effort ratio, (4) foundational actions
-before dependent ones.
+Order actions by: (1) unblock the next level first, and among actions that clear a cap, a blocker
+or a missing prerequisite the smallest effort first, whatever their score impact, (2) alignment-driven
+priority when the report flags a mismatch (see Step 3), (3) highest impact/effort ratio,
+(4) foundational actions before dependent ones.
 
 ### Step 5: Write the roadmap
 

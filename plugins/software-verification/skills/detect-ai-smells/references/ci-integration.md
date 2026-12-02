@@ -45,6 +45,10 @@ Mutation testing audits agent-written tests only when it can fail the build and 
 | Too slow for a PR | Full run only nightly; survivors surface after merge | Change-scoped run before merge; full run nightly on the verified core |
 | Exit code masked | `cargo mutants` followed by `\|\| true`, or `continue-on-error: true` | Remove the mask; list accepted survivors explicitly |
 
+A break threshold makes the gate able to fail; it is not a target score. Read a retained result by
+its survivors: one on a stated invariant is a finding, one recorded as equivalent or irrelevant
+with a reason is not.
+
 Per-tool threshold keys, their defaults and the change-scoped flags are in the Mutation testing table of
 `../../assess-verification/references/dynamic-testing-signals.md`: load it to check a mutation tool
 that is present, or to name the keys when recommending one.
@@ -108,7 +112,7 @@ Store metrics over time. Watch for:
 ### Gate effectiveness measurement
 
 Track per gate:
-- Whether it can fire at all: a planted violation must turn it red (anti-vacuity probe)
+- Whether it can fire at all: a planted violation must turn it red for the rule it breaks, and a clean case must stay green (anti-vacuity probe); keep the result with its commit
 - How often it fires (too rare = misconfigured, too often = too strict)
 - False positive rate (developers overriding/ignoring)
 - Time-to-fix after gate fires (indicates feedback quality)

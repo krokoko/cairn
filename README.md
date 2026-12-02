@@ -325,6 +325,8 @@ For a full autonomy readiness pass on a codebase:
 4. `/design-strategy` → `verification-strategy.md`
 5. `/detect-ai-smells` → `ai-smells-gates-report.md`
 
+Run `/assess-readiness` again after `/assess-verification` when the autonomy level should reflect oracle findings and qualification gaps: the readiness report then cites verification debt IDs (`VD-n`) in its blockers.
+
 Or use natural language triggers:
 
 - "How AI-friendly is this codebase?"
@@ -352,7 +354,7 @@ We consider the following levels of autonomy:
 | ------ | ----- | ------------------- | ------ |
 | [codebase-ai-readiness](./plugins/codebase-ai-readiness/) | `assess-readiness` | How AI-friendly is this codebase, and which autonomy level does it support? | `readiness-report.md` |
 | | `generate-roadmap` | What do I change to reach the next level? | `readiness-roadmap.md` |
-| [software-verification](./plugins/software-verification/) | `assess-verification` | Which verification exists, is it live, and where are the oracles missing? | `verification-report.md` |
+| [software-verification](./plugins/software-verification/) | `assess-verification` | Which verification exists, is it live, is there evidence that it works, and where are the oracles missing? | `verification-report.md` |
 | | `design-strategy` | Which verification strategy unlocks more autonomy for these components? | `verification-strategy.md` |
 | | `detect-ai-smells` | Do my gates catch AI slop? | `ai-smells-gates-report.md` |
 
@@ -374,7 +376,7 @@ The output includes a numeric score, a category breakdown of the findings, a rec
 
 This plugin helps to answer the following question: "given this codebase, these components, and these risks, what is the verification strategy that would unlock more autonomy ?".
 
-The output is a maturity of the current verification strategy, breakdown of components in the codebase with a recommended verification path for each one of them, missing oracles, insights on where exact correctness is possible, where only statistical/empirical validation is realistic, recommendations on which components require human review, which parts are candidate for autonomous agent iteration.
+The output is a maturity of the current verification strategy, breakdown of components in the codebase with a recommended verification path for each one of them, missing oracles, insights on where exact correctness is possible, where only statistical/empirical validation is realistic, recommendations on which components require human review, which parts are candidate for autonomous agent iteration, and for each critical check whether retained evidence shows that it works.
 
 ## Additional resources
 

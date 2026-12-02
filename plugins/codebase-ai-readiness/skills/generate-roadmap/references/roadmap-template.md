@@ -2,8 +2,9 @@
 
 Write `readiness-roadmap.md` at the codebase root using this structure. `## Critical path` and
 `## High-impact improvements` are required; include the other sections when their condition holds.
-Text in [brackets] is an instruction: replace it or drop the section. Record what an action depends
-on in its Details cell. `**Score needed**` is the lower bound of the target level's band
+Text in [brackets] is an instruction: replace it or drop the section. Record in the Details cell what
+an action depends on and the `VD-n` ID of the verification debt row it closes, when the report cites
+one. `**Score needed**` is the lower bound of the target level's band
 (`level-transitions.md`). For a maintenance roadmap (current level L5, or target at or below the
 current level) keep both required headings, write `**Target level**: LX (maintain)` and list under
 Critical path the actions that keep each cap and prerequisite satisfied, or one row stating none.

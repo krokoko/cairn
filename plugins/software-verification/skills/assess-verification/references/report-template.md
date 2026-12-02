@@ -123,18 +123,24 @@ Write `verification-report.md` with the following structure:
 **Uncovered requirements** (requirement with no test): ...
 **Intent-drift risk**: ...
 
+## Verification Effectiveness and Assurance
+
+**Qualified checks**: X/N (partially qualified N, unqualified N, stale N, not inspectable N; not applicable N, outside the denominator)
+
+| Check / property | Component | Risk class | Enforcement | Qualification | Qualified scope (fault class; configuration) | Evidence (reference @ revision) | Last qualified | Observed scope (examined / expected; exclusions) | Gap | Remediation (debt ID) |
+|------------------|-----------|------------|-------------|---------------|----------------------------------------------|---------------------------------|----------------|--------------------------------------------------|-----|-----------------------|
+| ... | ... | Critical / High / Medium / Low | present / live / gating / enforcing | unqualified / partially qualified / qualified / stale / not inspectable / not applicable | ... | ... | YYYY-MM-DD or — | ... | absent: / failed: / to confirm: ... | ... (VD-n) |
+
 ## Verification Debt
 
-Consolidated, ticketable backlog rolled up from the gaps found in every section above
-(missing/weak oracles, bug-surface and gate gaps, feedback-loop gaps, shift-left and stage gaps,
-doc-verification gaps, telemetry blind spots, traceability gaps). One row = one liability = one fileable issue.
+Consolidated, ticketable backlog rolled up from the gaps found in every section above (missing/weak oracles, bug-surface and gate gaps, feedback-loop gaps, shift-left and stage gaps, doc-verification gaps, telemetry blind spots, traceability gaps, qualification gaps).
+One row = one liability = one fileable issue, cited by its ID from every section that surfaced it. IDs are stable: a liability a previous report listed keeps its ID, and no ID is reused or renumbered.
 
 | ID | Component | Debt type | Severity | Current → Required | Remediation |
 |----|-----------|-----------|----------|--------------------|-------------|
-| VD-1 | ... | Uncontained, no oracle / Missing oracle / Weak oracle / Oracle rot / Validation gap / Under-instrumented bug-surface / Unqualified formal evidence / No fuzz target / Unchecked security position / Present but not live / Missing or bypassable gate / Uncovered requirement / Unrouted feedback / Late shift-left / Unchecked stage / Stale docs / Telemetry blind spot | High / Medium / Low | e.g. "OpenAPI spec, no contract test" | ... |
+| VD-1 | ... | Uncontained, no oracle / Missing oracle / Weak oracle / Oracle rot / Validation gap / Under-instrumented bug-surface / Unqualified formal evidence / Qualification gap / No fuzz target / Unchecked security position / Present but not live / Missing or bypassable gate / Uncovered requirement / Unrouted feedback / Late shift-left / Unchecked stage / Stale docs / Telemetry blind spot | High / Medium / Low | e.g. "OpenAPI spec, no contract test" | ... |
 
-**Severity rubric**: High = high-criticality component with no/weak oracle, or a gap that lets
-silent regressions ship; Medium = business logic with partial coverage; Low = utilities, cosmetic.
+**Severity rubric**: High = high-criticality component with no/weak oracle, a gap that lets silent regressions ship, or a material qualification gap; Medium = business logic with partial coverage; Low = utilities, cosmetic.
 
 **Suggested labels** (for export to issues/Jira): `verification-debt`, plus debt type and severity.
 ```

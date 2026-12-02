@@ -205,6 +205,15 @@ recommend the lowest level any one rule allows.
 - **2.3 Testable boundaries** below 51: at most **L3**.
 - If a `verification-report.md` exists in the codebase, read its Missing Oracles section: a weak or
   missing oracle on a critical component means at most **L3**.
+- In the same report, read the rows of its Verification Effectiveness and Assurance table, not the
+  summary on its Overall tier line. A material qualification gap (Enforcement gating or enforcing,
+  Risk class Critical or High, Qualification unqualified or stale) means at most **L3** and, at any
+  level, a blocker with the row's `VD-n` debt ID.
+- When the score maps to **L4** or **L5** and no such gap is listed, qualification of the critical
+  checks can still be unknown: no `verification-report.md`, a report with no such section (from an
+  earlier plugin version: recommend re-running the verification assessment) or with no row in it,
+  or a Critical or High risk row rated not inspectable. Do not cap: name the level provisional on
+  the cap line and list "qualification of critical checks to confirm" as a blocker.
 - Oracle strength unknown (no `verification-report.md`, and 2.3 and 2.8 found no property, contract
   or reference checks and no gating mutation testing on critical modules): one level below the
   score-mapped level.
@@ -218,7 +227,9 @@ and evidence. No in-repo containment config is "not inspectable", not absent.
 
 For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories.
 
-Always list: each rule that lowered the level in Step 5 and the gap behind it; when the score is 91
+Always list: each rule that lowered the level in Step 5 and the gap behind it; each material
+qualification gap by its `VD-n` debt ID (once, when the same ID also fired the weak-oracle rule) and
+any qualification still to confirm; when the score is 91
 or higher, each missing L5 hard prerequisite; when the recommended level is L3 or higher,
 containment below level 2 or not inspectable (a blocker for unattended operation, L4+); and, at any
 level, a bypass flag outside an isolated runner or agent jobs with unrestricted network and deploy
@@ -241,6 +252,9 @@ Produce a prioritized list of 5-10 recommended actions. For each action:
 - Which category it improves
 - Estimated effort (small/medium/large)
 - Expected score impact
+
+When a blocker carries a verification debt ID (`VD-n`), cite the ID in the action instead of
+restating the liability, and rank first the smallest action that clears a cap or a blocker.
 
 When the recommended autonomy level is **L2**, load
 `../generate-roadmap/references/l2-to-l3-hinge.md` and prioritize paired codebase +

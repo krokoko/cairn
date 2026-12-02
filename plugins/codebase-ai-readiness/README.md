@@ -46,7 +46,7 @@ Takes an existing readiness report and generates a detailed improvement plan to 
 
 ## Relationship to the Software Verification plugin
 
-This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings before recommending a level; without one it recommends one level lower unless it finds property, contract or reference checks, or gating mutation testing, on critical modules. The two work well together but can be used independently.
+This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings and the rows of its Verification Effectiveness and Assurance table before recommending a level: a gating check on a Critical or High risk component that is unqualified or stale caps the level at L3, and the report's debt IDs (`VD-n`) are cited in blockers and roadmap. A report written before that section existed is read for oracles only, and qualification is listed as a blocker to confirm until `/assess-verification` is re-run. Without one it recommends one level lower unless it finds property, contract or reference checks, or gating mutation testing, on critical modules. The two work well together but can be used independently.
 
 ## Installation
 

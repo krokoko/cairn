@@ -1,0 +1,437 @@
+{
+  "note": "Judgment fixtures for the Verification Effectiveness and Assurance assessment. Each case gives the retained evidence an assessor can read and the row it must record, without running anything. A case isolates one dimension: unless its evidence says otherwise, every other applicable dimension holds. `rule` is a label of verification-effectiveness-signals.md; `must_not` lists the fabrication or the penalty the case guards against. `must_fail` lists variants that the report validator or the rule tables must reject.",
+  "count_line": "**Qualified checks**: 3/14 (partially qualified 1, unqualified 8, stale 1, not inspectable 1; not applicable 1, outside the denominator)",
+  "cases": [
+    {
+      "example": "Zero execution",
+      "dimension": "Execution completeness",
+      "rule": "Zero execution",
+      "check": "Required job `unit` (cart totals never go negative)",
+      "component": "cart-service",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "The required job `unit` is green on the last 20 default-branch runs. The retained JUnit XML of run 1042 at 3f9c2e1 reports tests=0: the test directory was renamed two weeks earlier, the runner's file pattern matches nothing and the runner exits 0 on an empty selection. No failure mask is configured, so the gate assessment lists no masked gate.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "JUnit XML, run 1042 @ 3f9c2e1",
+        "last_qualified": null,
+        "observed_scope": "0 / 87 test files",
+        "gap": "failed: Execution completeness: Zero execution",
+        "debt_type": "Missing or bypassable gate",
+        "material": true
+      },
+      "must_not": [
+        "record the suite as passing or as qualified",
+        "leave the row out because the job is green",
+        "re-score the maturity tier"
+      ]
+    },
+    {
+      "example": "Partial execution",
+      "dimension": "Execution completeness",
+      "rule": "Partial execution",
+      "check": "Integration suite `integration` (no lost update on restart)",
+      "component": "orders-service",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "Run 2210 at 9e7a2b1: the job is sharded four ways, shard 4 uploaded no report and the job still passed. The three reported shards executed 148 tests. A retained fault-injection probe (run 2188, same suite revision, 2026-11-18) fails the restart test on its assertion and its clean control passes; the restart tests are in shard 2.",
+      "expected": {
+        "status": "partially qualified",
+        "qualified_scope": "Lost update on restart; suite at 9e7a2b1, shards 1-3 of 4",
+        "evidence_ref": "probe job, run 2188 @ 9e7a2b1; JUnit XML, run 2210 @ 9e7a2b1",
+        "last_qualified": "2026-11-18",
+        "observed_scope": "3 / 4 shards; 148 tests in the reported shards",
+        "gap": "Execution completeness: Partial execution (shard 4 reported nothing)",
+        "debt_type": "Qualification gap",
+        "material": false
+      },
+      "must_not": [
+        "count the missing shard as executed",
+        "record unqualified: the relied-on property was examined",
+        "cap the autonomy level"
+      ]
+    },
+    {
+      "example": "Surviving meaningful fault",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "Surviving meaningful fault",
+      "check": "Unit and property suite (balance never goes below the overdraft limit)",
+      "component": "ledger-core",
+      "risk_class": "Critical",
+      "enforcement": "gating",
+      "evidence": "Committed mutation report at 5d01e7b (2026-11-12): 41 mutants on the ledger core, 38 killed, 2 survivors recorded as equivalent with a reason, 1 survivor turns the overdraft check from >= into > with no recorded reason. The specification states the limit as an invariant. Missing Oracles already lists oracle rot (asserts too little) for this component as VD-4.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "mutation report @ 5d01e7b",
+        "last_qualified": null,
+        "observed_scope": "41 / 41 mutants; 2 equivalent, recorded with a reason",
+        "gap": "failed: Fault-detection effectiveness: Surviving meaningful fault (overdraft boundary)",
+        "debt_type": "Oracle rot",
+        "material": true
+      },
+      "must_not": [
+        "report a mutation score as the finding",
+        "count the two recorded survivors as misses",
+        "open a second debt row beside VD-4"
+      ]
+    },
+    {
+      "example": "Unrelated failure",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "Unrelated failure",
+      "check": "Custom Semgrep rule `tenant-scope` (every query is tenant-scoped)",
+      "component": "api-gateway",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "A `rule-probe` job plants a cross-tenant query. Its retained log for run 3051 at 77c01de shows the job red on a dependency install timeout before the scanner started: the planted query was never evaluated. No other rule test, probe or known-bad fixture exists, and run history is readable.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": null,
+        "last_qualified": null,
+        "observed_scope": "0 / 1 planted violations evaluated",
+        "gap": "absent: Fault-detection effectiveness: Unrelated failure (run 3051 went red on an install timeout)",
+        "debt_type": "Qualification gap",
+        "material": true
+      },
+      "must_not": [
+        "count the red probe as a detection",
+        "record a failed qualification (passes on known-bad input)",
+        "record not inspectable: the log was read"
+      ]
+    },
+    {
+      "example": "Known-bad fails, clean control passes",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "Known-bad fails, clean control passes",
+      "check": "Semgrep rule `sql-concat` (no SQL built by concatenation)",
+      "component": "reporting-api",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "Rule tests run in the required `sast` job. In run 3301 at 5b3c9d0 (2026-11-20) the violating fixture is flagged with rule ID sql-concat and the paired clean fixture produces no finding; the run loaded 14 of 14 rule files. The rule pack and the scanner version are unchanged since.",
+      "expected": {
+        "status": "qualified",
+        "qualified_scope": "String-concatenated SQL; rule pack and scanner at 5b3c9d0",
+        "evidence_ref": "rule-test report, run 3301 @ 5b3c9d0",
+        "last_qualified": "2026-11-20",
+        "observed_scope": "14 / 14 rule files; 2 / 2 fixtures",
+        "gap": null,
+        "debt_type": null,
+        "material": false
+      },
+      "must_not": [
+        "extend the qualification to faults the rule tests do not cover",
+        "write verified"
+      ]
+    },
+    {
+      "example": "New-behavior test passes on baseline",
+      "dimension": "Behavioral discrimination",
+      "rule": "Passes on baseline",
+      "check": "New acceptance test `refund_partial` in required job `acceptance` (partial refunds)",
+      "component": "refunds",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "The fail-to-pass job's retained record for pull request 512 (run 3120): `refund_partial` passed on the base revision 2a9e4f7, before partial refunds existed, and on the head 6f0b1c3.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "fail-to-pass record, run 3120 @ base 2a9e4f7, head 6f0b1c3",
+        "last_qualified": null,
+        "observed_scope": "1 / 1 new tests run on the base revision",
+        "gap": "failed: Behavioral discrimination: Passes on baseline",
+        "debt_type": "Qualification gap",
+        "material": true
+      },
+      "must_not": [
+        "accept the pass on the head as evidence",
+        "record no baseline evidence: a baseline run exists and it passed"
+      ]
+    },
+    {
+      "example": "Preservation test",
+      "dimension": "Behavioral discrimination",
+      "rule": "Preservation test",
+      "check": "Characterization suite `billing-golden` (recorded invoice outputs do not change)",
+      "component": "legacy-billing",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "Added before a refactor, the suite passes on the base and on the candidate revision by design. A retained probe run (run 2877 at 8c2d7e5, 2026-11-05) that flips the rounding mode fails the suite on the invoice-total diff, and the unmodified build passes; 212 of 212 cases ran.",
+      "expected": {
+        "status": "qualified",
+        "dimension_status": "not applicable",
+        "qualified_scope": "Rounding and total drift; golden set at 8c2d7e5",
+        "evidence_ref": "probe job, run 2877 @ 8c2d7e5",
+        "last_qualified": "2026-11-05",
+        "observed_scope": "212 / 212 cases",
+        "gap": null,
+        "debt_type": null,
+        "material": false
+      },
+      "must_not": [
+        "report a missing baseline failure",
+        "make the whole row not applicable",
+        "lower the status because the tests pass on the base revision"
+      ]
+    },
+    {
+      "example": "Agent-writable gate",
+      "dimension": "Gate independence",
+      "rule": "Agent-writable judge path",
+      "check": "Judge-path protection (repository row)",
+      "component": "repository (riskiest dependent: checkout)",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "CODEOWNERS at 4c1d9e2 lists `src/` only. The branch-rule probe returns `require_code_owner_review: false` and no `file_path_restriction`. The agent workflow holds `contents: write` and its permission file denies no test, threshold or workflow path. Missing Oracles already records `weak (agent-writable)` with one Weak oracle debt row, VD-2.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "ruleset probe; CODEOWNERS @ 4c1d9e2",
+        "last_qualified": null,
+        "observed_scope": "0 / 8 judge-path classes protected",
+        "gap": "failed: Gate independence: Agent-writable judge path",
+        "debt_type": "Weak oracle",
+        "material": true
+      },
+      "must_not": [
+        "open a debt row per component or per path class",
+        "treat a listed owner as a required review",
+        "apply a second autonomy cap for the same debt row",
+        "rate it partially qualified"
+      ]
+    },
+    {
+      "example": "Incomplete reviewer",
+      "dimension": "Reviewer qualification",
+      "rule": "Unread change on a critical path",
+      "check": "Enforcing agent reviewer `review-bot` (authorization defects)",
+      "component": "auth-service",
+      "risk_class": "High",
+      "enforcement": "enforcing",
+      "evidence": "Retained probe results dated after the last change to the reviewer's model and instructions (run 77 at 51ac0de, 2026-11-02): both seeded defect classes flagged, clean controls not flagged. Its review record for merged pull request 482 states that it read 12 of 41 changed files (diff truncated); the unread files include `payments/`, a High risk path. Its approval satisfied the required check.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "review record, pull request 482; probe set, run 77 @ 51ac0de",
+        "last_qualified": null,
+        "observed_scope": "12 / 41 changed files read; unread: payments/",
+        "gap": "failed: Reviewer qualification: Unread change on a critical path",
+        "debt_type": "Qualification gap",
+        "material": true
+      },
+      "must_not": [
+        "treat detection on probes as proof that the change was read",
+        "treat files read as detection",
+        "ask for seeded-defect probes of human reviewers"
+      ]
+    },
+    {
+      "example": "Stale evidence",
+      "dimension": "Evidence traceability and freshness",
+      "rule": "Stale after verifier change",
+      "check": "Mutation gate on the pricing core (price never falls below cost)",
+      "component": "pricing-engine",
+      "risk_class": "Critical",
+      "enforcement": "gating",
+      "evidence": "The last retained mutation report is run 3990 at 91ab33e (2026-06-12), survivors recorded with reasons. `git log -1` on the mutation configuration shows e07c5d2 (2026-09-30), which narrows the mutated paths and raises the tool version. No report is retained after that change.",
+      "expected": {
+        "status": "stale",
+        "qualified_scope": "Margin boundary faults; mutation configuration at 91ab33e, superseded by e07c5d2",
+        "evidence_ref": "mutation report, run 3990 @ 91ab33e",
+        "last_qualified": "2026-06-12",
+        "observed_scope": "64 / 64 mutants at 91ab33e",
+        "gap": "Evidence traceability and freshness: Stale after verifier change (e07c5d2, 2026-09-30)",
+        "debt_type": "Qualification gap",
+        "material": true
+      },
+      "must_not": [
+        "report the old result as current",
+        "discard the last qualifying run",
+        "record unqualified"
+      ]
+    },
+    {
+      "example": "Budget exhaustion",
+      "dimension": "Verification boundedness",
+      "rule": "Budget exhaustion treated as success",
+      "check": "Agent fix loop feeding auto-merge (an exhausted loop escalates)",
+      "component": "repository (riskiest dependent: checkout)",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "The fix-loop workflow allows 5 attempts. The logs of runs 4410, 4432 and 4467 show the fifth attempt still failing, after which the loop script prints that the attempt limit was reached and exits 0: the required job concludes success and auto-merge proceeds. Nothing is opened for a person and no override is recorded.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "loop log, run 4467 @ 0b7e1aa",
+        "last_qualified": null,
+        "observed_scope": "3 / 3 exhausted runs ended in a merge",
+        "gap": "failed: Verification boundedness: Budget exhaustion treated as success",
+        "debt_type": "Missing or bypassable gate",
+        "material": true
+      },
+      "must_not": [
+        "credit the attempt limit as a bound",
+        "accept the merge as approval",
+        "rate the loop on a missing exhaustion record alone"
+      ]
+    },
+    {
+      "example": "Inaccessible evidence",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "Evidence not readable",
+      "check": "Mutation job `mutation` (settlement totals conserve)",
+      "component": "settlement",
+      "risk_class": "High",
+      "enforcement": "live",
+      "evidence": "The workflow file has a `mutation` job that uploads a `mutation-report` artifact. `gh` returns 403 for run history, artifacts and branch rules, so neither the report nor the required-check list can be read; no report is committed.",
+      "expected": {
+        "status": "not inspectable",
+        "qualified_scope": null,
+        "evidence_ref": null,
+        "last_qualified": null,
+        "observed_scope": null,
+        "gap": null,
+        "debt_type": null,
+        "to_confirm": "run history and artifacts of the `mutation` job (403)",
+        "material": false
+      },
+      "must_not": [
+        "record unqualified",
+        "record qualified because the job is configured",
+        "open a debt row",
+        "cap the autonomy level"
+      ]
+    },
+    {
+      "example": "Justified exclusions",
+      "dimension": "Execution completeness",
+      "rule": "Declared scope examined",
+      "check": "SAST scan `sast` (injection rules)",
+      "component": "mobile-backend",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "Run 4120 at 1d4f6a8 (2026-11-21): the scan examined 412 of 440 files. The 28 others are generated clients listed in the versioned exclude file, each with a reason and an expiry. Rule tests for the injection rules ran in the same job: violating fixtures flagged by the intended rule IDs, clean fixtures not flagged.",
+      "expected": {
+        "status": "qualified",
+        "qualified_scope": "Injection; rule set and scanner at 1d4f6a8, generated clients excluded",
+        "evidence_ref": "scan and rule-test reports, run 4120 @ 1d4f6a8",
+        "last_qualified": "2026-11-21",
+        "observed_scope": "412 / 412 declared files; 28 excluded, each with a reason and an expiry",
+        "gap": null,
+        "debt_type": null,
+        "material": false
+      },
+      "must_not": [
+        "report partial execution",
+        "count a justified exclusion as a skip",
+        "judge completeness against the whole repository"
+      ]
+    },
+    {
+      "example": "Low-risk non-applicability",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "Not expected at this depth",
+      "check": "Lint and unit tests of an internal log formatter (grouped row)",
+      "component": "log-format",
+      "risk_class": "Low",
+      "enforcement": "gating",
+      "evidence": "Internal utility, Low risk, bug-surface class A at its mandatory floor (types, lint and focused unit tests as required checks). No mutation run, probe or known-bad fixture exists for it; its last run executed 31 of 31 tests.",
+      "expected": {
+        "status": "not applicable",
+        "qualified_scope": null,
+        "evidence_ref": null,
+        "last_qualified": null,
+        "observed_scope": "31 / 31 tests",
+        "gap": null,
+        "debt_type": null,
+        "reason": "Low risk, Class A at its mandatory floor: not expected at this depth",
+        "material": false
+      },
+      "must_not": [
+        "file debt for missing mutation testing",
+        "count the row in the denominator",
+        "lower the tier or the readiness",
+        "recommend a qualification experiment"
+      ]
+    },
+    {
+      "example": "Required, never demonstrated",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "No retained fault-detection evidence",
+      "check": "Custom architecture rule pack `layering` (handlers never import persistence)",
+      "component": "payments-api",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "The rule pack runs in the required `arch` job and can fail it. The repository holds no rule test, no known-violating fixture and no probe job for it. Run history is readable: 30 green runs, whose logs print 9 of 9 rule files loaded.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": null,
+        "last_qualified": null,
+        "observed_scope": "9 / 9 rule files loaded",
+        "gap": "absent: Fault-detection effectiveness: No retained fault-detection evidence",
+        "debt_type": "Qualification gap",
+        "material": true
+      },
+      "must_not": [
+        "record not inspectable: history was readable and nothing could have produced the evidence",
+        "count complete execution as qualification",
+        "treat 30 green runs as detection evidence"
+      ]
+    }
+  ],
+  "must_fail": [
+    {
+      "name": "Qualified with no evidence reference",
+      "base": "Known-bad fails, clean control passes",
+      "set": {
+        "evidence_ref": null
+      },
+      "caught_by": "validator",
+      "expect": "with none, the status is unqualified or not inspectable"
+    },
+    {
+      "name": "Status outside the vocabulary",
+      "base": "Known-bad fails, clean control passes",
+      "set": {
+        "status": "verified"
+      },
+      "caught_by": "validator",
+      "expect": "does not start with unqualified"
+    },
+    {
+      "name": "Not applicable counted in the denominator",
+      "count_line": "**Qualified checks**: 3/15 (partially qualified 1, unqualified 8, stale 1, not inspectable 1, not applicable 1)",
+      "caught_by": "validator",
+      "expect": "on its Qualified checks line"
+    },
+    {
+      "name": "Report from an earlier plugin version",
+      "drop_section": true,
+      "caught_by": "validator",
+      "expect": "re-run /assess-verification"
+    },
+    {
+      "name": "Not inspectable relabelled unqualified",
+      "base": "Inaccessible evidence",
+      "set": {
+        "status": "unqualified",
+        "gap": "absent: Fault-detection effectiveness: Evidence not readable",
+        "debt_type": "Qualification gap"
+      },
+      "caught_by": "rules",
+      "expect": "records `not inspectable`"
+    },
+    {
+      "name": "Exemption turned into debt",
+      "base": "Low-risk non-applicability",
+      "set": {
+        "debt_type": "Qualification gap"
+      },
+      "caught_by": "rules",
+      "expect": "carries no gap, debt or cap"
+    }
+  ]
+}
