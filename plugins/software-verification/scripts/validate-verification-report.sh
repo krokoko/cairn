@@ -92,7 +92,9 @@ if [[ "$FILENAME" == "verification-report.md" ]]; then
   # section checks the counts line and the table: Risk class and Enforcement columns, a
   # Qualification column whose cells start with one of the six statuses, a scope, an evidence
   # reference and a last qualified date behind every claim, every row in one table, and counts
-  # that match the rows. LC_ALL=C: BSD awk aborts on a byte that is not valid UTF-8. When awk
+  # that match the rows; on every row except a not applicable one, a Risk class and an Enforcement
+  # that start with one of their values; an evidence reference behind every failed: gap.
+  # LC_ALL=C: BSD awk aborts on a byte that is not valid UTF-8. When awk
   # itself fails the checks are skipped with a warning: the report is not at fault.
   if ! has_h2 "Verification Effectiveness and Assurance"; then
     ERRORS="${ERRORS}The Verification Effectiveness and Assurance section is assessed content, not a heading to add by hand: a report being written now needs it under that exact heading, filled from the assessment; a report from an earlier plugin version gets it when you re-run /assess-verification (debt IDs are kept). "
@@ -100,6 +102,7 @@ if [[ "$FILENAME" == "verification-report.md" ]]; then
     ERRORS="${ERRORS}$(LC_ALL=C awk -F'|' '
       function blank(cell) { cell = tolower(cell); gsub(/\302[\240-\277]|\342[\200-\257][\200-\277]/, "", cell); gsub(/[^0-9a-z\200-\377]/, "", cell)
         return (cell == "" || cell ~ /^(none|never|na|tbd|todo|unknown|notrecorded|notavailable|noevidence|noneretained|missing|pending)$/) }
+      function word(cell) { cell = tolower(cell); gsub(/^[ \t*`]+/, "", cell); sub(/[^a-z].*/, "", cell); return cell }
       function differs(label, n,   v) { if (!match(cl, label "[^0-9a-z]*[0-9]+")) return 1
         v = substr(cl, RSTART + length(label), RLENGTH - length(label)); gsub(/[^0-9]/, "", v); return (v + 0 != n + 0) }
       { sub(/\r$/, "") }
@@ -114,12 +117,14 @@ if [[ "$FILENAME" == "verification-report.md" ]]; then
       !col { for (i = 2; i < NF; i++) { c = tolower($i); gsub(/^[ \t*`]+/, "", c)
                if (c ~ /^qualification/) col = i; else if (c ~ /^qualified scope/) sc = i
                else if (c ~ /^evidence/) ev = i; else if (c ~ /^last qualified/) lq = i
-               else if (c ~ /^risk class/) rk = i; else if (c ~ /^enforcement/) en = i }
+               else if (c ~ /^risk class/) rk = i; else if (c ~ /^enforcement/) en = i
+               else if (c ~ /^gap/) gp = i }
              next }
       /^\|[ \t:|-]*$/ { next }
       { rows++; s = tolower($col); gsub(/^[ \t*`]+/, "", s)
         if (s ~ /^not applicable/) na++
-        else if (s ~ /^unqualified/) uq++
+        else if (s ~ /^unqualified/) { uq++
+          if (gp && word($gp) == "failed" && (!ev || blank($ev))) { nocite++; cite = cite (cite == "" ? "" : ", ") "row " rows } }
         else if (s ~ /^not inspectable/) ni++
         else if (s ~ /^partially qualified/ || s ~ /^stale/ || s ~ /^qualified/) {
           if (s ~ /^qualified/) q++; else if (s ~ /^stale/) stl++; else pq++
@@ -128,7 +133,11 @@ if [[ "$FILENAME" == "verification-report.md" ]]; then
           if (!ev || blank($ev)) m = m ", Evidence"
           if (!lq || blank($lq)) m = m ", Last qualified"
           if (m != "") { bare++; where = where (where == "" ? "" : "; ") "row " rows ": " substr(m, 3) } }
-        else bad++ }
+        else bad++
+        if (s !~ /^not applicable/) { m = ""
+          if (rk && word($rk) !~ /^(critical|high|medium|low)$/) m = m ", Risk class"
+          if (en && word($en) !~ /^(live|gating|enforcing)$/) m = m ", Enforcement"
+          if (m != "") { vague++; which = which (which == "" ? "" : "; ") "row " rows ": " substr(m, 3) } } }
       END {
         p = "Verification Effectiveness and Assurance "
         if (!counted) printf "%smust contain a counts line such as **Qualified checks**: 3/12 (partially qualified 2, unqualified 4, stale 1, not inspectable 2; not applicable 3, outside the denominator). ", p
@@ -137,6 +146,8 @@ if [[ "$FILENAME" == "verification-report.md" ]]; then
         if (!rows) printf "%smust rate at least one row (with nothing to rate, one not applicable row that says why). ", p
         if (bad) printf "%shas %d row(s) whose Qualification cell does not start with unqualified, partially qualified, qualified, stale, not inspectable or not applicable (write a literal | inside a cell as \\|). ", p, bad
         if (bare) printf "%shas %d qualified, partially qualified or stale row(s) with an empty or missing cell (%s): each of these statuses rests on a retained record that supplies the scope, the evidence reference and the date; with none, the status is unqualified or not inspectable. ", p, bare, where
+        if (vague) printf "%shas %d row(s) whose Risk class does not start with Critical, High, Medium or Low, or whose Enforcement does not start with live, gating or enforcing (%s): these two cells decide whether a gap is material; only a not applicable row may leave them empty. ", p, vague, which
+        if (nocite) printf "%shas %d unqualified row(s) whose Gap starts with failed: and whose Evidence cell is empty or missing (%s): an observed failure rests on the retained record that shows it, cited in Evidence; with none, the gap is absent: or the status is not inspectable. ", p, nocite, cite
         if (more) printf "%shas more than one table with a Qualification column: keep every row in one table, the only one that is checked and counted. ", p
         else if (counted && rows && !bad && (cq != q || cn != rows - na || differs("partially qualified", pq) || differs("unqualified", uq) || differs("stale", stl) || differs("not inspectable", ni) || differs("not applicable", na))) printf "%sstates counts on its Qualified checks line that differ from the table, whose rows give %d/%d (partially qualified %d, unqualified %d, stale %d, not inspectable %d; not applicable %d, outside the denominator). ", p, q, rows - na, pq, uq, stl, ni, na
       }' "$FILE_PATH" 2>/dev/null)" || SKIPPED=1

@@ -89,6 +89,6 @@ been shown to work enables at most L3 on that path, whatever the tier, and the s
 overall tier. `partially qualified` does not cap, nor does an `unqualified` or `stale` row on a check that is only `live`: list both under Remaining gaps, except a `partially qualified` row whose Gap starts `to confirm:`, which lowers Confidence only.
 `not inspectable` neither grants nor withholds a level: state the level the readable evidence
 supports and mark it provisional. `not applicable` has no effect, and no status caps a Medium or Low
-risk component. Nothing else changes: containment levels, bug-surface routing, oracle strength and
+risk component. A tier enables L5 for a High-criticality component only while the check that carries its strong oracle has a row for that oracle whose Enforcement is `gating` and whose Qualification is `qualified` or `partially qualified`, and the overall tier only while every such component has one; without that row, as when the check gets none (absent, present but not live, or recorded as a Masked gate), it enables L4 at most. Nothing else changes: containment levels, bug-surface routing, oracle strength and
 the human approval each risk class requires apply as before, and no qualification status substitutes
 for any of them. A cap is lifted by qualifying the check, never by adding another unqualified one.

@@ -15,7 +15,8 @@
 # validator falling out of sync with its template (the class of bug these
 # tests were added for).
 #
-# Deps: bash, python3 (same as the validators themselves). Exit 0 = all pass.
+# Deps: bash, python3 (same as the validators themselves), and unzip for the
+# artifact read test (skipped without it, except on CI). Exit 0 = all pass.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -344,6 +345,33 @@ out=$(run_validator "$VERIFICATION" verification-report.md "${body/| Risk class 
 expect "verification-report: a table with no Risk class column fails" "$out" "Risk class and Enforcement columns"
 out=$(run_validator "$VERIFICATION" verification-report.md "${body/| Enforcement |/| Status |}")
 expect "verification-report: a table with no Enforcement column fails" "$out" "Risk class and Enforcement columns"
+# Every row except a not applicable one starts its Risk class and its Enforcement with one of the
+# template's values (the autonomy rules read both cells)
+for cells in 'Risk class| — | gating |' 'Enforcement| High | — |' 'Risk class, Enforcement| — | — |' 'Risk class| Severe | gating |' \
+  'Risk class| Highest | gating |' 'Enforcement| High | advisory |' 'Enforcement| High | present |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/| High | gating |/|${cells#*|}}")
+  expect "verification-report: a row with '|${cells#*|}' names its row and cells" "$out" "(row 1: ${cells%%|*})"
+done
+for cells in '| Critical | live |' '| Medium | enforcing |' "| **Low** | \`gating\` |" '| high | Live (required checks not inspectable) |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/| High | gating |/$cells}")
+  expect "verification-report: a row with '$cells' validates" "$out" "validated successfully"
+done
+outside="${exempted/: 1\/1 (/: 0/0 (}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${outside/| High | gating |/| — | — |}")
+expect "verification-report: a not applicable row may leave Risk class and Enforcement empty" "$out" "validated successfully"
+# An observed failure cites the record that shows it: a failed: gap needs an evidence reference, an absent: gap has none
+gapped="${unrated/| Last qualified |/| Last qualified | Gap |}"; gapped="${gapped/|---|---|---|---|---|---|---|/|---|---|---|---|---|---|---|---|}"; gapped="${gapped/unqualified 0/unqualified 1}"
+for row in 'validated successfully| unqualified | — | job log, run 1042 @ 3f9c2e1 | — | failed: Execution completeness: Zero execution |' \
+  'validated successfully| unqualified | — | — | — | absent: Fault-detection effectiveness: Unrelated failure (the run failed on a timeout) |' \
+  'Evidence cell is empty or missing (row 1)| unqualified | — | — | — | failed: Execution completeness: Zero execution |' \
+  "Evidence cell is empty or missing (row 1)| unqualified | — | none | — | \`failed:\` Zero execution |" \
+  'Evidence cell is empty or missing (row 1)| Unqualified | — | — | — | **Failed**: Zero execution |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${gapped/$qrow/|${row#*|}}")
+  expect "verification-report: row '|${row#*|}' gives '${row%%|*}'" "$out" "${row%%|*}"
+done
+nocol="${gapped/| Evidence (reference @ revision) |/| Record |}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${nocol/$qrow/| unqualified | — | job log, run 1042 @ 3f9c2e1 | — | failed: Zero execution |}")
+expect "verification-report: a failed: gap in a table with no Evidence column fails" "$out" "Evidence cell is empty or missing (row 1)"
 # Rows split over two tables: the failure names the second table, not the counts that cover both
 split="${body/: 1\/1 (/: 2/2 (}" second=$'\n\n| Check | Qualification |\n|---|---|\n| lint '"$qrow"
 out=$(run_validator "$VERIFICATION" verification-report.md "${split/$qrow/$qrow$second}")

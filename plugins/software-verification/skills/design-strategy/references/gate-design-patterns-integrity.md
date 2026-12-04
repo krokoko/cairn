@@ -67,7 +67,7 @@ Add these to the ladder in `gate-design-patterns.md`:
 | Layer | Mechanism | Bypass risk |
 |-------|-----------|-------------|
 | Agent hooks (pre-tool) | Deny a tool call before it runs (policy on the command or path) | Medium — hooks fail open on crash or timeout unless set to block (`"onFailure": "block"`, `failClosed`); coverage varies by agent |
-| Completion gate (stop hook) | Agent cannot end its turn while required checks fail; the failure text is fed back | Medium — agent-side; needs a loop guard and a server-side backstop |
+| Completion gate (stop hook) | Agent cannot end its turn while required checks fail; the failure text is fed back | Medium — agent-side; needs a loop guard, a server-side backstop and an escalation to a person when the guard trips |
 | OS sandbox / isolated runner | Filesystem and network limits enforced by the OS around the agent process | Low — holds even if the model is hijacked, but it bounds actions rather than making checks run; needs both filesystem and network isolation |
 | Gate definitions | CODEOWNERS on `.github/workflows/`, hook and linter configs; workflow lint (zizmor) in CI | Medium — a change that edits the gate can weaken it unless a human owns those paths |
 

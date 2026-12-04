@@ -8,6 +8,7 @@ This guide explains how to create, validate, and test plugins for the Cairn mark
 - Node.js 24+ (via mise) for markdownlint and ajv
 - Python 3.11+ for reference integrity checks
 - Bash for hook scripts
+- `unzip` for the validator tests (without it the artifact read test is skipped, or fails on CI)
 
 Install tools:
 

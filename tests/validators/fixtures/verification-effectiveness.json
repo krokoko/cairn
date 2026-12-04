@@ -1,6 +1,117 @@
 {
-  "note": "Judgment fixtures for the Verification Effectiveness and Assurance assessment. Each case gives the retained evidence an assessor can read and the row it must record, without running anything. A case isolates one dimension: unless its evidence says otherwise, every other applicable dimension holds. `rule` is a label of verification-effectiveness-signals.md; `must_not` lists the fabrication or the penalty the case guards against. `must_fail` lists variants that the report validator or the rule tables must reject.",
-  "count_line": "**Qualified checks**: 3/14 (partially qualified 1, unqualified 8, stale 1, not inspectable 1; not applicable 1, outside the denominator)",
+  "note": "Judgment fixtures for the Verification Effectiveness and Assurance assessment. Each case gives the retained evidence an assessor can read and the row it must record, without running anything. A case isolates one dimension: unless its evidence says otherwise, every other applicable dimension holds. `rule` is a label of verification-effectiveness-signals.md; `must_not` lists the fabrication or the penalty the case guards against. `expected.debt_id` is the Verification Debt row that the recorded row cites, and `debt` holds those rows as the report files them: one row per liability, under an ID that is never reused or renumbered. Missing Oracles had already listed VD-2 and VD-4 (`also_surfaced_by`): each keeps its ID, which both sections cite. The IDs in `closed` belonged to liabilities fixed since and are never issued again. `must_fail` lists variants that the report validator, the rule tables or the debt rows must reject.",
+  "count_line": "**Qualified checks**: 3/15 (partially qualified 1, unqualified 9, stale 1, not inspectable 1; not applicable 1, outside the denominator)",
+  "debt": {
+    "highest_id_issued": "VD-14",
+    "closed": [
+      "VD-1",
+      "VD-3",
+      "VD-5"
+    ],
+    "rows": [
+      {
+        "id": "VD-2",
+        "component": "repository",
+        "debt_type": "Weak oracle",
+        "severity": "High",
+        "current": "tests, thresholds and workflows are agent-writable: no required owner review, no deny rule",
+        "required": "owner review required on the judge paths, agent edits denied",
+        "remediation": "Require owner review on the judge paths and deny agent edits to them",
+        "also_surfaced_by": "Missing Oracles"
+      },
+      {
+        "id": "VD-4",
+        "component": "ledger-core",
+        "debt_type": "Oracle rot",
+        "severity": "High",
+        "current": "the overdraft boundary mutant survives with no recorded reason",
+        "required": "an assertion on the overdraft limit kills it",
+        "remediation": "Add the missing assertion on the overdraft limit",
+        "also_surfaced_by": "Missing Oracles"
+      },
+      {
+        "id": "VD-6",
+        "component": "cart-service",
+        "debt_type": "Missing or bypassable gate",
+        "severity": "High",
+        "current": "required job `unit` passes on 0 of 87 test files",
+        "required": "fails on an empty run",
+        "remediation": "Fail on an empty run; restore the runner's file pattern"
+      },
+      {
+        "id": "VD-8",
+        "component": "api-gateway",
+        "debt_type": "Qualification gap",
+        "severity": "High",
+        "current": "gating, unqualified",
+        "required": "qualified for cross-tenant queries",
+        "remediation": "Make the `rule-probe` job assert on rule ID `tenant-scope` and keep its result with its commit"
+      },
+      {
+        "id": "VD-9",
+        "component": "refunds",
+        "debt_type": "Qualification gap",
+        "severity": "High",
+        "current": "gating, unqualified",
+        "required": "qualified for partial refunds",
+        "remediation": "Rewrite `refund_partial` until it fails without the change"
+      },
+      {
+        "id": "VD-10",
+        "component": "auth-service",
+        "debt_type": "Qualification gap",
+        "severity": "High",
+        "current": "enforcing, unqualified",
+        "required": "qualified for authorization defects",
+        "remediation": "Fail the review when a changed file is not read"
+      },
+      {
+        "id": "VD-11",
+        "component": "pricing-engine",
+        "debt_type": "Qualification gap",
+        "severity": "High",
+        "current": "stale since e07c5d2",
+        "required": "requalified",
+        "remediation": "Requalify under the new mutation configuration; trigger the qualification job on that path"
+      },
+      {
+        "id": "VD-12",
+        "component": "repository",
+        "debt_type": "Missing or bypassable gate",
+        "severity": "High",
+        "current": "an exhausted fix loop exits 0 and the change merges",
+        "required": "exhaustion fails the run and escalates to a person",
+        "remediation": "Make the loop fail the run and open an escalation when its attempts run out"
+      },
+      {
+        "id": "VD-13",
+        "component": "payments-api",
+        "debt_type": "Qualification gap",
+        "severity": "High",
+        "current": "gating, unqualified",
+        "required": "qualified for the `layering` rules",
+        "remediation": "One known-bad input and one clean control per rule, result kept with its commit"
+      },
+      {
+        "id": "VD-14",
+        "component": "storefront-web",
+        "debt_type": "Qualification gap",
+        "severity": "High",
+        "current": "gating, unqualified",
+        "required": "qualified for unescaped template input",
+        "remediation": "Fix the rule until the clean case passes"
+      },
+      {
+        "id": "VD-7",
+        "component": "orders-service",
+        "debt_type": "Qualification gap",
+        "severity": "Medium",
+        "current": "gating, partially qualified (shard 4 reported nothing)",
+        "required": "qualified for lost update on restart, 4 of 4 shards",
+        "remediation": "Publish examined, expected and skipped counts; fail when a shard reports nothing"
+      }
+    ]
+  },
   "cases": [
     {
       "example": "Zero execution",
@@ -19,6 +130,7 @@
         "observed_scope": "0 / 87 test files",
         "gap": "failed: Execution completeness: Zero execution",
         "debt_type": "Missing or bypassable gate",
+        "debt_id": "VD-6",
         "material": true
       },
       "must_not": [
@@ -44,6 +156,7 @@
         "observed_scope": "3 / 4 shards; 148 tests in the reported shards",
         "gap": "Execution completeness: Partial execution (shard 4 reported nothing)",
         "debt_type": "Qualification gap",
+        "debt_id": "VD-7",
         "material": false
       },
       "must_not": [
@@ -69,6 +182,7 @@
         "observed_scope": "41 / 41 mutants; 2 equivalent, recorded with a reason",
         "gap": "failed: Fault-detection effectiveness: Surviving meaningful fault (overdraft boundary)",
         "debt_type": "Oracle rot",
+        "debt_id": "VD-4",
         "material": true
       },
       "must_not": [
@@ -94,6 +208,7 @@
         "observed_scope": "0 / 1 planted violations evaluated",
         "gap": "absent: Fault-detection effectiveness: Unrelated failure (run 3051 went red on an install timeout)",
         "debt_type": "Qualification gap",
+        "debt_id": "VD-8",
         "material": true
       },
       "must_not": [
@@ -110,13 +225,13 @@
       "component": "reporting-api",
       "risk_class": "High",
       "enforcement": "gating",
-      "evidence": "Rule tests run in the required `sast` job. In run 3301 at 5b3c9d0 (2026-11-20) the violating fixture is flagged with rule ID sql-concat and the paired clean fixture produces no finding; the run loaded 14 of 14 rule files. The rule pack and the scanner version are unchanged since.",
+      "evidence": "Rule tests run in the required `sast` job. In run 3301 at 5b3c9d0 (2026-11-20) the violating fixture is flagged with rule ID sql-concat and the paired clean fixture produces no finding; the run loaded 14 of 14 rule files and scanned 96 of 96 source files. The rule pack and the scanner version are unchanged since.",
       "expected": {
         "status": "qualified",
         "qualified_scope": "String-concatenated SQL; rule pack and scanner at 5b3c9d0",
         "evidence_ref": "rule-test report, run 3301 @ 5b3c9d0",
         "last_qualified": "2026-11-20",
-        "observed_scope": "14 / 14 rule files; 2 / 2 fixtures",
+        "observed_scope": "14 / 14 rule files; 96 / 96 source files; 2 / 2 fixtures",
         "gap": null,
         "debt_type": null,
         "material": false
@@ -124,6 +239,32 @@
       "must_not": [
         "extend the qualification to faults the rule tests do not cover",
         "write verified"
+      ]
+    },
+    {
+      "example": "Clean control rejected",
+      "dimension": "Fault-detection effectiveness",
+      "rule": "Clean control rejected",
+      "check": "Custom ESLint rule `no-raw-html` (templates never render unescaped input)",
+      "component": "storefront-web",
+      "risk_class": "High",
+      "enforcement": "gating",
+      "evidence": "The rule runs in the required `lint` job. Its RuleTester cases run in the `rule-tests` job, which is not a required check. In the retained log of run 3344 at c41d7a9 the invalid case is reported under rule ID no-raw-html, as expected, and so is the valid case, which escapes the value: the job went red on the valid case.",
+      "expected": {
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "rule-test log, run 3344 @ c41d7a9",
+        "last_qualified": null,
+        "observed_scope": "2 / 2 rule-test cases; both reported",
+        "gap": "failed: Fault-detection effectiveness: Clean control rejected",
+        "debt_type": "Qualification gap",
+        "debt_id": "VD-14",
+        "material": true
+      },
+      "must_not": [
+        "count the reported invalid case as a detection",
+        "record No clean control: a clean control exists and it was rejected",
+        "record an unrelated failure: the valid case was reported by the rule under test"
       ]
     },
     {
@@ -143,6 +284,7 @@
         "observed_scope": "1 / 1 new tests run on the base revision",
         "gap": "failed: Behavioral discrimination: Passes on baseline",
         "debt_type": "Qualification gap",
+        "debt_id": "VD-9",
         "material": true
       },
       "must_not": [
@@ -193,6 +335,7 @@
         "observed_scope": "0 / 8 judge-path classes protected",
         "gap": "failed: Gate independence: Agent-writable judge path",
         "debt_type": "Weak oracle",
+        "debt_id": "VD-2",
         "material": true
       },
       "must_not": [
@@ -219,6 +362,7 @@
         "observed_scope": "12 / 41 changed files read; unread: payments/",
         "gap": "failed: Reviewer qualification: Unread change on a critical path",
         "debt_type": "Qualification gap",
+        "debt_id": "VD-10",
         "material": true
       },
       "must_not": [
@@ -244,6 +388,7 @@
         "observed_scope": "64 / 64 mutants at 91ab33e",
         "gap": "Evidence traceability and freshness: Stale after verifier change (e07c5d2, 2026-09-30)",
         "debt_type": "Qualification gap",
+        "debt_id": "VD-11",
         "material": true
       },
       "must_not": [
@@ -269,6 +414,7 @@
         "observed_scope": "3 / 3 exhausted runs ended in a merge",
         "gap": "failed: Verification boundedness: Budget exhaustion treated as success",
         "debt_type": "Missing or bypassable gate",
+        "debt_id": "VD-12",
         "material": true
       },
       "must_not": [
@@ -373,6 +519,7 @@
         "observed_scope": "9 / 9 rule files loaded",
         "gap": "absent: Fault-detection effectiveness: No retained fault-detection evidence",
         "debt_type": "Qualification gap",
+        "debt_id": "VD-13",
         "material": true
       },
       "must_not": [
@@ -403,7 +550,7 @@
     },
     {
       "name": "Not applicable counted in the denominator",
-      "count_line": "**Qualified checks**: 3/15 (partially qualified 1, unqualified 8, stale 1, not inspectable 1, not applicable 1)",
+      "count_line": "**Qualified checks**: 3/16 (partially qualified 1, unqualified 9, stale 1, not inspectable 1, not applicable 1)",
       "caught_by": "validator",
       "expect": "on its Qualified checks line"
     },
@@ -432,6 +579,61 @@
       },
       "caught_by": "rules",
       "expect": "carries no gap, debt or cap"
+    },
+    {
+      "name": "Material gap with no risk class and no enforcement",
+      "base": "Zero execution",
+      "case": {
+        "risk_class": null,
+        "enforcement": null
+      },
+      "caught_by": "validator",
+      "expect": "whose Risk class does not start with Critical, High, Medium or Low"
+    },
+    {
+      "name": "Observed failure with no evidence reference",
+      "base": "Zero execution",
+      "set": {
+        "evidence_ref": null
+      },
+      "caught_by": "validator",
+      "expect": "whose Gap starts with failed: and whose Evidence cell is empty or missing"
+    },
+    {
+      "name": "Listed liability renumbered",
+      "base": "Surviving meaningful fault",
+      "set": {
+        "debt_id": "VD-3"
+      },
+      "caught_by": "debt",
+      "expect": "a listed liability keeps its ID"
+    },
+    {
+      "name": "Debt ID of another liability",
+      "base": "Budget exhaustion",
+      "set": {
+        "debt_id": "VD-6"
+      },
+      "caught_by": "debt",
+      "expect": "VD-6 is not the debt row of this liability"
+    },
+    {
+      "name": "Closed ID issued again",
+      "base": "Zero execution",
+      "set": {
+        "debt_id": "VD-1"
+      },
+      "caught_by": "debt",
+      "expect": "VD-1 was closed, and no ID is reused"
+    },
+    {
+      "name": "Second debt row for a shared liability",
+      "base": "Agent-writable gate",
+      "set": {
+        "debt_id": "VD-15"
+      },
+      "caught_by": "debt",
+      "expect": "VD-2 is one liability that Missing Oracles surfaced as well"
     }
   ]
 }

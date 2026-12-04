@@ -221,7 +221,10 @@ recommend the lowest level any one rule allows.
 - Oracle strength unknown (no `verification-report.md`, and 2.3 and 2.8 found no property, contract
   or reference checks and no gating mutation testing on critical modules): one level below the
   score-mapped level.
-- Score 91+ but an L5 hard prerequisite is missing: recommend **L4**.
+- Score 91+ but an L5 hard prerequisite is missing: recommend **L4**. "Strong oracle on every
+  critical path" is not met while a component the verification report rates Criticality High has
+  no matching qualification, as that prerequisite defines it (a row for another component, check
+  or property does not count, and neither does a missing row): name the component under Blockers.
 
 Containment (`references/agent-containment.md`) is scored inside 2.13 only. Here it never raises or
 lowers the mapped level, except as the L5 hard prerequisite (containment level 3): record its level
