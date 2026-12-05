@@ -56,7 +56,7 @@ Class C with a spec in one position: recommend the next position first.
 ## Qualifying formal evidence
 
 Count a formal artifact toward Tier 4 only when every row holds. Otherwise it does not count, and
-the failed row is recorded as verification debt (type "Unqualified formal evidence").
+the failed row is recorded as verification debt (type "Unqualified formal evidence"; an artifact that no job runs keeps its "Present but not live" row).
 
 | Check | Passes when | Typical failure |
 |-------|-------------|-----------------|

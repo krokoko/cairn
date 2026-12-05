@@ -17,7 +17,7 @@ Design a tailored verification strategy for specific components or the full code
 
 ### Step 1: Load prior assessment
 
-Search for `verification-report.md` in the codebase. If it exists, read the component breakdown, maturity tier, and identified gaps. Each later step names the report section it consumes; the Verification Debt rows seed the roadmap (keep their IDs).
+Search for `verification-report.md` in the codebase. If it exists, read the component breakdown, maturity tier, and identified gaps. Each later step names the report section it consumes; the Verification Debt rows seed the roadmap (keep their IDs). Load `../assess-verification/references/verification-effectiveness.md` for the qualification statuses and evidence rules, and read the report's Verification Effectiveness and Assurance section: its `unqualified`, `partially qualified` and `stale` rows seed the qualification experiments (Step 7). A report without that section comes from an earlier plugin version: treat qualification as not assessed (neither qualified nor unqualified), say so and recommend re-running `/assess-verification`. This skill designs and never runs the project's build, tests, scanners, mutation or fault injection: qualification experiments are recommendations for the team to run as isolated jobs.
 
 If no report exists, perform a lightweight discovery:
 - Identify main components/modules from directory structure
@@ -115,6 +115,7 @@ Recommend how verification evidence should flow through CI/CD:
 - When to require human approval
 - Rollback triggers and thresholds
 - What a spent error budget blocks (error-budget policy: freeze all but fixes until the service is back within its SLO)
+- What an exhausted verification budget (a time, cost or attempt limit) does: it escalates to a person with the evidence gathered; it never passes, skips or approves
 - For high/critical risk, require a signed evidence attestation (in-toto/SLSA via Sigstore/Cosign or GitHub artifact attestations) as the evidence rail — it records what ran on which commit with what verdict, not output correctness
 
 Check rail coverage (see `references/harness-architecture.md`): the stack should have one pre-merge rail, one boundary rail, one production-proximate rail, and one evidence rail.
@@ -136,6 +137,7 @@ Recommend:
 - Pre-commit or pre-push hook, or CI, for **Verify-quick**
 - Required CI check or nightly for **Verify-full**, with contents per the routing table: A mutation and full integration when verify-full is required, no formal or simulation tools by default; B mutation; C simulation and schedule exploration; D fuzzing and sanitizers; E eval and operational jobs
 - Explicit auditable opt-outs for Class A + Low risk (never silent skip)
+- **Qualification experiments** (section of that name in the cost-tier reference): one scoped experiment per `unqualified`, `partially qualified` or `stale` row of the report's Verification Effectiveness and Assurance table, keyed by its debt ID, with its cost tier, the evidence to retain and what triggers requalification, except the rows the reference routes to a control (Step 10) or treats like `not inspectable`; an action that makes the evidence readable for a `not inspectable` row; nothing for `not applicable`. With no report, or one without that section, write that qualification was not assessed: plan no experiment from a guess
 
 Flag components where verify-full tools run on every save (blocks agents) or Check tier runs only in
 CI (late feedback).
@@ -198,12 +200,12 @@ If `verification-report.md` exists, read the Workflow Gate Assessment section. O
 
 Recommend gate consolidation toward the three-checkpoint model:
 
-1. **Gates to remove or automate**: Low-risk reviews where CI is authoritative, rubber-stamp approvals on Low or Medium risk paths
+1. **Gates to remove or automate**: Low-risk reviews where CI is authoritative, rubber-stamp approvals on Low or Medium risk paths; never where the check that would replace the review is `unqualified`, `partially qualified`, `stale` or `not inspectable` in the report, or, on a Medium risk path, where qualification was not assessed (no report, or one without the Verification Effectiveness and Assurance section)
 2. **Gates to add**: High-risk components lacking human checkpoints
 3. **Gates to reposition**: Checks happening too late (at deploy) that should be at PR time
 4. **Feedback improvements**: Gates that reject without actionable context for agents
 5. **Review routing**: Tier review depth by change risk; qualify any agent reviewer before its verdict gates
-6. **Gate integrity**: Gates that can be skipped, masked, retried to green or edited by the agent they judge
+6. **Gate integrity**: Gates that can be skipped, masked, retried to green or edited by the agent they judge; protected evidence paths for every judge path, and a budget with an escalation exit for every agent loop (Oracle reach, Loop budgets and escalation in the integrity reference)
 
 For each recommendation:
 - State which gate to change
@@ -250,7 +252,7 @@ For each recommended application:
 - Which variant to use
 - How to separate generator and evaluator perspectives
 - How to integrate into existing CI (independent tests merge, disagreements escalate)
-- Cost-management strategy (when to use, when to skip)
+- Cost-management strategy (when to use, when to skip), with a round limit and escalation to a person when it is reached without agreement
 - For critic or security-agent findings: require a reproducer (failing test or working exploit) before a finding blocks merge (see `references/oracle-patterns-sourcing.md`)
 
 ### Step 13: Design documentation verification
@@ -283,7 +285,7 @@ Order recommendations by priority:
 2. **Foundation** (medium effort, enables future): property tests, contract testing, close feedback loops, focused test scripts, seed eval suite, schema-doc sync, requirement-coverage check, vendor emulators or record/replay stubs for third-party integrations
 3. **Deep investment** (large effort, high assurance): formal specs, model checking, shadow testing, gate redesign, generator-evaluator for critical paths, behavioral twins, pipeline-enforced RTM
 
-For each item specify: action, component, effort, dependencies, tools to install. Complete Steps 15 and 16 before writing the roadmap: their outputs are roadmap items.
+For each item specify: debt ID, action, component, effort, dependencies, tools to install. Copy debt IDs from the report's Verification Debt rows: leave the cell empty when there is none and never mint one. One liability is one roadmap row, however many sections recommended it, and among items that clear a material qualification gap the smallest effort goes first. Complete Steps 15 and 16 before writing the roadmap: their outputs are roadmap items.
 
 ### Step 15: Design requirement traceability
 
@@ -333,5 +335,6 @@ through roadmap, including traceability and safe evolution). When the strategy t
 say so in the first line of Component Strategies and keep every section, writing "Out of scope" where
 a section does not apply. Create the file with the file-write tool, not shell redirection, so the
 report validator hook runs; if it reports a problem, fix the report and write it again. Before
-finishing, check that all fourteen `##` sections of the template are present with their exact headings
-and that no template placeholder (`X/3`, `Y/3`, `[Component Name]`) remains.
+finishing, check that all fourteen `##` sections of the template are present with their exact headings,
+that the Qualification experiments table is filled or says why it is empty, and that no template
+placeholder (`X/3`, `Y/3`, `[Component Name]`) remains.

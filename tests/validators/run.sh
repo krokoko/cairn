@@ -5,14 +5,18 @@
 # fails and names it, headings must be real H2 lines, score / level / category
 # / tier checks, leftover placeholders, non-report files are ignored, failures
 # reach the model through additionalContext), the hook contract (malformed
-# input, a missing or failing python3, a json.py in the working directory)
+# input, a missing or failing python3, a json.py in the working directory),
+# the content checks of the Verification Effectiveness and Assurance section,
+# the judgment fixtures in tests/validators/fixtures (through
+# test_effectiveness_fixtures.py)
 # plus a two-way template-drift guard: every section a validator requires must
 # exist as an H2 in the matching report template, and every H2 in a template
 # must be required by its validator. The drift guard is what catches a
 # validator falling out of sync with its template (the class of bug these
 # tests were added for).
 #
-# Deps: bash, python3 (same as the validators themselves). Exit 0 = all pass.
+# Deps: bash, python3 (same as the validators themselves), and unzip for the
+# artifact read test (skipped without it, except on CI). Exit 0 = all pass.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -230,6 +234,11 @@ build_body() {
     if [[ "$s" == "Verification Maturity" ]]; then
       printf '**Overall tier**: 3/5 — Generative\n'
     fi
+    if [[ "$s" == "Verification Effectiveness and Assurance" ]]; then
+      printf '**Qualified checks**: 1/1 (partially qualified 0, unqualified 0, stale 0, not inspectable 0; not applicable 0, outside the denominator)\n'
+      printf '| Check / property | Risk class | Enforcement | Qualification | Qualified scope | Evidence (reference @ revision) | Last qualified |\n|---|---|---|---|---|---|---|\n'
+      printf '| unit tests (totals conserve) | High | gating | qualified | sign faults; jest config | rule-test report @ 4f2a9c1 | 2026-11-20 |\n'
+    fi
   done
 }
 
@@ -262,6 +271,134 @@ out=$(run_validator "$VERIFICATION" verification-report.md "${body/3\/5/9/5}")
 expect "verification-report: out-of-range tier fails" "$out" "Verification Maturity must contain"
 out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v 'Overall tier')")
 expect "verification-report: missing tier line fails" "$out" "Verification Maturity must contain"
+
+# Verification Effectiveness and Assurance: required, with a counts line that matches the table,
+# one of the six statuses at the start of every Qualification cell, and evidence behind every claim
+expect "verification-report: validator requires Verification Effectiveness and Assurance" "$body" "## Verification Effectiveness and Assurance"
+qrow='| qualified | sign faults; jest config | rule-test report @ 4f2a9c1 | 2026-11-20 |'
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/: 1\/1 (/: X/N (}")
+expect "verification-report: unfilled counts line fails" "$out" "must contain a counts line"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/| qualified |/| verified |}")
+expect "verification-report: status outside the vocabulary fails" "$out" "does not start with unqualified"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/rule-test report @ 4f2a9c1/—}")
+expect "verification-report: qualified with no evidence reference fails" "$out" "with none, the status is unqualified or not inspectable"
+# Each claiming status and each of its three cells: the failure names the row and the empty cells
+for row in 'Qualified scope, Evidence, Last qualified| stale | — | — | — |' 'Evidence| partially qualified | sign faults | — | 2026-11-20 |' \
+  'Qualified scope| qualified | — | rule-test report @ 4f2a9c1 | 2026-11-20 |' 'Last qualified| qualified | sign faults | rule-test report @ 4f2a9c1 | (not recorded) |'; do
+  cells="|${row#*|}"
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/$qrow/$cells}")
+  expect "verification-report: row '$cells' names its row and empty cells" "$out" "(row 1: ${row%%|*})"
+done
+for word in $'\302\240' Unknown "(None)" "N/A." "…" TBD never pending TODO missing "no evidence" "none retained" "not available"; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/rule-test report @ 4f2a9c1/$word}")
+  expect "verification-report: an evidence cell '$word' is empty" "$out" "(row 1: Evidence)"
+done
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/| Qualified scope | Evidence (reference @ revision) | Last qualified |/|}")
+expect "verification-report: a claim in a table without the three evidence columns fails" "$out" "(row 1: Qualified scope, Evidence, Last qualified)"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/sign faults; jest config/符号と境界の欠陥；設定}")
+expect "verification-report: a cell in a non-Latin script is not empty" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/: 1\/1 (/: 1/2 (}")
+expect "verification-report: counts that do not match the table fail" "$out" "on its Qualified checks line"
+unrated="${body/: 1\/1 (/: 0/1 (}"
+out=$(run_validator "$VERIFICATION" verification-report.md "$unrated")
+expect "verification-report: a wrong number of qualified checks fails" "$out" "on its Qualified checks line"
+for label in "partially qualified" unqualified stale "not inspectable" "not applicable"; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/$label 0/$label 1}")
+  expect "verification-report: a wrong '$label' count fails" "$out" "on its Qualified checks line"
+done
+out=$(run_validator "$VERIFICATION" verification-report.md "${unrated/$qrow/| unqualified | — | — | — |}")
+expect "verification-report: an understated status count fails" "$out" "on its Qualified checks line"
+ten="$(for i in 1 2 3 4 5 6 7 8 9 10; do printf '| check %s | High | gating | unqualified | — | — | — |\n' "$i"; done)"
+many="$(printf '%s\n' "$body" | grep -v '^| unit tests')"; many="${many/|---|---|---|---|---|---|---|/|---|---|---|---|---|---|---|$'\n'$ten}"; many="${many/: 1\/1 (/: 0/10 (}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${many/unqualified 0/unqualified 10}")
+expect "verification-report: a two-digit status count validates" "$out" "validated successfully"
+st="${unrated/stale 0/stale: **1**}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${st/$qrow/| stale | sign faults | probe job @ 4f2a9c1 | 2026-06-12 |}")
+expect "verification-report: an emphasised status count validates" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/stale 0/stale N}")
+expect "verification-report: a status count left as N fails" "$out" "on its Qualified checks line"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/\*\*Qualified checks/**Unqualified checks}")
+expect "verification-report: an Unqualified checks line is not the counts line" "$out" "must contain a counts line"
+for row in 'unqualified| unqualified | — | — | — |' 'partially qualified| partially qualified | sign faults | probe job @ 4f2a9c1 | 2026-11-20 |' \
+  'stale| **Stale** | sign faults | probe job @ 4f2a9c1 | 2026-06-12 |' 'not inspectable| not inspectable | — | — | — |'; do
+  status="${row%%|*}" cells="|${row#*|}" counts="${unrated/$status 0/$status 1}"
+  out=$(run_validator "$VERIFICATION" verification-report.md "${counts/$qrow/$cells}")
+  expect "verification-report: row '$cells' validates" "$out" "validated successfully"
+done
+exempt='| Not applicable: Low risk | — | — | — |'
+exempted="${body/not applicable 0/not applicable 1}"; exempted="${exempted/$qrow/$exempt}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${exempted/: 1\/1 (/: 0/1 (}")
+expect "verification-report: not applicable counted in the denominator fails" "$out" "on its Qualified checks line"
+out=$(run_validator "$VERIFICATION" verification-report.md "${exempted/: 1\/1 (/: 0/0 (}")
+expect "verification-report: a not applicable row outside the denominator validates" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/unit tests (totals/unit \\| lint (totals}")
+expect "verification-report: an escaped pipe in a cell validates" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/| Qualification |/| **Qualification** |}")
+expect "verification-report: an emphasised column name validates" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body//$'\n'/$'\r\n'}")
+expect "verification-report: CRLF line endings validate" "$out" "validated successfully"
+out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v '^| unit tests')")
+expect "verification-report: a table with no row fails" "$out" "at least one row"
+out=$(run_validator "$VERIFICATION" verification-report.md "$(printf '%s\n' "$body" | grep -v '^|')")
+expect "verification-report: a section with no table fails" "$out" "table with a Qualification column"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/| Risk class |/| Risk |}")
+expect "verification-report: a table with no Risk class column fails" "$out" "Risk class and Enforcement columns"
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/| Enforcement |/| Status |}")
+expect "verification-report: a table with no Enforcement column fails" "$out" "Risk class and Enforcement columns"
+# Every row except a not applicable one starts its Risk class and its Enforcement with one of the
+# template's values (the autonomy rules read both cells)
+for cells in 'Risk class| — | gating |' 'Enforcement| High | — |' 'Risk class, Enforcement| — | — |' 'Risk class| Severe | gating |' \
+  'Risk class| Highest | gating |' 'Enforcement| High | advisory |' 'Enforcement| High | present |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/| High | gating |/|${cells#*|}}")
+  expect "verification-report: a row with '|${cells#*|}' names its row and cells" "$out" "(row 1: ${cells%%|*})"
+done
+for cells in '| Critical | live |' '| Medium | enforcing |' "| **Low** | \`gating\` |" '| high | Live (required checks not inspectable) |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${body/| High | gating |/$cells}")
+  expect "verification-report: a row with '$cells' validates" "$out" "validated successfully"
+done
+outside="${exempted/: 1\/1 (/: 0/0 (}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${outside/| High | gating |/| — | — |}")
+expect "verification-report: a not applicable row may leave Risk class and Enforcement empty" "$out" "validated successfully"
+# An observed failure cites the record that shows it: a failed: gap needs an evidence reference, an absent: gap has none
+gapped="${unrated/| Last qualified |/| Last qualified | Gap |}"; gapped="${gapped/|---|---|---|---|---|---|---|/|---|---|---|---|---|---|---|---|}"; gapped="${gapped/unqualified 0/unqualified 1}"
+for row in 'validated successfully| unqualified | — | job log, run 1042 @ 3f9c2e1 | — | failed: Execution completeness: Zero execution |' \
+  'validated successfully| unqualified | — | — | — | absent: Fault-detection effectiveness: Unrelated failure (the run failed on a timeout) |' \
+  'Evidence cell is empty or missing (row 1)| unqualified | — | — | — | failed: Execution completeness: Zero execution |' \
+  "Evidence cell is empty or missing (row 1)| unqualified | — | none | — | \`failed:\` Zero execution |" \
+  'Evidence cell is empty or missing (row 1)| Unqualified | — | — | — | **Failed**: Zero execution |'; do
+  out=$(run_validator "$VERIFICATION" verification-report.md "${gapped/$qrow/|${row#*|}}")
+  expect "verification-report: row '|${row#*|}' gives '${row%%|*}'" "$out" "${row%%|*}"
+done
+nocol="${gapped/| Evidence (reference @ revision) |/| Record |}"
+out=$(run_validator "$VERIFICATION" verification-report.md "${nocol/$qrow/| unqualified | — | job log, run 1042 @ 3f9c2e1 | — | failed: Zero execution |}")
+expect "verification-report: a failed: gap in a table with no Evidence column fails" "$out" "Evidence cell is empty or missing (row 1)"
+# Rows split over two tables: the failure names the second table, not the counts that cover both
+split="${body/: 1\/1 (/: 2/2 (}" second=$'\n\n| Check | Qualification |\n|---|---|\n| lint '"$qrow"
+out=$(run_validator "$VERIFICATION" verification-report.md "${split/$qrow/$qrow$second}")
+expect "verification-report: a second table with a Qualification column fails" "$out" "more than one table"
+expect_absent "verification-report: a second table is not reported as a count error" "$out" "on its Qualified checks line"
+legend=$'\n\n| Meaning | Term |\n|---|---|\n| a debt type | Qualification gap |'
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/$qrow/$qrow$legend}")
+expect "verification-report: a later table without a Qualification column is left alone" "$out" "validated successfully"
+key=$'\n\n| Qualification | Meaning |\n|---|---|\n| qualified | retained evidence shows the check works |'
+out=$(run_validator "$VERIFICATION" verification-report.md "${body/$qrow/$qrow$key}")
+expect "verification-report: a later table that explains the statuses is left alone" "$out" "validated successfully"
+moved="$(printf '%s\n' "$body" | grep -vE '^\*\*Qualified checks|^\|')"$'\n## Appendix\n'"$(printf '%s\n' "$body" | grep -E '^\*\*Qualified checks|^\|')"
+out=$(run_validator "$VERIFICATION" verification-report.md "$moved")
+expect "verification-report: a counts line and a table under another heading fail" "$out" "must contain a counts line"
+# A report from an earlier plugin version has no such section: the failure says to re-run the assessment
+earlier="$(printf '%s\n' "$body" | grep -vE '^## Verification Effectiveness|^\*\*Qualified checks|^\|')"
+out=$(run_validator "$VERIFICATION" verification-report.md "$earlier")
+expect "verification-report: an earlier-version report names the missing section" "$out" "Missing required section: '## Verification Effectiveness and Assurance'"
+expect "verification-report: an earlier-version report is told to re-run the assessment" "$out" "re-run /assess-verification"
+# A byte that is not valid UTF-8 must not abort the awk pass
+printf '%s\ncaf\xe9\n' "$body" >"$TMP/verification-report.md"
+out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/verification-report.md" | LC_ALL=en_US.UTF-8 bash "$VERIFICATION" 2>/dev/null)
+expect "verification-report: a byte that is not valid UTF-8 does not abort validation" "$out" "validated successfully"
+# A failing awk skips the content checks with a warning: the report is not at fault
+mkdir -p "$TMP/badawk" && printf '#!/bin/sh\nexit 2\n' >"$TMP/badawk/awk" && chmod +x "$TMP/badawk/awk"
+out=$(PATH="$TMP/badawk:$PATH" run_validator "$VERIFICATION" verification-report.md "$body")
+expect "verification-report: a failing awk is a warning, not a report failure" "$out" "checks were skipped"
 
 # Y/3 from the strategy template is a placeholder; version text such as 2.X/3.X is not
 body="$(build_body "$VERIFICATION" verification-strategy.md)"
@@ -365,23 +502,26 @@ out=$(run_validator "$READINESS" readiness-report.md "$filled")
 expect "readiness-report: a report that follows the template validates" "$out" "validated successfully"
 
 # ---------------------------------------------------------------------------
-# Reference path resolution (validate-references.py)
+# Python test modules: reference path resolution (validate-references.py) and the
+# verification-effectiveness fixtures. Each prints one PASS or FAIL line per test.
 # ---------------------------------------------------------------------------
-REF_OUT="$(python3 "$REPO_ROOT/tests/validators/test_validate_references.py")"
-REF_EXIT=$?
-printf '%s\n' "$REF_OUT"
-REF_FAILS=0
-while IFS= read -r line; do
-  case "$line" in
-    PASS*) PASS=$((PASS + 1)) ;;
-    FAIL*) FAIL=$((FAIL + 1)); REF_FAILS=$((REF_FAILS + 1)) ;;
-  esac
-done <<< "$REF_OUT"
-if [[ "$REF_EXIT" -ne 0 && "$REF_FAILS" -eq 0 ]]; then
-  # The module crashed (import error, syntax error) before it could report a failed test.
-  FAIL=$((FAIL + 1))
-  echo "FAIL: test_validate_references.py exited $REF_EXIT without reporting a failed test"
-fi
+for module in test_validate_references.py test_effectiveness_fixtures.py; do
+  MOD_OUT="$(python3 "$REPO_ROOT/tests/validators/$module")"
+  MOD_EXIT=$?
+  printf '%s\n' "$MOD_OUT"
+  MOD_FAILS=0
+  while IFS= read -r line; do
+    case "$line" in
+      PASS*) PASS=$((PASS + 1)) ;;
+      FAIL*) FAIL=$((FAIL + 1)); MOD_FAILS=$((MOD_FAILS + 1)) ;;
+    esac
+  done <<< "$MOD_OUT"
+  if [[ "$MOD_EXIT" -ne 0 && "$MOD_FAILS" -eq 0 ]]; then
+    # The module crashed (import error, syntax error) before it could report a failed test.
+    FAIL=$((FAIL + 1))
+    echo "FAIL: $module exited $MOD_EXIT without reporting a failed test"
+  fi
+done
 
 # ---------------------------------------------------------------------------
 echo

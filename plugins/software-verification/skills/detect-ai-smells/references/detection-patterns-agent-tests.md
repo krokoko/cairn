@@ -22,12 +22,12 @@ the source of the expected value can.
 | Gate | Mechanism | Catches |
 |------|-----------|---------|
 | Expectation provenance | Tests cite a requirement ID or documented behavior; review compares expected values with the requirement, not with the code's output | Expectations copied from the implementation |
-| Fail-to-pass proof (red before green) | CI runs a new or bug-fix test against the base commit and requires it to fail; or an agent hook that blocks production edits until a failing test was observed | Tests never seen failing: they pass with or without the change |
+| Fail-to-pass proof (red before green) | CI runs a test of new or changed behavior, or a bug reproduction, against the base commit and requires it to fail on an assertion about that behavior (a collection, import, build or timeout error is not that failure), then to pass on the change; or an agent hook that blocks production edits until a failing test was observed. Hardening tests (characterization, preservation, equivalence) are exempt | Tests never seen failing: they pass with or without the change |
 | Report, do not repair | Agent rule: a generated test that fails is a possible defect; stop and report instead of editing it until it passes | Fault-revealing tests discarded during refinement |
 | Independent test author | Test-writer sees the spec, not the implementation | A misreading shared by code and tests |
 | Read-only tests while implementing | Agent permission rules deny edits under test paths | Test modification (not special-casing: see `detection-patterns-gaming.md`) |
 | Healed-test review | Review gate on agent-repaired test diffs (Playwright healer) and on run-time self-healing left enabled in CI (Cypress `cy.prompt`, hosted AI-maintained suites) | A failing end-to-end test rewritten or silently re-targeted into a passing or skipped test instead of surfacing a regression |
-| Skip / focus accounting | Playwright `forbidOnly` and `failOnFlakyTests` in CI; `eslint-plugin-jest` `no-focused-tests`, `no-disabled-tests`; count of new `skip` / `fixme` markers per PR | A suite that is green because the failing test no longer runs, or passed on retry |
+| Skip / focus accounting | Playwright `forbidOnly` and `failOnFlakyTests` in CI; `eslint-plugin-jest` `no-focused-tests`, `no-disabled-tests`; count of new `skip` / `fixme` markers per PR; executed tests compared with collected tests in the retained report, each skip carrying a reason | A suite that is green because the failing test no longer runs, or passed on retry |
 | Property-test budget check | Grep on test config (below) | Properties that run on almost no inputs: budgets far below the library default, suppressed health checks, disabled failure persistence |
 | Assertion-to-print ratio | Count assertions against `print`/`console.log` in test files | Tests that display values instead of checking them |
 | Mock density per change | Per-PR delta on mock additions (a trend to watch, not a blocking gate) | Tests that verify stubs instead of real interactions |
@@ -58,5 +58,6 @@ Hits are review prompts, not verdicts.
 
 ## Coverage levels
 
-AI005 and AI010 are graded by their rules in Step 3 of the skill. The gates above define the
-expectation-provenance check and the fail-to-pass proof that the AI005 rule names.
+AI005, AI009 and AI010 are graded by their rules in Step 3 of the skill. The gates above define the
+expectation-provenance check and the fail-to-pass proof that the AI005 rule names; what counts as retained
+evidence that such a gate works is in `../../assess-verification/references/verification-effectiveness-signals.md`.

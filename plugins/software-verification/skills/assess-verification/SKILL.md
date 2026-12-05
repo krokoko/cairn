@@ -1,17 +1,17 @@
 ---
 name: assess-verification
 description: |
-  Assess the current verification maturity of a codebase and identify gaps.
+  Assess the current verification maturity of a codebase, whether its checks are shown to work, and identify gaps.
   Trigger phrases: "assess verification", "verification maturity",
   "how is my testing", "verification strategy assessment",
-  "what is my verification coverage", "audit my tests"
+  "what is my verification coverage", "audit my tests", "verification effectiveness", "do my checks work"
   Optional argument: [path-to-codebase] (defaults to current directory)
 allowed-tools: Read Bash Glob Grep
 ---
 
 # Software Verification Assessment
 
-Assess the current verification maturity of a codebase. Produce a `verification-report.md` with maturity tier, component breakdown, bug-surface classification, missing oracles, exactness analysis, human review requirements, autonomy candidates, feedback loop completeness, workflow gate assessment, shift-left assessment, documentation verification, AgentOps telemetry, requirement traceability, and verification debt.
+Assess the current verification maturity of a codebase. Produce a `verification-report.md` with maturity tier, component breakdown, bug-surface classification, missing oracles, exactness analysis, human review requirements, autonomy candidates, feedback loop completeness, workflow gate assessment, shift-left assessment, documentation verification, AgentOps telemetry, requirement traceability, verification effectiveness and assurance, and verification debt.
 
 ## Workflow
 
@@ -19,7 +19,7 @@ Assess the current verification maturity of a codebase. Produce a `verification-
 
 Search the codebase given as argument (default: current directory) for verification artifacts. Record each method's
 status: **present** (artifact or config on disk), **live** (a CI job or hook runs it and can fail) or **gating** (live in a required check, or wired to an automated promote/abort or alert);
-present but not live is a gap. Each group lists headline signals: load its reference for per-ecosystem signals and liveness evidence. The assessment is read-only apart from writing the report: run only commands that search or read (the `grep`, `find`, `git log`, `git diff`, `git ls-files` and `gh` commands the references give; with `gh`, GET requests and GraphQL queries only); do not run the project's build, tests, scanners or verifiers, and do not edit, stage, commit or push. Where a reference describes a boundary probe, a secret canary, a planted violation or a mutation of code or specs, look for a job that performs it; never perform it yourself. Report a credential by file and key name; never copy a token, password or connection string into the report.
+present but not live is a gap. Each group lists headline signals: load its reference for per-ecosystem signals and liveness evidence. The assessment is read-only apart from writing the report: run only commands that search or read (the `grep`, `find`, `git log`, `git diff`, `git ls-files` and `gh` commands the references give; with `gh`, GET requests and GraphQL queries only); do not run the project's build, tests, scanners or verifiers, and do not edit, stage, commit or push. One exception: the artifact read of `references/verification-effectiveness-signals.md` (Step 15) fetches a report artifact, within the limits stated there, to a temporary file outside the working tree, streams it through that reference's filter and removes the file in the same command; never unpack an artifact or fetch one outside those limits. Where a reference describes a boundary probe, a secret canary, a planted violation or a mutation of code or specs, look for a job that performs it; never perform it yourself. Report a credential by file and key name; never copy a token, password or connection string into the report.
 
 **Testing** (load `references/dynamic-testing-signals.md`):
 - Test files and config: `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.*`, `tests/`, `__tests__/`, `src/test/`; `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `vitest.config.*`
@@ -106,7 +106,7 @@ maturity tier ≥ 4 with no identified gap → note ceremony risk. The maturity 
 must be consistent — do not assign tier 4 to a Class A counter without documenting why.
 
 Count evidence, not files: an operational method counts toward Tier 4-5 only when Step 1 recorded it as
-gating, and a formal artifact only when it passes **Qualifying formal evidence** in `references/formal-evidence.md`.
+gating, and a formal artifact only when it passes **Qualifying formal evidence** in `references/formal-evidence.md`. Qualification (Step 15) is not a tier input: a tier is a ceiling, and the reference's Scoring rule says how a material qualification gap is cited on the Overall tier line and what it limits.
 
 ### Step 5: Identify missing oracles
 
@@ -135,7 +135,7 @@ strength" section in `references/verification-taxonomy.md`):
 - **Weak**: brittle or unverified (hardcoded expected values that rot as requirements change, an
   oracle copied without checking it is itself correct, satisfaction thresholds with no ground truth).
 - **Reach**: an oracle the code-writing agent can also edit (no CODEOWNERS or agent deny rule on test, spec and verifier-config paths, no holdout) is not strong: write `weak (agent-writable)` in the Strength column.
-  Check reach once for the repository's test, spec and verifier-config paths; where protection is missing, file one `Weak oracle` debt row naming the unprotected paths (remedy: protect them), not one row per component. The controls are design material ("Oracle reach" in `../design-strategy/references/gate-design-patterns-integrity.md`): do not load it to rate strength.
+  Check reach once for the repository's test, spec and verifier-config paths; where protection is missing, file one `Weak oracle` debt row naming the unprotected paths (remedy: protect them), not one row per component (Step 15 rates every judge path and reuses this row). The controls are design material ("Oracle reach" in `../design-strategy/references/gate-design-patterns-integrity.md`): do not load it to rate strength.
 
 This matters because autonomy is capped by oracle strength: a component can have an oracle and still
 be unsafe for autonomous change if that oracle is weak. Flag **oracle rot** — tests that keep passing
@@ -172,14 +172,14 @@ Components where AI agents could iterate autonomously:
 - Property tests or contracts covering key invariants
 - Low blast radius or easy rollback
 - Clear, well-scoped responsibilities
-- At least one strong oracle, no oracle rot flagged in Step 5 and, for user-facing behavior, one explicit
+- At least one strong oracle, no oracle rot flagged in Step 5, no material qualification gap (Step 15) and, for user-facing behavior, one explicit
   **validation** oracle (traced acceptance criterion, SLO or thresholded domain metric)
 
 Load `references/agent-containment.md` and record the containment level (0-3) of the boundary the agent
 would run in. A component with a weak or missing oracle is a candidate only inside a level 2+ boundary,
 and then for iteration, never for unreviewed merge. Readiness: Ready = all criteria met; Near-ready = one
-quick-win gap; Not ready = no strong oracle, or a High-criticality component with open gaps. Confidence =
-share of the evidence inspected rather than inferred.
+quick-win gap; Not ready = no strong oracle, a High-criticality component with open gaps, or a material qualification gap. Confidence =
+share of the evidence inspected rather than inferred; qualification evidence that is not inspectable lowers Confidence, not Readiness.
 
 ### Step 9: Assess feedback loop completeness
 
@@ -326,25 +326,20 @@ Classify the overall level (0-3). Assess the three RTM properties (scope verific
 test sufficiency) and flag the failure each gap allows. Flag Level 0-1 as critical: **intent drift** is
 caught only by slow, fully-human review, which cannot keep pace with agents.
 
-### Step 15: Consolidate verification debt
+### Step 15: Assess verification effectiveness and assurance
 
-Roll up every gap surfaced in Steps 1-14 (methods present but not live, unchecked security positions, missing/weak
-oracles, oracle rot, validation gaps, under-instrumented bug-surfaces, missing or bypassable gates, feedback-loop
-gaps, shift-left and stage gaps, doc-verification gaps, telemetry blind spots, traceability gaps) into a single
-ticketable backlog. This is consolidation, not new analysis — collect findings already made.
+Steps 1-14 established which checks exist and are enforced; this step asks what retained evidence shows that they work. Load `references/verification-effectiveness.md` for the qualification statuses, the rows to rate, the depth each risk class and bug-surface class calls for and the evidence rules, and `references/verification-effectiveness-signals.md` for the inspection signals and gap rules of the seven dimensions (execution completeness, fault-detection effectiveness, behavioral discrimination, gate independence, reviewer qualification, evidence traceability and freshness, verification boundedness).
+For each row the first reference selects (the checks a Critical or High risk component or an autonomy candidate rests on, each enforcing reviewer, the protection of the judge paths, each agent loop), keep its enforcement status and record one qualification status (`unqualified`, `partially qualified`, `qualified`, `stale`, `not inspectable`, `not applicable`) with its scope, evidence reference and revision, last qualified date, observed scope, gap and remediation. Work from versioned configuration, history and retained evidence only (Step 1 rule): never run a test, mutant, probe, baseline comparison or fault injection to produce evidence, and never record a result you did not read. Then apply the qualification rules of `references/maturity-model.md` to the Overall tier line (Step 4) and to the Readiness of each candidate (Step 8).
 
-For each entry produce: component, debt type, severity, current → required state, and remediation.
-One row = one liability = one fileable issue. Severity: High = high-criticality component with
-no/weak oracle or a gap that lets silent regressions ship; Medium = business logic with partial
-coverage; Low = utilities/cosmetic. Order the backlog by severity. Note that rows can be exported
-as issues/Jira tickets with a `verification-debt` label.
+### Step 16: Consolidate verification debt
 
-### Step 16: Write the report
+Roll up every gap surfaced in Steps 1-15 (methods present but not live, unchecked security positions, missing/weak oracles, oracle rot, validation gaps, under-instrumented bug-surfaces, missing or bypassable gates, feedback-loop gaps, shift-left and stage gaps, doc-verification gaps, telemetry blind spots, traceability gaps, qualification gaps) into a single ticketable backlog. This is consolidation, not new analysis — collect findings already made.
+
+For each entry produce: ID, component, debt type, severity, current → required state, and remediation. One row = one liability = one fileable issue: a liability that several sections surfaced (oracle, gate, effectiveness) is one row under the type that already names it, cited by its ID from each. If a `verification-report.md` already exists at the root, read its debt table and its Highest ID issued line first: an open liability keeps its ID, a new one takes the next number after the highest ID on that line or in the table (a report from an earlier version has the table only), and no ID is reused or renumbered. Write that line in the new report with the highest ID issued so far, never lower than the value read.
+Severity: High = high-criticality component with no/weak oracle, a gap that lets silent regressions ship, or a material qualification gap; Medium = business logic with partial coverage; Low = utilities/cosmetic. A row that Step 15 surfaced takes the Severity rule of `references/verification-effectiveness.md`. Order the backlog by severity. Note that rows can be exported as issues/Jira tickets with a `verification-debt` label.
+
+### Step 17: Write the report
 
 Load `references/report-template.md` for the output structure.
 
-Write `verification-report.md` at the root of the assessed codebase, following the template and including all sections
-assessed in Steps 1-15 (maturity tier through verification debt). Create it with the file-write tool, not shell
-redirection, so the report validator hook runs; if it reports a problem, fix the report and write it again. Before
-finishing, check that all fourteen `##` sections are present with their exact headings and that no template
-placeholder (`X/5`, `X/3`, `[Tier Name]`, `[Level Name]`) remains.
+Write `verification-report.md` at the root of the assessed codebase, following the template and including all sections assessed in Steps 1-16 (maturity tier through verification debt). Create it with the file-write tool, not shell redirection, so the report validator hook runs; if it reports a problem, fix the report and write it again. Before finishing, check that all fifteen `##` sections are present with their exact headings, that the Verification Effectiveness and Assurance rows sit in one table with the template's columns, that every Qualification cell starts with one of the six statuses, that on every row except a `not applicable` one the Risk class starts with Critical, High, Medium or Low and the Enforcement with `live`, `gating` or `enforcing`, that every `qualified`, `partially qualified` or `stale` row has a qualified scope, an evidence reference and a last qualified date, that every `unqualified` row whose Gap starts `failed:` has an evidence reference, that every count on the Qualified checks line matches the rows (N excludes `not applicable`), that the Verification Debt section has its Highest ID issued line with an ID (never `VD-n`) no lower than the value read in Step 16 or any ID in the table, that each material qualification gap is cited by its debt ID on the Overall tier line and makes its component Not ready, and that no template placeholder (`X/5`, `X/3`, `X/N`, `[Tier Name]`, `[Level Name]`) remains.

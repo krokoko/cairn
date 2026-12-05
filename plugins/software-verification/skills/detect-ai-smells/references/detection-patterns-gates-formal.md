@@ -19,7 +19,10 @@ Continues `detection-patterns-gates.md`. AI011 and formal-spec gate patterns.
 | Report-only scanner or budget step | grep CI for scanners and budget jobs run without a failing flag | Scan that exits 0 whatever it finds |
 
 **Vacuous-spec principle:** a formal spec or gate config must fail when a **known-bad mutation** is
-introduced. If the mutation passes, the gate manufactures confidence — worse than no gate.
+introduced. If the mutation passes, the gate manufactures confidence — worse than no gate. A probe
+counts when the checker rejects the mutation for the reason named in `expect` (a parse error or a
+timeout is not a rejection), the unmutated spec still passes, and the result is newer than the last
+change to the spec, the checker version and its configuration.
 
 **TLA+ anti-vacuity pattern** (conceptual — adapt per toolchain):
 

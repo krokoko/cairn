@@ -31,6 +31,7 @@ Load `improvement-actions-agent.md` for failure mode legibility, feedforward sur
 | Add mutation testing on critical modules, changed-code runs in PRs | Medium | +10-15 | Audits agent-written tests; coverage alone can be inflated |
 | State mocking rules in the instruction file (mock only at system boundaries; prefer fakes or contract tests) | Small | +5-10 | Agents add mocks to tests more often than humans do |
 | Establish oracle strength on critical modules: run the verification plugin's assessment, or add property, contract or reference checks or gating mutation testing there | Medium | — | Clears the unknown-oracle rule in the readiness report |
+| Close each material qualification gap the readiness report cites (`VD-n`) with the remediation its Verification Debt row names in `verification-report.md`. For a check never shown to detect a fault: one known-bad input that must fail for the intended reason and a clean control that must pass, run by an isolated job, result kept with its commit. Other gaps take their own fix, such as failing on an empty run, owner review on judge paths, a review that fails on unread files, requalification after a verifier change or a loop that fails and escalates on exhaustion | Small to Medium | — | Clears the assurance-gaps rule; cite the `VD-n` ID; cheapest fix first (mutation runs are Medium) |
 
 ## CI reliability
 

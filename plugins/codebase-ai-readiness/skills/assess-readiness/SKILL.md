@@ -205,10 +205,26 @@ recommend the lowest level any one rule allows.
 - **2.3 Testable boundaries** below 51: at most **L3**.
 - If a `verification-report.md` exists in the codebase, read its Missing Oracles section: a weak or
   missing oracle on a critical component means at most **L3**.
+- In the same report, read the rows of its Verification Effectiveness and Assurance table, not the
+  summary on its Overall tier line. A material qualification gap (Enforcement gating or enforcing,
+  Risk class Critical or High, Qualification unqualified or stale) means at most **L3**. When the
+  score maps to L3 or higher it is also a blocker with the row's `VD-n` debt ID; below L3 it blocks
+  L4, not the next level, and the rule did not fire.
+- When the score maps to **L4** or **L5** and no such gap is listed, qualification of the critical
+  checks may not be established: no `verification-report.md`, a report with no such section (from an
+  earlier plugin version: recommend re-running the verification assessment) or with no row in it,
+  or a Critical or High risk row that is rated not inspectable, or that is unqualified or stale with
+  Enforcement only live, also written `live (required checks not inspectable)` (cite its `VD-n`).
+  Do not cap: name the level provisional on the cap line and list "qualification of critical checks
+  to confirm" as a blocker. At a score of 91+ the L5 prerequisite "Strong oracle on every critical
+  path" is then not inspectable: **L4**.
 - Oracle strength unknown (no `verification-report.md`, and 2.3 and 2.8 found no property, contract
   or reference checks and no gating mutation testing on critical modules): one level below the
   score-mapped level.
-- Score 91+ but an L5 hard prerequisite is missing: recommend **L4**.
+- Score 91+ but an L5 hard prerequisite is missing: recommend **L4**. "Strong oracle on every
+  critical path" is not met while a component the verification report rates Criticality High has
+  no matching qualification, as that prerequisite defines it (a row for another component, check
+  or property does not count, and neither does a missing row): name the component under Blockers.
 
 Containment (`references/agent-containment.md`) is scored inside 2.13 only. Here it never raises or
 lowers the mapped level, except as the L5 hard prerequisite (containment level 3): record its level
@@ -218,7 +234,10 @@ and evidence. No in-repo containment config is "not inspectable", not absent.
 
 For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories.
 
-Always list: each rule that lowered the level in Step 5 and the gap behind it; when the score is 91
+Always list: each rule that lowered the level in Step 5 and the gap behind it; when the score maps
+to L3 or higher, each material qualification gap by its `VD-n` debt ID (once, when the same ID also
+fired the weak-oracle rule), and below L3 one closing line "Blocks L4, not the next level: VD-n, …";
+any qualification still to confirm; when the score is 91
 or higher, each missing L5 hard prerequisite; when the recommended level is L3 or higher,
 containment below level 2 or not inspectable (a blocker for unattended operation, L4+); and, at any
 level, a bypass flag outside an isolated runner or agent jobs with unrestricted network and deploy
@@ -241,6 +260,9 @@ Produce a prioritized list of 5-10 recommended actions. For each action:
 - Which category it improves
 - Estimated effort (small/medium/large)
 - Expected score impact
+
+When a blocker carries a verification debt ID (`VD-n`), cite the ID in the action instead of
+restating the liability, and rank first the smallest action that clears a cap or a blocker of the next level.
 
 When the recommended autonomy level is **L2**, load
 `../generate-roadmap/references/l2-to-l3-hinge.md` and prioritize paired codebase +

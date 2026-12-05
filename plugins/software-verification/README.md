@@ -13,7 +13,8 @@ This plugin analyzes a codebase's current verification posture and designs a tai
 - **Exactness analysis** (where exact correctness is possible vs. statistical/empirical)
 - **Human review requirements** (which components need human oversight)
 - **Autonomy candidates** (which components are ready for agent iteration, and the containment they would run in)
-- **Gate, feedback-loop, shift-left, documentation, telemetry and traceability assessments**, rolled up into a ticketable **verification debt** backlog
+- **Verification effectiveness and assurance**: for each critical check, its enforcement status (live, gating, enforcing) beside a qualification status (unqualified, partially qualified, qualified, stale, not inspectable, not applicable), with the qualified scope and the evidence it rests on
+- **Gate, feedback-loop, shift-left, documentation, telemetry and traceability assessments**, rolled up into a ticketable **verification debt** backlog with stable IDs
 - **Verification strategy** per component: oracles, evidence pipeline, cost tiers, fitness functions, eval framework, safe evolution
 - **AI smell gate coverage** across 11 categories
 - **Implementation roadmap** with prioritized verification improvements
@@ -22,15 +23,15 @@ This plugin analyzes a codebase's current verification posture and designs a tai
 
 ### `/assess-verification`
 
-Performs a full assessment of existing verification infrastructure. Inventories tests, linters, type checkers, contracts, schemas, formal specs, security and supply-chain checks, CI, test impact analysis, and operational validation, and records whether each is live and able to fail a build. Classifies components by bug-surface (A–E), scores maturity, rates oracle strength and gate integrity, and assesses requirement traceability (does intent trace to tests and code?). Outputs `verification-report.md`.
+Performs a full assessment of existing verification infrastructure. Inventories tests, linters, type checkers, contracts, schemas, formal specs, security and supply-chain checks, CI, test impact analysis, and operational validation, and records whether each is live and able to fail a build. Classifies components by bug-surface (A–E), scores maturity, rates oracle strength and gate integrity, and assesses requirement traceability (does intent trace to tests and code?). It then asks what retained evidence shows that the critical checks work: did they examine their declared scope, do they fail on a known-bad input for the intended reason, can the agent they judge rewrite them, is an enforcing reviewer qualified, is the evidence traceable to a revision and still current for the verifier, and do verification loops stop and escalate. An unqualified or stale gating check on a Critical or High risk component limits the autonomy the maturity tier enables. The assessment is read-only: it reads versioned configuration, history, job logs and committed reports (CI artifacts are listed, never downloaded, except a JUnit XML, CTRF or mutation report within a size limit, which is streamed through a filter that prints counts only and is neither unpacked nor kept: a result kept only in any other artifact is recorded as not inspectable) and never runs the project's tests, mutation tools or probes. Outputs `verification-report.md`.
 
 ### `/design-strategy`
 
-Takes an existing verification report (or performs lightweight discovery) and designs per-component verification strategies. Recommends tools, oracle patterns, evidence pipeline design, **verification cost tiers** (check / verify-quick / verify-full), gate and review design, fitness functions, an eval framework, a pipeline-enforced requirement traceability check, a safe-evolution plan for breaking changes, and an implementation roadmap. Outputs `verification-strategy.md`.
+Takes an existing verification report (or performs lightweight discovery) and designs per-component verification strategies. Recommends tools, oracle patterns, evidence pipeline design, **verification cost tiers** (check / verify-quick / verify-full), gate and review design, fitness functions, an eval framework, a pipeline-enforced requirement traceability check, a safe-evolution plan for breaking changes, qualification experiments for the team to run as isolated jobs (with protected evidence paths, requalification triggers, loop budgets and escalation), and an implementation roadmap that keeps the report's debt IDs. Outputs `verification-strategy.md`.
 
 ### `/detect-ai-smells`
 
-Assesses whether the codebase has automated gates to catch AI-generated code smells across **11 categories** (plausible fabrication, shallow error handling, vacuous tests, vacuous formal specs, implicit drift, and more), plus the security and test-gaming controls that sit beside them. Outputs `ai-smells-gates-report.md`.
+Assesses whether the codebase has automated gates to catch AI-generated code smells across **11 categories** (plausible fabrication, shallow error handling, vacuous tests, vacuous formal specs, implicit drift, and more), plus the security and test-gaming controls that sit beside them. For the test and formal-spec categories it also lists gates that are enforced with no retained evidence that they work. Outputs `ai-smells-gates-report.md`.
 
 ## Verification methods covered
 
@@ -49,7 +50,16 @@ Tool names in the skill references are canonical picks, not a directory. For the
 
 ## Relationship to AI Readiness plugin
 
-The AI Readiness plugin answers "where are we?" while this plugin answers "what verification do we need?" They work well together but can be used independently.
+The AI Readiness plugin answers "where are we?" while this plugin answers "what verification do we need?" They work well together but can be used independently. The readiness plugin reads `verification-report.md` by file name, heading and column: its Component Breakdown (Criticality), its Missing Oracles table, the rows of its Verification Effectiveness and Assurance table (Check / property, Component, Risk class, Enforcement, Qualification) and the `VD-n` debt IDs with the Remediation of their Verification Debt rows. Renaming any of them breaks that reading.
+
+## Report format changes
+
+`verification-report.md` now requires a `## Verification Effectiveness and Assurance` section. Its Verification Debt section has one new type, `Qualification gap`, and a **Highest ID issued** line that keeps a closed ID from being issued again (a report without the line is numbered from its table).
+
+- A report written by an earlier plugin version stays readable. The validator hook reports the missing section the next time that file is written or edited: re-run `/assess-verification` instead of adding the heading by hand. The skill reads the previous report first and keeps its debt IDs (`VD-n`).
+- Until then, `/design-strategy` and the readiness plugin's `/assess-readiness` treat qualification as not assessed: neither a pass nor a gap, no autonomy cap up to L4 (L5 is not recommended), and a blocker to confirm at L4 and above.
+- `verification-strategy.md`, `ai-smells-gates-report.md`, `readiness-report.md` and `readiness-roadmap.md` need no migration: their required headings and lines are unchanged, and the additions (Qualification experiments, Unqualified gates, debt ID citations) sit inside existing sections.
+- Expect a lower readiness level after the first run where it applies: a gating check on a Critical or High risk component with no retained evidence that it works now limits the autonomy level to L3 until it is qualified. L5 is recommended only when the report also rates the check that carries each critical component's strong oracle gating, and qualified or partially qualified.
 
 ## Installation
 

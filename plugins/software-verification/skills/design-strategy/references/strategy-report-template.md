@@ -38,6 +38,12 @@ Write `verification-strategy.md` with the following structure:
 **Hook/alias recommendations**: ...
 **Ceremony flags** (formal or simulation tools on Class A with no identified gap): ...
 
+**Qualification experiments** (one row per `unqualified`, `partially qualified` or `stale` row of the report that takes an experiment: a judge-path, agent-loop or automated-promotion row goes with its debt ID on the Protected evidence paths or Loop budgets and escalation line, and a row whose Gap starts with `to confirm:` goes under the table with the action that makes its evidence readable; "none" when it lists none; "not assessed" when the report has no Verification Effectiveness and Assurance section):
+
+| Debt ID | Check / property | Target scope (fault class; configuration) | Experiment (known-bad input, expected failure, clean control) | Cost tier | Evidence to retain | Requalify when |
+|---------|------------------|-------------------------------------------|----------------------------------------------------------------|-----------|--------------------|----------------|
+| VD-n | ... | ... | ... | Check / Verify-quick / Verify-full | ... | ... |
+
 ## Shift-Left Recommendations
 
 | Check | Current tier | Target tier | Action | Tool/config |
@@ -54,6 +60,8 @@ Write `verification-strategy.md` with the following structure:
 |------|--------------|----------------|-----------|---------------------------|
 
 **Review routing** (change-risk rules, policy location, agent-reviewer qualification plan): ...
+**Protected evidence paths** (judge paths the judged agent must not write; who approves changes to them): ...
+**Loop budgets and escalation** (attempt, time and cost limits per agent loop; where an exhausted loop escalates): ...
 
 ## Architecture Fitness Functions
 

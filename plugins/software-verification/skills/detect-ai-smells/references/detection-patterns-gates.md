@@ -11,7 +11,7 @@ write, and `detection-patterns-gates-supply-chain.md` for cooldown, action and a
 | Mutation testing | `stryker`, `mutmut`, `cargo-mutants` | Tests whose assertions do not depend on observable output |
 | Coverage quality metrics | Mutation score vs line coverage | High coverage but low mutation kill rate |
 | Test naming conventions | Custom lint rules | Tests describing "how" instead of "what" |
-| Expectation provenance, fail-to-pass proof | Requirement-tagged tests; CI run of a bug-fix test on the pre-fix commit | Fault-enforcing tests, which can still kill mutants (see `detection-patterns-agent-tests.md`) |
+| Expectation provenance, fail-to-pass proof | Requirement-tagged tests; CI run of a new-behavior or bug-fix test on the base commit, where it must fail | Fault-enforcing tests, which can still kill mutants (see `detection-patterns-agent-tests.md`) |
 | Mock density per change | Per-PR delta on mock additions (a trend to watch, not a blocking gate) | Tests that verify stubs instead of real interactions |
 
 ## AI006: Symmetry Without Substance

@@ -13,7 +13,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 
 **Level: LX — [Level Name]**
 
-**Autonomy cap applied:** [none, or each rule that fired from "Caps and prerequisites" in `references/autonomy-levels.md`; e.g. "Capped at L3: no requirement files or executable acceptance criteria" or "L4, not L5: no telemetry that detects silent failures"]
+**Autonomy cap applied:** [none, or each rule that fired from "Caps and prerequisites" in `references/autonomy-levels.md`; e.g. "Capped at L3: no requirement files or executable acceptance criteria", "L4, not L5: no telemetry that detects silent failures", "Capped at L3: unqualified gating check on a High risk component (VD-4)" or "Provisional: qualification of critical checks to confirm"]
 
 **Containment:** [level 0-3 with evidence (sandbox, deny rules, pre-tool hooks, bypass flags found), or "not inspectable" — per `references/agent-containment.md`]
 
@@ -70,7 +70,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 
 ## Blockers
 
-[List of specific blockers preventing advancement to next level]
+[List of specific blockers preventing advancement to next level; cite the `VD-n` debt ID when the verification report lists the liability]
 
 ## Roadmap
 

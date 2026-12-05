@@ -59,6 +59,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 - Deterministic environment and deployment (reproducible environment, infrastructure as code)
 - Architecture decisions are documented
 - CI is the authority for merge decisions: required checks cannot be masked and test the merge result
+- No material qualification gap: where a verification report exists, no gating check on a Critical or High risk component is unqualified or stale (retained evidence shows that the check works)
 - Strong feedforward surfaces: concise instruction file with verified commands and no configuration smells, module boundary enforcement, pre-commit hooks
 - Agents run inside an enforced boundary (OS sandbox or isolated runner, deny-by-default network, scoped credentials); always-on permission bypass is disabled outside it
 - Compound engineering in practice: corrections feed back into durable surfaces
@@ -90,7 +91,7 @@ At L5 humans leave the code-review loop entirely, so the safety net is the oracl
 Treat these as pass/fail gates, not scored categories:
 
 - [ ] Codified, **executable** specifications for all critical behavior (not prose — runnable: BDD/Gherkin, contracts, schemas)
-- [ ] A **strong oracle on every critical path** (machine-checkable and deterministic — see the verification plugin's oracle analysis; weak/brittle oracles do not count)
+- [ ] A **strong oracle on every critical path** (machine-checkable and deterministic — see the verification plugin's oracle analysis; weak/brittle oracles do not count, and neither does a check with a material qualification gap; the verification report must rate the check that carries each critical component's strong oracle gating, and qualified or partially qualified)
 - [ ] A **reliable simulation/staging environment** that mirrors production closely enough to trust pre-merge validation
 - [ ] Telemetry rich enough to detect **silent failures** — wrong-but-not-crashing behavior — not just exceptions and downtime
 - [ ] Progressive delivery with **automated rollback** triggered by that telemetry

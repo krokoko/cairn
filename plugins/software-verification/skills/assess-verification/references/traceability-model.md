@@ -23,7 +23,7 @@ Not a spreadsheet maintained by a project manager, but a living artifact enforce
 | Acceptance criterion | EARS / Gherkin scenarios | How we know it is done |
 | Test(s) | Test files, Gherkin step defs | What proves it |
 | Code / module | Implementation files | Where it lives |
-| Result | CI run, coverage report | Whether it passes |
+| Result | CI run with its commit, verifier configuration and run ID; coverage report | Whether it passes, and on which revision |
 
 ## Three properties the RTM enforces
 

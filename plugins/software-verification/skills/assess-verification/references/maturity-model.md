@@ -58,6 +58,7 @@
 - Count an operational method only when it is gating (`operational-signals.md`) and a formal artifact only when it qualifies (`formal-evidence.md`).
 - Read required checks with the branch-rule probes in `gate-integrity.md` and flake rate from CI run history. When access is missing, record the indicator as "not inspectable": it neither meets nor fails its tier and is never reported as holding. Score the tier on the indicators you could inspect and mark it provisional, in the component row and on the Overall tier line, naming each unread indicator (for example `2/5 — Reliable (provisional: required checks and flake rate not inspectable)`).
 - An indicator that does not apply (SLOs for a library) is skipped, not failed.
+- Qualification (`verification-effectiveness.md`) is a second axis, not a tier input: an enforced check counts toward its tier as before, and a qualification gap never lowers a tier. A **material qualification gap** is a row of the Verification Effectiveness and Assurance table whose Enforcement is `gating` or `enforcing`, whose Risk class is Critical or High, and whose Qualification is `unqualified` or `stale`. Cite each one by its debt ID in the component row and, as a summary, on the Overall tier line, inside the same parenthesis as a provisional note: `4/5 — Formal + Operational (qualification gaps: VD-3, VD-7)`, or `2/5 — Reliable (provisional: flake rate not inspectable; qualification gaps: VD-3)`. Qualification evidence that is `not inspectable` leaves the tier as scored: name it in that parenthesis as `qualification to confirm: ...`; it makes the autonomy level the tier enables provisional (Mapping to autonomy levels), not the tier. A `not applicable` row is skipped, not failed.
 
 ## Agentic test pyramid
 
@@ -81,3 +82,13 @@ Push determinism as low as possible — base-layer tests are cheap, fast, and tr
 | 3 | L3 | Agents iterate within typed, tested, contracted bounds |
 | 4 | L4 | Automated checks are authoritative; agents are gated |
 | 5 | L5 | Full evidence loop; agents operate end-to-end |
+
+The mapping is a ceiling, never an award. A tier enables L4 or L5 for a component only while that
+component has no material qualification gap: a check that is required (`gating`, or `enforcing` for a reviewer) but has not
+been shown to work enables at most L3 on that path, whatever the tier, and the same holds for the
+overall tier. `partially qualified` does not cap, nor does an `unqualified` or `stale` row on a check that is only `live`: list both under Remaining gaps, except a `partially qualified` row whose Gap starts `to confirm:`, which lowers Confidence only.
+`not inspectable` neither grants nor withholds a level: state the level the readable evidence
+supports and mark it provisional. `not applicable` has no effect, and no status caps a Medium or Low
+risk component. A tier enables L5 for a High-criticality component only while the check that carries its strong oracle has a row for that oracle whose Enforcement is `gating` and whose Qualification is `qualified` or `partially qualified`, and the overall tier only while every such component has one; without that row, as when the check gets none (absent, present but not live, or recorded as a Masked gate), it enables L4 at most. Nothing else changes: containment levels, bug-surface routing, oracle strength and
+the human approval each risk class requires apply as before, and no qualification status substitutes
+for any of them. A cap is lifted by qualifying the check, never by adding another unqualified one.

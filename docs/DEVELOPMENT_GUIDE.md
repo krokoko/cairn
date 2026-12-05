@@ -8,6 +8,7 @@ This guide explains how to create, validate, and test plugins for the Cairn mark
 - Node.js 24+ (via mise) for markdownlint and ajv
 - Python 3.11+ for reference integrity checks
 - Bash for hook scripts
+- `unzip` for the validator tests (without it the artifact read test is skipped, or fails on CI)
 
 Install tools:
 
@@ -26,7 +27,7 @@ mise install
 | Cross-refs | `mise run lint:cross-refs` | Claude + Codex + Cursor marketplaces vs plugin dirs; version sync across manifests |
 | JSON | `mise run lint:json` | JSON validity of all `.json` files |
 | References | `mise run validate:refs` | Broken links, links that cross plugins, and orphan reference files (each fails the task) |
-| Validators | `mise run test:validators` | Report-validator hook scripts + two-way template-drift guard + reference-validator tests |
+| Validators | `mise run test:validators` | Report-validator hook scripts + two-way template-drift guard + reference-validator tests + verification-effectiveness fixtures (`tests/validators/fixtures/`) |
 | Secrets | `mise run security:secrets` | gitleaks scan of the current branch history (runs as part of `build`) |
 | Pre-commit | `mise run pre-commit` | Optional local hook bundle |
 
@@ -63,7 +64,7 @@ Create `plugins/my-plugin/skills/my-skill/references/*.md`. Keep each file under
 
 ### 5. Add hooks (optional)
 
-If your skill produces a structured output file, add a PostToolUse hook and a report template reference, and keep the validator's section list equal to the template's H2 headings. Register the validator and template pair in `tests/validators/run.sh` (`check_template_coverage` and `check_template_reverse`): the drift guard only checks the pairs listed there. See `docs/DESIGN_GUIDELINES.md`.
+If your skill produces a structured output file, add a PostToolUse hook and a report template reference, and keep the validator's section list equal to the template's H2 headings. Register the validator and template pair in `tests/validators/run.sh` (`check_template_coverage` and `check_template_reverse`): the drift guard only checks the pairs listed there. See `docs/DESIGN_GUIDELINES.md`. A new required section is a report-format change: bump the plugin version, give the validator a hint for reports written before the section existed, state the migration in the plugin README, and give every skill that reads the report a fallback for a report without it. The verification-effectiveness judgment cases live in `tests/validators/fixtures/`; `tests/validators/test_effectiveness_fixtures.py` pins their rule labels, statuses and debt types to the references: change one together with its case. Validator content checks are tested inline in `tests/validators/run.sh`.
 
 ### 6. Register in all marketplaces
 

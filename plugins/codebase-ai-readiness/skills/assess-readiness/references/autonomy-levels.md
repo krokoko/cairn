@@ -51,21 +51,36 @@ Oracle strength: **strong** = machine-checkable, deterministic and general (prop
 contracts, reference comparison); **weak** = hard-coded expectations nobody re-checks, or thresholds
 with no ground truth; **unknown** = not assessed.
 
+Qualification is a second finding, read from a verification report and never assessed here: what
+retained evidence shows that a check works. The report's Verification Effectiveness and Assurance
+table gives each rated check one status: `unqualified` (no evidence that it works, or evidence that
+it does not), `partially qualified` (demonstrated, with a secondary element missing), `qualified`
+(shown for the scope written beside it and no further), `stale` (qualified before a material change to the check, its
+rules, its environment or the scope it must cover), `not inspectable` (the evidence could not be read) or
+`not applicable` (not expected at that risk). A required or configured check is not evidence that it works.
+
 ## Caps and prerequisites
 
 Apply every rule after mapping the score. Rules do not stack: the recommended level is the lowest
 level any one rule allows. A rule fired when it allows less than the score-mapped level or raises a
-blocker; a cap whose trigger holds but whose limit is not below the score-mapped level did not fire.
-Name every rule that fired in the report.
+blocker; a cap whose trigger holds but whose limit is not below the score-mapped level did not fire,
+unless it raises a blocker. Name every rule that fired in the report.
 
 | Rule | Trigger | Effect |
 |------|---------|--------|
 | Spec-first cap | Machine-readable intent below 51, or no requirement files and no executable acceptance criteria | At most L3 |
 | Testable-boundaries cap | Testable boundaries below 51 | At most L3 |
 | Weak oracles | A `verification-report.md` in the codebase rates the oracle weak or none on a critical component (its Missing Oracles table) | At most L3 |
+| Assurance gaps | The Verification Effectiveness and Assurance table of a `verification-report.md` in the codebase has a material qualification gap: a row whose Enforcement is `gating` or `enforcing`, whose Risk class is Critical or High, and whose Qualification is `unqualified` or `stale` | At most L3. When the score maps to L3 or higher, one blocker per gap naming the check and its `VD-n` debt ID. Below L3 the rule did not fire: the gaps block L4, not the next level, and one closing line under Blockers lists their debt IDs as such |
 | Unknown oracle strength | No `verification-report.md` in the codebase, and no property, contract or reference checks and no gating mutation testing found on critical modules (Testable boundaries, Machine-readable intent) | One level below the score-mapped level; oracle assessment is the blocker |
+| Assurance not established | The score maps to L4 or L5 and the Assurance gaps rule did not fire, but qualification of the critical checks is not established: no `verification-report.md`, a report with no such section (written by an earlier plugin version) or with no row in it, or a Critical or High risk row that is rated `not inspectable`, or that is `unqualified` or `stale` and whose Enforcement is only `live` (also written `live (required checks not inspectable)`) | No cap; the level is provisional; blocker "qualification of critical checks to confirm", with the `VD-n` debt ID of a `live` row. At a score of 91+ the L5 prerequisite "Strong oracle on every critical path" is not inspectable: L4 |
 | L5 hard prerequisites | Score 91+ but any prerequisite below is missing | L4; list each missing prerequisite under Blockers |
 | Containment | Recommended level L3+ and containment below level 2 or not inspectable (`agent-containment.md`) | No cap; blocker for unattended operation (L4+) |
+
+Assurance rules: read the table rows, not the summary on the report's Overall tier line. A row that
+is `partially qualified` or `not applicable` never caps. A debt ID that fires both the Weak oracles
+rule and the Assurance gaps rule is listed once. For a report with no such section, recommend
+re-running the verification assessment: never infer a status here.
 
 L5 hard prerequisites and where to look. Mark a row "not applicable" for libraries and CLIs with
 no deployment; mark it "not inspectable" when the evidence lives outside the repository. A "not
@@ -74,7 +89,7 @@ inspectable" prerequisite is not met: recommend L4 and list it as a blocker to c
 | Prerequisite | Repository evidence |
 |--------------|---------------------|
 | Executable specifications for critical behavior | Gherkin/BDD scenarios, contracts or schemas that run in CI (`spec-first-artifacts.md`) |
-| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle on them |
+| Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle and no material qualification gap on them. Each critical component (Criticality High in the report's Component Breakdown) also needs a matching qualification: a row of the Verification Effectiveness and Assurance table for that component, on the check that carries the strong oracle the Missing Oracles table lists for it, whose Enforcement is `gating` and whose Qualification is `qualified` or `partially qualified`. A row for another component, check or property does not count, and neither does a missing row (as when the check is absent, present but not live, or masked): without a match the prerequisite is missing, and the blocker names the component. It is not inspectable rather than missing while the Assurance not established rule fires, or while a row would match but for an Enforcement of `live (required checks not inspectable)` |
 | Staging or simulation environment | A deploy workflow to a pre-production environment; simulation or local stand-ins used by tests |
 | Telemetry that detects silent failures | Telemetry SDK (OpenTelemetry) plus alert rules or SLO definitions in the repository; domain-outcome metrics |
 | Progressive delivery with automated rollback | Rollout manifests or deploy config with automated analysis or alarms (Argo Rollouts, CodeDeploy); a feature-flag SDK counts only with a kill switch or rollback rule tied to an alert |

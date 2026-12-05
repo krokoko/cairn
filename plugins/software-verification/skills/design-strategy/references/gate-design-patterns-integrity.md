@@ -46,6 +46,7 @@ on them so an agent cannot silence a finding to reach green.
 | Architecture rule that matches no files | Green after a rename or a path typo | Keep fail-on-empty-match on: it is the default in ArchUnit (since 0.23) and ArchUnitTS, so remove the opt-outs (`archRule.failOnEmptyShould=false`, `.allowEmptyShould(true)`, `allowEmptyTests: true`); keep a known-violating fixture |
 | CODEOWNERS without required owner review | Owners are requested, not required; invalid lines are skipped | Require code-owner review in the ruleset or branch protection; check `codeowners/errors`; list an owner for the CODEOWNERS file itself |
 | Fault injection with no specified outcome | Faults fire, nothing is asserted: no `steady-state-hypothesis`, no probes, FIS `StopConditions` only `Source: none` | Define the expected behavior; compare during and after injection using probes or the component's invariants |
+| Run that examined none or only part of its declared scope | Green on zero tests, an empty rule set, a skipped shard or matrix leg | Fail on empty; publish an execution manifest (expected against examined counts, skips with reasons); fail when the examined set shrinks without a reviewed exclusion |
 | Simulation, fuzz, property or chaos run with no reachability evidence | Green because the run never reached failover, partition, retry or the error branch | Declare the states a run must hit and fail when one never fires: `sometimes` / `reachable` assertions (Antithesis SDK) or coverage counters asserted non-zero at end of run |
 | Rollback or restore never exercised | Automated rollback is assumed to work, not shown to | Scheduled restore test and rollback drill; assert recovery time and recovery point |
 | Health check that only proves the process is up | Deploy gate is green while the critical journey is broken | Post-deploy smoke on the journey itself; run the same script as a synthetic check |
@@ -55,6 +56,9 @@ custom checks each need a planted violation that must turn the check red and a c
 stay green, run in CI or nightly. Use the tool's own rule tests where they exist (ESLint
 `RuleTester`, `semgrep --test`). For randomized and simulation checks the probe is **reachability**:
 an invariant that was never evaluated is not evidence, so prefer assertion forms that fail when unreached.
+A probe counts only when the check fails for the reason it plants: a crash, a timeout or a build error is
+not a detection. Keep each result with its commit and tool versions, and re-run it when the rule, the tool
+or its configuration changes (Qualification experiments in `verification-cost-tiers.md`).
 
 ## More enforcement layers
 
@@ -63,7 +67,7 @@ Add these to the ladder in `gate-design-patterns.md`:
 | Layer | Mechanism | Bypass risk |
 |-------|-----------|-------------|
 | Agent hooks (pre-tool) | Deny a tool call before it runs (policy on the command or path) | Medium — hooks fail open on crash or timeout unless set to block (`"onFailure": "block"`, `failClosed`); coverage varies by agent |
-| Completion gate (stop hook) | Agent cannot end its turn while required checks fail; the failure text is fed back | Medium — agent-side; needs a loop guard and a server-side backstop |
+| Completion gate (stop hook) | Agent cannot end its turn while required checks fail; the failure text is fed back | Medium — agent-side; needs a loop guard, a server-side backstop and an escalation to a person when the guard trips |
 | OS sandbox / isolated runner | Filesystem and network limits enforced by the OS around the agent process | Low — holds even if the model is hijacked, but it bounds actions rather than making checks run; needs both filesystem and network isolation |
 | Gate definitions | CODEOWNERS on `.github/workflows/`, hook and linter configs; workflow lint (zizmor) in CI | Medium — a change that edits the gate can weaken it unless a human owns those paths |
 
@@ -77,3 +81,19 @@ the PR head (merge queue or up-to-date rule).
 | Read-only oracle: agent permission rules deny edits to test, spec and verifier-config paths; CODEOWNERS and required review server-side | Editing or deleting tests | Special-casing test inputs, overloading comparison operators, recording extra state |
 | Hidden holdout: critical cases the agent cannot read | Nearly all test-aware cheats | Costs some legitimate performance; reserve for critical paths |
 | Escalation exit: instruction file tells the agent to stop and flag when tests contradict the spec | Pressure to cheat on an impossible task | Effect varies by model; needs a human queue |
+| Protected evidence paths: the same rules on every judge path (fixtures and probe sets, thresholds, exclusion and suppression lists, CI definitions, reviewer instructions), and verdicts published by a host-run job identity the agent cannot use | Weakening a threshold or an exclusion list; self-published results | Needs a human owner for each path class |
+
+## Loop budgets and escalation
+
+For each agent verify-fix loop, completion gate, re-run trigger and generator-critic round, state:
+
+| Element | Design |
+|---------|--------|
+| Evidence floor | The evidence the risk class requires (Evidence Pipeline table); a budget never undercuts the mandatory floor of the bug-surface class |
+| Budgets | Attempt, wall-clock and cost limits |
+| Stall detection | Stop when the same failure repeats or the failing set does not shrink |
+| Stopping criterion | Floor met and required checks green: more verification is ceremony |
+| Exhaustion | The run fails and goes to a named human queue with the evidence so far; it never passes, skips, merges or marks the task done |
+| Overrides | Recorded with who, why, scope and expiry, outside the agent's write scope |
+
+Budgets do not replace human approval or containment: existing approval policy stays the floor (`review-gate-design.md`).
