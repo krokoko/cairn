@@ -36,6 +36,7 @@ Key constraints:
 - [ ] Report-producing skills have hook validation and a report template reference
 - [ ] New tools and factual claims list a primary-source URL in the PR description
 - [ ] Versions match across marketplace entries and `plugin.json` / `.claude-plugin/plugin.json` / `.codex-plugin/plugin.json`
+- [ ] A version bump says in the PR description what users will notice. At merge, those lines open the GitHub release, tagged with the merge date and titled with each plugin's version: `gh release create <YYYY-MM-DD> --title "codebase-ai-readiness <version>, software-verification <version>" --generate-notes --notes "<those lines>"`
 
 ## License
 
