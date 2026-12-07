@@ -83,19 +83,22 @@ rule and the Assurance gaps rule is listed once. For a report with no such secti
 re-running the verification assessment: never infer a status here.
 
 Date the report before reading it, from the codebase root, with `<report>` its path.
-`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report>` prints the commit and day it
-was last committed and the files committed with it; `grafted` after the day marks the edge of a
-shallow clone, where the report may be older. `git diff --name-only <commit> -- .` and
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
+day it was last committed and the files committed with it; `grafted` after the day marks the edge of
+a shallow clone, where the report may be older. `git diff --name-only <commit> -- .` and
 `git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no
 commit of the report, or that diff lists the report itself (it was rewritten since), go by file
-time instead: `git ls-files -co --exclude-standard | while IFS= read -r f; do [ "$f" -nt <report> ] && printf '%s\n' "$f"; done`
-lists the files written after it. When a material change touched a check it rates, its rules, its
-environment or the scope it must cover after the report, or a requirement file changed (changes to
-the code under test alone are not material), or git cannot show that none did (a shallow clone; such
-a change committed with the report), its rows describe an earlier state: keep any cap they fire, but
-let them establish nothing. For the Assurance not established rule the report then counts as one
-with no such section; no other rule changes. Each cap or blocker that rests on such a report names
-its commit and date and recommends re-running the verification assessment.
+time instead: `git ls-files -z -co --exclude-standard | tr '\0' '\n' | while IFS= read -r f; do if [ "$f" -nt <report> ]; then printf '%s\n' "$f"; fi; done`
+lists the files written after it. Where the codebase is not a git repository,
+`find . -newer <report> -type f` lists them. When a material change touched a check it rates, its
+rules, its environment or the scope it must cover after the report, or a requirement file changed
+(added tests and changes to the code under test alone are not material), or git cannot show that
+none did (a shallow clone whose report was not rewritten since; such a change committed with the
+report), its rows describe an earlier state: keep any cap they fire, but let them establish nothing.
+For the Assurance not established rule the report then counts as one with no such section; no other
+rule changes. Each cap or blocker that rests on such a report names its commit and date and the
+change that outdates it, and recommends re-running the verification assessment. On a shallow clone
+it says "not inspectable (shallow clone)" instead and recommends fetching the full history.
 
 L5 hard prerequisites and where to look. Mark a row "not applicable" for libraries and CLIs with
 no deployment; mark it "not inspectable" when the evidence lives outside the repository. A "not

@@ -638,16 +638,18 @@ for dated in "$AR_REF/generate-roadmap/references/roadmap-template.md" \
              "$SV_REF/design-strategy/references/strategy-report-template.md" \
              "$AR_REF/assess-readiness/references/autonomy-levels.md"; do
   text="$(tr '\n' ' ' < "$dated")"
-  for command in "git log -1 --format='%h %cs%d' --name-only --full-diff -- <report>" \
+  for command in "git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30" \
                  'git diff --name-only <commit> -- .' \
                  'git ls-files -o --exclude-standard' \
-                 '[ "$f" -nt <report> ]' \
+                 'git ls-files -z -co --exclude-standard' \
+                 'if [ "$f" -nt <report> ]; then' \
+                 'find . -newer <report> -type f' \
                  'edge of a shallow clone'; do
     expect "${dated##*/} dates a report with: $command" "$text" "$command"
   done
 done
 expect "autonomy-levels.md: code changes alone do not outdate a verification report" \
-  "$(tr '\n' ' ' < "$AR_REF/assess-readiness/references/autonomy-levels.md")" "changes to the code under test alone are not material"
+  "$(tr '\n' ' ' < "$AR_REF/assess-readiness/references/autonomy-levels.md")" "added tests and changes to the code under test alone are not material"
 
 # Claims the skills once stated more strongly than the method shows must not come back
 overclaims=$(grep -rlE 'Highest confidence|no breaking window at all|each phase ships reversibly|If mutations survive, tests are weak|cannot access or game them' \
