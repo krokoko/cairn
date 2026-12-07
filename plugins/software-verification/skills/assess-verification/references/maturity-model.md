@@ -83,10 +83,17 @@ Push determinism as low as possible — base-layer tests are cheap, fast, and tr
 | 4 | L4 | Automated checks are authoritative; agents are gated |
 | 5 | L5 | Full evidence loop; agents operate end-to-end |
 
-A Class A component at its mandatory floor with no identified gap (Scoring rule) keeps its tier as
-scored but is not held to this table above Tier 2: the methods that Tiers 3 and 4 name would be
-ceremony for it (`bug-surface-routing.md`). With Tier 2 met, its tier enables up to L4 under the
-limits below, and so does the overall tier when only such components set it.
+A component whose only bug-surface class is A (`bug-surface-routing.md`: no secondary class, no
+hand-rolled synchronization), at its mandatory floor with no identified gap (Scoring rule), keeps
+its tier as scored. No identified gap means that every floor check is `live` and that the report
+names no failure mode the floor misses; its qualification gaps are left to the limits below.
+Property tests, contracts and formal methods are not routed to its class by default. So while
+Missing Oracles rates its oracle strong (an exact oracle is strong only while its expectation is
+traced to a current requirement and the agent cannot edit it), it is not held to this table above
+Tier 2 for those methods: its Tier 2 or 3 enables up to L4 under the limits below, and so does the
+overall tier when only such components set it. A deployed component reaches L4 only with the
+operational indicators of Tier 4 that apply to it. Otherwise this table applies; a weak oracle is
+remedied by the trace or by protecting the test paths, not by a higher-tier method.
 
 The mapping is a ceiling, never an award. A tier enables L4 or L5 for a component only while that
 component has no material qualification gap: a check that is required (`gating`, or `enforcing` for a reviewer) but has not

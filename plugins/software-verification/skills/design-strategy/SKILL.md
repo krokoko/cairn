@@ -106,7 +106,7 @@ Recommend how verification evidence should flow through CI/CD:
 **Per risk level:**
 - **Low risk** (utilities, internal tools): Unit tests pass, linter clean, types check
 - **Medium risk** (business logic, APIs): Above + integration tests + coverage threshold
-- **High risk** (payments, auth, data): Above + property tests + contract checks + human approval
+- **High risk** (payments, auth, data): Above + property tests and contract checks where the bug-surface class routes to them (Step 7) + human approval
 - **Critical** (safety, security): Above + formal verification evidence where the bug-surface class routes to it (Step 7; proof-hole audit clean, independently re-checked where the toolchain supports it) + shadow validation
 
 **Promotion policies:**

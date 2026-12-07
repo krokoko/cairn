@@ -499,12 +499,43 @@ def test_consumers_share_the_contract() -> None:
     breakdown = next(header for heading, header, _ in tables(TEMPLATE) if heading == "Component Breakdown")
     assert "Criticality" in breakdown, "Criticality column of the Component Breakdown"
     assert "Criticality High in the report's Component Breakdown" in AUTONOMY.read_text(encoding="utf-8"), "source of the critical components"
-    # A simple component at its class floor is not asked for higher-tier methods: the tier ceiling and the
-    # candidate criterion say so in the same words, and the ceiling never lifts to L5.
-    floor = "Class A component at its mandatory floor"
-    for path in (MATURITY, SV / "skills" / "assess-verification" / "SKILL.md"):
-        assert floor in path.read_text(encoding="utf-8"), f"{path.name}: the simple-component rule"
-    assert "its tier enables up to L4 under the\nlimits below" in MATURITY.read_text(encoding="utf-8"), "ceiling of a simple component"
+    # A simple component at its class floor is not asked for higher-tier methods. The rule names every condition
+    # it rests on, sits between the tier table and the limits it defers to, and never lifts to L5; the Scoring
+    # rule, the mapping and the candidate criterion select the same components. Whitespace is folded: a re-wrap
+    # is no change.
+    def fold(path: Path) -> str:
+        return " ".join(path.read_text(encoding="utf-8").split())
+
+    scoring, _, mapping = fold(MATURITY).partition("## Mapping to autonomy levels")
+    rule, _, limits = mapping.rpartition("The mapping is a ceiling, never an award.")
+    rule = rule.rsplit("|", 1)[-1]  # the paragraph between the tier table and the limits
+    skill = fold(SV / "skills" / "assess-verification" / "SKILL.md")
+    same = "at its mandatory floor with no identified gap"
+    assert same in scoring and same in rule and same in skill, "one set of components in the Scoring rule, the mapping and Step 8"
+    for condition in (
+        "whose only bug-surface class is A (`bug-surface-routing.md`: no secondary class, no hand-rolled synchronization)",
+        "keeps its tier as scored",
+        "every floor check is `live` and that the report names no failure mode the floor misses",
+        "while Missing Oracles rates its oracle strong",
+        "only while its expectation is traced to a current requirement and the agent cannot edit it",
+        "enables up to L4 under the limits below",
+        "A deployed component reaches L4 only with the operational indicators of Tier 4 that apply to it",
+        "Otherwise this table applies",
+    ):
+        assert condition in rule, f"simple-component rule: {condition!r}"
+    assert "L5" not in rule, "the simple-component rule never lifts to L5"
+    for limit in (
+        "only while that component has no material qualification gap",
+        "enables at most L3 on that path, whatever the tier",
+        "mark it provisional",
+    ):
+        assert limit in limits, f"limit the simple-component rule defers to: {limit!r}"
+    routing = fold(REFS / "bug-surface-routing.md")
+    assert "| A | Types (domain newtypes for IDs and units), lint, focused unit tests |" in routing, "mandatory floor of Class A"
+    assert "*Implementing* one is Class C even when the component is small" in routing, "implementing a primitive is not Class A"
+    assert f"(for a component whose only class is A, {same}: its focused unit tests)" in skill, "candidate criterion of a simple component"
+    assert "exact input/output only while its expectation is traced to a current requirement" in skill, "Step 5: when an exact oracle is strong"
+    assert "- At least one strong oracle, no oracle rot flagged in Step 5" in skill, "a candidate still needs a strong oracle"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:
