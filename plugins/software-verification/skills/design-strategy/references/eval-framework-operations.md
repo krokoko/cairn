@@ -34,7 +34,8 @@ with the code so that every change to them passes the same gate.
 # Eval Results — [Date]
 
 ## Summary
-- Tasks attempted: N (capability: N1, regression: N2)
+- Run on: commit, model ID, agent configuration
+- Tasks attempted: N (capability: N1, regression: N2); errored before a verdict (timeout, infrastructure): E
 - Success rate: X% pass@1, P% pass^k (k runs per task)
 - Severe failures: S1 wrong and green, S2 harmful side effect
 - Merge rate on sampled passing runs: M% (or "not reviewed")

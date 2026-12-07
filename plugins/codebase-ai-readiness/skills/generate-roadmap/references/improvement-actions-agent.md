@@ -61,7 +61,7 @@ Continues `improvement-actions.md`. Actions for failure mode legibility, feedfor
 
 | Action | Effort | Impact | Notes |
 |--------|--------|--------|-------|
-| Split files >500 lines into focused, single-responsibility modules | Medium | +15-25 | Largest impact on agent comprehension |
+| Split files >500 lines into focused, single-responsibility modules | Medium | +15-25 | Largest impact on agent comprehension; do not split cohesive code only to get under the count |
 | Add per-module READMEs with purpose and API summary | Medium | +10-15 | Enables progressive context loading |
 | Rename generic files (utils, helpers, common) to domain-specific names | Small | +10-15 | Improves search and retrieval |
 | Add explicit module exports (barrel files, `__init__.py`) | Small | +10-15 | Clear public API surface |
