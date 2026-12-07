@@ -65,6 +65,7 @@ SCENARIOS = [
     "Agent-writable gate",
     "Incomplete reviewer",
     "Stale evidence",
+    "Stale expectation",
     "Budget exhaustion",
     "Inaccessible evidence",
     "Justified exclusions",
