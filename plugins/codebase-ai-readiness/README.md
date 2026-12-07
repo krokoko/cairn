@@ -50,6 +50,14 @@ Commit `readiness-report.md` with the code it describes. `/generate-roadmap` dat
 
 This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings and the rows of its Verification Effectiveness and Assurance table before recommending a level: a gating check on a Critical or High risk component that is unqualified or stale caps the level at L3; L5 is recommended only when that table rates the check that carries each critical component's strong oracle gating, and qualified or partially qualified; and the report's debt IDs (`VD-n`) are cited in blockers and roadmap. A report written before that section existed is read for oracles only: when the score maps to L4 or L5 the level is L4 at most and marked provisional, and qualification is listed as a blocker to confirm until `/assess-verification` is re-run. With no report the same holds until `/assess-verification` is run, and the level is also one below the score-mapped level unless property, contract or reference checks, or gating mutation testing, are found on critical modules. The two work well together but can be used independently.
 
+## Changes in 0.7.0
+
+No report format change: reports written by earlier versions need no migration.
+
+- The report hook now rejects a `readiness-report.md` whose level is above the level its score maps to, or above a limit named on its **Autonomy cap applied** line.
+- L5 needs a record that staging, telemetry and delivery ran, not only their configuration. Expect L4, with a blocker to confirm, where no run can be read.
+- A `verification-report.md` older than a change to the checks, CI or components it rates keeps its caps and establishes nothing: at a score that maps to L4 or L5 the level is provisional, and L5 is not recommended, until `/assess-verification` is re-run.
+
 ## Installation
 
 Install via the Cairn plugin marketplace in your AI agent (Claude Code, Codex, Cursor, Kiro, or any other Agent Plugins client). Per-client steps are in the [root README](../../README.md#getting-started). In Claude Code:

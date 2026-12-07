@@ -63,6 +63,11 @@ The AI Readiness plugin answers "where are we?" while this plugin answers "what 
 - `verification-strategy.md`, `ai-smells-gates-report.md`, `readiness-report.md` and `readiness-roadmap.md` need no migration: their required headings and lines are unchanged, and the additions (Qualification experiments, Unqualified gates, debt ID citations) sit inside existing sections.
 - Expect a lower readiness level after the first run where it applies: a gating check on a Critical or High risk component with no retained evidence that it works now limits the autonomy level to L3 until it is qualified. L5 is recommended only when the report also rates the check that carries each critical component's strong oracle gating, and qualified or partially qualified.
 
+Version 0.8.0 changes no required heading or line; `verification-strategy.md` gains an optional **Source report** line. Two rules change what a report can say:
+
+- A check whose expectation no longer matches a requirement that changed after its last qualifying run is rated `stale`, and its oracle weak. On a gating check of a Critical or High risk component this limits the autonomy level to L3 until the expectation is reviewed and the check requalified. A requirement that changed and still matches changes nothing.
+- A Class A component (a local invariant) that has what its bug-surface class routes to is no longer asked for property tests or contracts: it can be rated Ready, and its tier enables up to L4 under the same qualification limits as any other component.
+
 ## Installation
 
 Install via the Cairn plugin marketplace in your AI agent (Claude Code, Codex, Cursor, Kiro, or any other Agent Plugins client). Per-client steps are in the [root README](../../README.md#getting-started). In Claude Code:
