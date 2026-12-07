@@ -49,7 +49,7 @@ lists the files written after it.
 **Hook/alias recommendations**: ...
 **Ceremony flags** (formal or simulation tools on Class A with no identified gap): ...
 
-**Qualification experiments** (one row per `unqualified`, `partially qualified` or `stale` row of the report that takes an experiment: a judge-path, agent-loop or automated-promotion row goes with its debt ID on the Protected evidence paths or Loop budgets and escalation line, and a row whose Gap starts with `to confirm:` goes under the table with the action that makes its evidence readable; "none" when it lists none; "not assessed" when the report has no Verification Effectiveness and Assurance section):
+**Qualification experiments** (one row per `unqualified`, `partially qualified` or `stale` row of the report that takes an experiment: a judge-path, agent-loop or automated-promotion row goes with its debt ID on the Protected evidence paths or Loop budgets and escalation line, and a row whose Gap starts with `to confirm:` goes under the table with the action that makes its evidence readable, as does a row whose Gap is Stale expectation, with the review that comes before its experiment; "none" when it lists none; "not assessed" when the report has no Verification Effectiveness and Assurance section):
 
 | Debt ID | Check / property | Target scope (fault class; configuration) | Experiment (known-bad input, expected failure, clean control) | Cost tier | Evidence to retain | Requalify when |
 |---------|------------------|-------------------------------------------|----------------------------------------------------------------|-----------|--------------------|----------------|

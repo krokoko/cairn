@@ -105,6 +105,11 @@ def tables(source: Path | str) -> list[tuple[str, list[str], list[list[str]]]]:
     return found
 
 
+def fold(path: Path) -> str:
+    """A file's text with every run of whitespace folded to one blank: a re-wrap is no change."""
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
 def rule_rows() -> dict[str, dict[str, str]]:
     """Gap rules of the signals reference: label -> dimension, status and absent:/failed: marker."""
     rules: dict[str, dict[str, str]] = {}
@@ -236,6 +241,9 @@ def violations(case: dict, rules: dict[str, dict[str, str]], types: list[str]) -
                 found.append("an absent: gap cites no evidence reference")
         if exp.get("debt_type") not in types:
             found.append("a liability needs a debt type from the report template")
+        named = [name for name in types if f"`{name}`" in rule["remediation"]]
+        if named and exp.get("debt_type") not in named:  # the rule row names the debt row its finding is filed under
+            found.append(f"rule {case['rule']!r} files its debt under {' or '.join(named)}")
         if not re.fullmatch(r"VD-\d+", exp.get("debt_id") or ""):
             found.append("a liability cites its debt ID")
     elif gap or exp.get("debt_type") or exp.get("debt_id") or exp.get("material") or (status != "qualified" and exp.get("evidence_ref")):
@@ -377,21 +385,37 @@ def test_credit_and_gaps_follow_the_evidence() -> None:
     ):
         found.append("a loop is qualified only when its spent budget reaches a person")
     # A changed requirement is a prompt to re-read and never a finding: only an expectation that no longer matches
-    # counts, as a failure that no rerun clears, and the prompt's two commands read history and change nothing.
-    taxonomy = " ".join((REFS / "verification-taxonomy.md").read_text(encoding="utf-8").split())
-    stale = next((row[0] for row in observed["Evidence traceability and freshness"] if "Stale expectation" in row[1]), "")
-    prompt = (
-        "never a finding by itself", "`git diff <expectation commit> -- <requirement file>`", "-L<first>,<last>:<test file>",
-        "a quiet prompt is never evidence",
-    )
-    if (
-        verdict.get("Stale expectation") != ("unqualified", "failed:")
-        or "no longer matches the requirement it cites" not in stale
-        or "whose expectations still match is no gap" not in stale
-        or "neither does a changed requirement" not in rules_text
-        or "which no green rerun clears" not in rules_text
-        or not all(phrase in taxonomy for phrase in prompt)
-    ):
+    # counts, as a failure that no rerun clears and no experiment replaces, filed once as oracle rot. The prompt's
+    # three commands read history and change nothing, and they date the lines of the expectation, not the test file.
+    row = next((row for row in observed["Evidence traceability and freshness"] if "Stale expectation" in row[1]), [""] * 3)
+    held = next((row for _, _, rows in tables(RULES) for row in rows if row[0].startswith("Oracle rot, stale expectation")), [""] * 3)
+    shown = next((row for _, _, rows in tables(RULES) for row in rows if row[0] == "Stale expectation"), [""] * 4)
+    stated = [
+        (row[0], "An expectation the check asserts no longer matches the requirement it cites, as that requirement reads now"),
+        (row[0], "whatever the fault-detection evidence shows and whenever it was produced"),
+        (row[0], "A changed requirement whose expectations still match is no gap"),
+        (row[2], "Review the expectation against the requirement as it reads now, then requalify; cite the `Oracle rot` row"),
+        (fold(RULES), "or the runner, mutation or tool configuration changed). Keep the last qualifying run and record `stale`."),
+        (fold(RULES), "and neither does a changed requirement: an expectation that no longer matches it is a failure (`unqualified`, "
+         "Stale expectation), which no green rerun clears, and one that still matches is no gap."),
+        (held[1], "`unqualified` (`failed:` Stale expectation) for the property whose expectation no longer matches its requirement, "
+         "even when every mutant is killed; Evidence cites the expectation and the requirement at the commits read"),
+        (held[2], "The `Oracle rot` row, with no `Weak oracle` row beside it"),
+        (shown[3], "`failed:` Stale expectation; the `Oracle rot` row. A green rerun changes nothing"),
+        (fold(REFS / "verification-taxonomy.md"), "date the requirement (`git log -1 --format='%h %cs' -- <requirement file>`) and the lines that hold "
+         "each expectation (`git log -1 --format='%h %cs' -s -L<first>,<last>:<test file>`; a later change elsewhere in the test file proves no review, and neither does one to those lines that kept the asserted value, which the same command shows without `-s`). A requirement that changed "
+         "after those lines is a reason to re-read the expectation against it as it reads now (what changed: "
+         "`git diff <expectation commit> -- <requirement file>`), never a finding by itself. Flag oracle rot only where an "
+         "expectation no longer matches, and rate that oracle weak. The prompt finds nothing where no test cites a requirement, "
+         "where the requirement is kept outside the repository, and on a shallow clone, which dates every older change at its "
+         "first commit: a quiet prompt is never evidence that no expectation is stale."),
+        (fold(SV / "skills" / "design-strategy" / "references" / "verification-cost-tiers.md"), "A row whose Gap is Stale expectation gets a "
+         "review: a person checks the expectation against the requirement as it reads now and corrects it, since a run on the old "
+         "expectation passes and qualifies nothing; the experiment of its suite follows the correction."),
+        (fold(SV / "skills" / "design-strategy" / "references" / "verification-cost-tiers.md"), "| Tests or assertions of the invariant are "
+         "removed or weakened, or the mutation configuration or the tool changes |"),
+    ]
+    if verdict.get("Stale expectation") != ("unqualified", "failed:") or not all(phrase in text for text, phrase in stated):
         found.append("a changed requirement prompts a re-read; only an expectation that no longer matches is a failure")
     assert not found, found
 
@@ -503,9 +527,6 @@ def test_consumers_share_the_contract() -> None:
     # it rests on, sits between the tier table and the limits it defers to, and never lifts to L5; the Scoring
     # rule, the mapping and the candidate criterion select the same components. Whitespace is folded: a re-wrap
     # is no change.
-    def fold(path: Path) -> str:
-        return " ".join(path.read_text(encoding="utf-8").split())
-
     scoring, _, mapping = fold(MATURITY).partition("## Mapping to autonomy levels")
     rule, _, limits = mapping.rpartition("The mapping is a ceiling, never an award.")
     rule = rule.rsplit("|", 1)[-1]  # the paragraph between the tier table and the limits
@@ -515,18 +536,20 @@ def test_consumers_share_the_contract() -> None:
     for condition in (
         "whose only bug-surface class is A (`bug-surface-routing.md`: no secondary class, no hand-rolled synchronization)",
         "keeps its tier as scored",
-        "every floor check is `live` and that the report names no failure mode the floor misses",
+        "every floor check is `live` and that the report names no failure mode the floor misses; its qualification gaps are left to the limits below",
+        "Property tests, contracts and formal methods are not routed to its class by default",
         "while Missing Oracles rates its oracle strong",
         "only while its expectation is traced to a current requirement and the agent cannot edit it",
-        "enables up to L4 under the limits below",
-        "A deployed component reaches L4 only with the operational indicators of Tier 4 that apply to it",
-        "Otherwise this table applies",
+        "it is not held to this table above Tier 2 for those methods: its Tier 2 or 3 enables up to L4 under the limits below, "
+        "and so does the overall tier when only such components set it",
+        "A deployed component reaches L4 only with the operational indicators of Tier 4 that apply to it, and L3 without them. Otherwise this table applies; a weak oracle is remedied by the trace or by protecting the test paths, "
+        "not by a higher-tier method",
     ):
         assert condition in rule, f"simple-component rule: {condition!r}"
     assert "L5" not in rule, "the simple-component rule never lifts to L5"
     for limit in (
         "only while that component has no material qualification gap",
-        "enables at most L3 on that path, whatever the tier",
+        "enables at most L3 on that path, whatever the tier, and the same holds for the overall tier",
         "mark it provisional",
     ):
         assert limit in limits, f"limit the simple-component rule defers to: {limit!r}"
@@ -536,21 +559,36 @@ def test_consumers_share_the_contract() -> None:
     assert f"(for a component whose only class is A, {same}: its focused unit tests)" in skill, "candidate criterion of a simple component"
     assert "exact input/output only while its expectation is traced to a current requirement" in skill, "Step 5: when an exact oracle is strong"
     assert "- At least one strong oracle, no oracle rot flagged in Step 5" in skill, "a candidate still needs a strong oracle"
+    assert "Not ready = no strong oracle" in skill, "a component with no strong oracle is Not ready"
+    assert "is not strong: write `weak (agent-writable)`" in skill, "an oracle the agent can edit is not strong"
+    assert "exact I/O only while its expectation is traced to a current requirement |" in fold(REFS / "verification-taxonomy.md"), "taxonomy: when an exact oracle is strong"
+    for signal in ("a primary class (secondary allowed)", "| Hand-rolled synchronization:", "custom lock-free queue, cache or pool | C ("):
+        assert signal in routing, f"classification signal the simple-component rule names: {signal!r}"
+    transitions = fold(AR / "skills" / "generate-roadmap" / "references" / "level-transitions.md")
+    roadmap = "(for a component whose only bug-surface class in a verification report is A, a local invariant, at its mandatory floor with no gap that report names: its focused unit tests)"
+    assert roadmap in transitions, "level-transitions.md: the L3 to L4 minimum of a simple component"
+    routed = "property tests and contract checks where the bug-surface class routes to them (Step 7)"
+    assert routed in fold(SV / "skills" / "design-strategy" / "SKILL.md"), "design-strategy: High risk asks for what the class routes to"
     # L5: staging, telemetry and delivery need a record that they ran. The level rule says what counts, keeps a
     # record that does not exist (missing) apart from one that cannot be read (not inspectable), and the roadmap's
     # L4 to L5 checklist asks for the record too.
     autonomy = fold(AUTONOMY)
     for phrase in (
-        "configuration alone does not meet the prerequisite: it needs a record that it ran",
-        "was read and holds none, the prerequisite is missing",
+        'A "not inspectable" prerequisite is not met: recommend L4 and list it as a blocker to confirm.',
+        "For the staging, telemetry and delivery rows, configuration alone does not meet the prerequisite: it needs a record that it ran "
+        "(a successful deploy run to the pre-production environment or test run on the simulation or stand-ins, a run of an alert "
+        "rule test or a fired alert, a rollback drill or a rollout that its analysis rolled back; read workflow runs with "
+        "`gh run list --workflow <name> --limit 5`).",
+        "When every place the record would be kept was read and holds none, the prerequisite is missing",
         'cannot be read (no `gh` access, a system outside the repository), it is "not inspectable"',
+        "| L5 hard prerequisites | Score 91+ but any prerequisite below is missing | L4; list each missing prerequisite under Blockers |",
     ):
         assert phrase in autonomy, f"autonomy-levels.md, L5 run record: {phrase!r}"
     rows = next(rows for _, header, rows in tables(AUTONOMY) if header[:1] == ["Prerequisite"])
     for name in ("Staging or simulation environment", "Telemetry that detects silent failures", "Progressive delivery with automated rollback"):
         assert any(row[0] == name for row in rows), f"L5 prerequisite row the run-record rule names: {name!r}"
-    transitions = AR / "skills" / "generate-roadmap" / "references" / "level-transitions.md"
-    assert "needs a record that each ran, not only its configuration" in fold(transitions), "level-transitions.md: L5 needs a record"
+    record = "needs a record that each ran, not only its configuration: plan the first run or drill and keep its record where the assessment can read it"
+    assert record in transitions, "level-transitions.md: L5 needs a record, kept where the assessment can read it"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:

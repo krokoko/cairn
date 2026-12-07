@@ -54,7 +54,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 ## L3 to L4: Bounded iteration -> Verified autonomy
 
 **Minimum requirements:**
-- Property-based tests or contracts cover critical invariants (for a component that a verification report classes A, a local invariant, at its mandatory floor: its focused unit tests)
+- Property-based tests or contracts cover critical invariants (for a component whose only bug-surface class in a verification report is A, a local invariant, at its mandatory floor with no gap that report names: its focused unit tests)
 - Coverage is tracked and enforced above a threshold; mutation testing on critical modules checks that those tests can fail (coverage alone can be met by tests that assert nothing)
 - Deterministic environment and deployment (reproducible environment, infrastructure as code)
 - Architecture decisions are documented

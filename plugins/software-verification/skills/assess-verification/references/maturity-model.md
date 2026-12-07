@@ -92,8 +92,9 @@ Missing Oracles rates its oracle strong (an exact oracle is strong only while it
 traced to a current requirement and the agent cannot edit it), it is not held to this table above
 Tier 2 for those methods: its Tier 2 or 3 enables up to L4 under the limits below, and so does the
 overall tier when only such components set it. A deployed component reaches L4 only with the
-operational indicators of Tier 4 that apply to it. Otherwise this table applies; a weak oracle is
-remedied by the trace or by protecting the test paths, not by a higher-tier method.
+operational indicators of Tier 4 that apply to it, and L3 without them. Otherwise this table
+applies; a weak oracle is remedied by the trace or by protecting the test paths, not by a
+higher-tier method.
 
 The mapping is a ceiling, never an award. A tier enables L4 or L5 for a component only while that
 component has no material qualification gap: a check that is required (`gating`, or `enforcing` for a reviewer) but has not
