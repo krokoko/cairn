@@ -84,6 +84,7 @@ section_body() {
 }
 
 ERRORS=""
+unset GREP_OPTIONS # BSD grep honours it: --color=always would corrupt the numbers read below
 
 if [[ "$FILENAME" == "readiness-report.md" ]]; then
   # Check required sections
@@ -116,23 +117,29 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   fi
 
   # Cross-field consistency: the cap rules only lower a level, so the stated level can exceed
-  # neither the level its score maps to (bands of autonomy-levels.md) nor a limit named on the cap
-  # line ("Capped at L3: ...", "L4, not L5: ...").
-  # ponytail: reads the physical line that carries the label; a limit on a wrapped continuation
-  # line is not seen. Parse the whole paragraph if reports start wrapping that line.
+  # neither the level its score maps to (bands of autonomy-levels.md) nor a limit named after the
+  # cap label ("Capped at L3: ...", "at most L3", "L4, not L5: ...", "One level below ...").
+  # The cap text runs from its label to the Containment line, so a wrapped line or a list under
+  # the label is read. It stops there: a containment level can be written "L1, not L2".
   if has_h2 "Overall Score" && has_h2 "Recommended Autonomy Level"; then
-    score=$(section_body "Overall Score" | grep -oE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
-    level=$(section_body "Recommended Autonomy Level" | grep -oE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
-    limit=$(section_body "Recommended Autonomy Level" | grep -E 'Autonomy cap applied[*]*:' | grep -oE '[Cc]apped at L[0-5]|L[0-5], not L[0-5]' | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
+    score=$(section_body "Overall Score" | grep -aoE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
+    level=$(section_body "Recommended Autonomy Level" | grep -aoE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
+    captext=$(section_body "Recommended Autonomy Level" | LC_ALL=C awk '/Containment[*]*:/ { on = 0 } /Autonomy cap applied[*]*:/ { on = 1 } on' || true)
+    limit=$(grep -aoE '([Cc]apped at|[Aa]t most) [*]*L[0-5]|L[0-5][*]*, not [*]*L[0-5]' <<< "$captext" | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
     if [ -n "$score" ] && [ -n "$level" ]; then
       mapped=0
       for bound in 16 36 56 76 91; do
         if [ "$score" -ge "$bound" ]; then mapped=$((mapped + 1)); fi
       done
+      # "One level below the score-mapped level" (the Unknown oracle strength rule) names a limit too
+      if [ "$mapped" -gt 0 ] && grep -aqiE 'one level below (the (score|mapped)|L[0-5])' <<< "$captext" \
+        && { [ -z "$limit" ] || [ "$limit" -ge "$mapped" ]; }; then
+        limit=$((mapped - 1))
+      fi
       if [ "$level" -gt "$mapped" ]; then
-        ERRORS="${ERRORS}Level L${level} is above L${mapped}, the level a score of ${score}/100 maps to: the cap rules only lower a level. "
+        ERRORS="${ERRORS}Level L${level} is above L${mapped}, the level a score of ${score}/100 maps to: the cap rules only lower a level, so recommend L${mapped} or lower. "
       elif [ -n "$limit" ] && [ "$level" -gt "$limit" ]; then
-        ERRORS="${ERRORS}Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line. "
+        ERRORS="${ERRORS}Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line: recommend L${limit} or lower if that rule fired; if it did not, take it off that line, which names only the rules that fired. "
       fi
     fi
   fi
@@ -141,17 +148,26 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   if has_h2 "Category Breakdown"; then
     body=$(section_body "Category Breakdown")
     missing=""
+    unscored=""
     for category in "Structure and modularity" "Documentation" "Testable boundaries" "CI reliability" \
       "Typing strength" "Deterministic environment and deployment" "Architecture decisions" \
       "Machine-readable intent" "Progressive context disclosure" "Hidden state and magic" \
       "Repository-scale reasoning" "Failure mode legibility" "Feedforward surfaces" \
       "Compound engineering readiness" "Context engineering friendliness"; do
-      if ! grep -qiE "^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|" <<< "$body"; then
+      row="^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|"
+      if ! grep -qiE "$row" <<< "$body"; then
         missing="${missing}${category}; "
+      elif ! grep -qiE "${row}[[:space:]*]*(100|[0-9]{1,2})([^0-9]|\$)" <<< "$body"; then
+        # generate-roadmap compares each category score with a floor: a template placeholder,
+        # a blank or a number above 100 gives it nothing to compare
+        unscored="${unscored}${category}; "
       fi
     done
     if [ -n "$missing" ]; then
       ERRORS="${ERRORS}Category Breakdown must list all 15 categories by name; missing: ${missing}"
+    fi
+    if [ -n "$unscored" ]; then
+      ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100 in its Score cell; not scored: ${unscored}"
     fi
   fi
 fi

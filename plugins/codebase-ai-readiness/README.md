@@ -54,7 +54,7 @@ This plugin answers "where are we?"; the Software Verification plugin answers "w
 
 No report format change: reports written by earlier versions need no migration.
 
-- The report hook now rejects a `readiness-report.md` whose level is above the level its score maps to, or above a limit named on its **Autonomy cap applied** line.
+- The report hook now rejects a `readiness-report.md` whose level is above the level its score maps to, or above a limit named on its **Autonomy cap applied** line, and one whose category rows carry no score from 0 to 100.
 - L5 needs a record that staging, telemetry and delivery ran, not only their configuration: a successful deploy or stand-in test run, an alert rule test or a fired alert, a rollback that ran. Expect L4 where no such record exists (a missing prerequisite) or where it cannot be read (a blocker to confirm).
 - A `verification-report.md` older than a change to the checks, CI or components it rates keeps its caps and establishes nothing: at a score that maps to L4 or L5 the level is provisional, and L5 is not recommended, until `/assess-verification` is re-run.
 
