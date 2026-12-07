@@ -203,8 +203,9 @@ recommend the lowest level any one rule allows.
 - **2.8 Machine-readable intent** below 51, or spec-first artifacts absent (no requirement files and
   no executable acceptance criteria per `references/spec-first-artifacts.md`): at most **L3**.
 - **2.3 Testable boundaries** below 51: at most **L3**.
-- If a `verification-report.md` exists in the codebase, read its Missing Oracles section: a weak or
-  missing oracle on a critical component means at most **L3**.
+- If a `verification-report.md` exists in the codebase, date it (Assurance rules of the reference)
+  and read its Missing Oracles section: a weak or missing oracle on a critical component means at
+  most **L3**.
 - In the same report, read the rows of its Verification Effectiveness and Assurance table, not the
   summary on its Overall tier line. A material qualification gap (Enforcement gating or enforcing,
   Risk class Critical or High, Qualification unqualified or stale) means at most **L3**. When the

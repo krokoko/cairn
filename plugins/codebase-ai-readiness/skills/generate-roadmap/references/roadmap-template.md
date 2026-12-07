@@ -12,6 +12,8 @@ Critical path the actions that keep each cap and prerequisite satisfied, or one 
 ```markdown
 # AI Readiness Roadmap
 
+**Source report**: [path; last committed at <commit> on <date>, or "not committed"; changed since: "nothing the report scored", or the areas that changed]
+
 **Current level**: LX | **Target level**: LY | **Current score**: XX/100 | **Score needed**: YY/100
 
 ## Critical path (must-do for next level)

@@ -33,6 +33,8 @@ Takes an existing verification report (or performs lightweight discovery) and de
 
 Assesses whether the codebase has automated gates to catch AI-generated code smells across **11 categories** (plausible fabrication, shallow error handling, vacuous tests, vacuous formal specs, implicit drift, and more), plus the security and test-gaming controls that sit beside them. For the test and formal-spec categories it also lists gates that are enforced with no retained evidence that they work. Outputs `ai-smells-gates-report.md`.
 
+Commit `verification-report.md` with the code it describes. `/design-strategy` and the readiness plugin's `/assess-readiness` date the report from git and say what changed since before they rely on it: a report older than a change to the checks, CI or components it rates still caps, and establishes nothing new until `/assess-verification` is re-run. A report that was never committed can only be compared by file time.
+
 ## Verification methods covered
 
 | Category | Methods |

@@ -82,6 +82,13 @@ is `partially qualified` or `not applicable` never caps. A debt ID that fires bo
 rule and the Assurance gaps rule is listed once. For a report with no such section, recommend
 re-running the verification assessment: never infer a status here.
 
+Date the report before reading it (`git log -1 --format='%h %cs' -- verification-report.md`; what
+changed since: `git diff --stat <commit>`; no commit of it, or edited since:
+`find . -newer verification-report.md -type f -not -path './.git/*'`). When checks, CI or the
+components it rates changed after it, its rows describe an earlier state: keep any cap they fire, but
+let them establish nothing. The Assurance not established rule then fires as for a report with no
+such section, and its blocker names the report's commit and date.
+
 L5 hard prerequisites and where to look. Mark a row "not applicable" for libraries and CLIs with
 no deployment; mark it "not inspectable" when the evidence lives outside the repository. A "not
 inspectable" prerequisite is not met: recommend L4 and list it as a blocker to confirm. For the

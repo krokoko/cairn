@@ -5,6 +5,8 @@ Write `verification-strategy.md` with the following structure:
 ```markdown
 # Verification Strategy
 
+**Source report**: [`verification-report.md`, last committed at <commit> on <date>, or "not committed"; changed since: "nothing it rates", or what changed. Without a report: "none (lightweight discovery)"]
+
 ## Component Strategies
 
 | Component | Archetype | Risk class | Current | Recommended additions | Effort |

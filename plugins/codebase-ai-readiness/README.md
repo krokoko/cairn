@@ -24,6 +24,8 @@ Performs a full assessment of the codebase. Examines structure, documentation, t
 
 Takes an existing readiness report and generates a detailed improvement plan to reach the next autonomy level (or a specified target). Outputs `readiness-roadmap.md` with an **L2 → L3 hinge** section when the plan crosses that boundary (current ≤ L2, target ≥ L3).
 
+Commit `readiness-report.md` with the code it describes. `/generate-roadmap` dates the report from git and names what changed since on the roadmap's **Source report** line; when scored files changed, re-running `/assess-readiness` comes first. A report that was never committed can only be compared by file time.
+
 ## Categories assessed
 
 | Category | What it measures |
