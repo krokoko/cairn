@@ -118,7 +118,7 @@ Recommend how verification evidence should flow through CI/CD:
 - What an exhausted verification budget (a time, cost or attempt limit) does: it escalates to a person with the evidence gathered; it never passes, skips or approves
 - For high/critical risk, require a signed evidence attestation (in-toto/SLSA via Sigstore/Cosign or GitHub artifact attestations) as the evidence rail — it records what ran on which commit with what verdict, not output correctness
 
-Check rail coverage (see `references/harness-architecture.md`): the stack should have one pre-merge rail, one boundary rail, one production-proximate rail, and one evidence rail.
+Check rail coverage (see `references/harness-architecture.md`): the stack should have one pre-merge rail, one boundary rail, one production-proximate rail, and one evidence rail, or say why a rail does not apply.
 
 ### Step 7: Design verification cost tiers
 
@@ -309,9 +309,9 @@ migrations), or changes to configuration, feature flags, policy data or generate
 failure mode agents default to.
 
 - **Parallel Change** for interface/shape changes: expand (add new form alongside old) → migrate
-  callers incrementally → contract (remove old). No breaking window; each phase ships reversibly.
-  State how equivalence of old and new is checked in each phase (in-process experiment, shadow or
-  replay diff) and when the old form may be removed.
+  callers incrementally → contract (remove old). Callers see no breaking window; a rollback does
+  not undo written data. State how equivalence of old and new is checked in each phase (in-process
+  experiment, shadow or replay diff) and when the old form may be removed.
 - **Sweep** for one-rule-many-files changes: prefer codemods over regex; write the rule down, sample
   3-4 sites, execute in small batches, and gate each batch on tests + diff review.
 - **Migration lint** for schema changes: gate each migration on Squawk, strong_migrations or Atlas

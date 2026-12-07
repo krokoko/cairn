@@ -522,6 +522,11 @@ filled="$(awk '/^```/ { fence = !fence; next } fence' "$AR_REF/assess-readiness/
 out=$(run_validator "$READINESS" readiness-report.md "$filled")
 expect "readiness-report: a report that follows the template validates" "$out" "validated successfully"
 
+# Claims the skills once stated more strongly than the method shows must not come back
+overclaims=$(grep -rlE 'Highest confidence|no breaking window at all|each phase ships reversibly|If mutations survive, tests are weak|cannot access or game them' \
+  --include='*.md' "$REPO_ROOT/plugins" || true)
+expect "skills and references: no corrected overclaim is back" "overclaims=[$overclaims]" "overclaims=[]"
+
 # ---------------------------------------------------------------------------
 # Python test modules: reference path resolution (validate-references.py) and the
 # verification-effectiveness fixtures. Each prints one PASS or FAIL line per test.

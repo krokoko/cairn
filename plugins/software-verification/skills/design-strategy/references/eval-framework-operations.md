@@ -35,7 +35,7 @@ with the code so that every change to them passes the same gate.
 
 ## Summary
 - Run on: commit, model ID, agent configuration
-- Tasks attempted: N (capability: N1, regression: N2); errored before a verdict (timeout, infrastructure): E
+- Tasks attempted: N (capability: N1, regression: N2); runs errored before a verdict (harness, infrastructure): E
 - Success rate: X% pass@1, P% pass^k (k runs per task)
 - Severe failures: S1 wrong and green, S2 harmful side effect
 - Merge rate on sampled passing runs: M% (or "not reviewed")
@@ -46,7 +46,7 @@ with the code so that every change to them passes the same gate.
 
 | Task | Difficulty | Result | Iterations | Notes |
 |------|-----------|--------|------------|-------|
-| ... | ... | Pass/Fail | N | ... |
+| ... | ... | Pass/Fail/Error | N | ... |
 
 ## Regressions
 [Tasks that previously passed but now fail]
@@ -54,6 +54,9 @@ with the code so that every change to them passes the same gate.
 ## Improvements
 [Tasks that previously failed but now pass]
 ```
+
+A run that the harness or infrastructure stopped before a verdict counts in E and in neither rate
+until it is re-run. An agent that spent its own time or attempt budget failed the task.
 
 Keep the raw trajectory of every run beside the summary, in a portable format (ATIF JSON, or
 OpenTelemetry traces with the GenAI conventions). Iterations, tool calls, tokens and

@@ -37,7 +37,7 @@ Use Glob and Grep to understand the project. Treat the optional `[path-to-codeba
 - Find templates and generators (`plop`, `hygen`, cookiecutter, `.template` files)
 - Find agent containment config (sandbox and permission keys, pre-tool hooks, bypass flags in CI, scripts and docs) — load `references/agent-containment.md`
 - Find agent environment setup (`.github/workflows/copilot-setup-steps.yml`, `.cursor/environment.json`) and task intake (`.github/ISSUE_TEMPLATE/` issue forms)
-- Measure file size distribution: count lines across source files deterministically (glob source files + `wc -l`, excluding vendored/generated/build dirs), not by eyeballing a few. Report the share of files under 300 lines (the "good" target in category 2.15), the count over 500 lines, and the largest file. The two thresholds are distinct: 300 is the per-file comprehension target; 500 marks a file large enough to warrant splitting.
+- Measure file size distribution: count lines across source files deterministically (glob source files + `wc -l`, excluding vendored/generated/build dirs), not by eyeballing a few. Report the share of files under 300 lines (the "good" target in category 2.15), the count over 500 lines, and the largest file. The two thresholds are distinct: 300 is the per-file comprehension target; 500 marks a file large enough to consider splitting.
 
 ### Step 2: Assess each category
 
