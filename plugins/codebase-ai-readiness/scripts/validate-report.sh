@@ -120,26 +120,31 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   # neither the level its score maps to (bands of autonomy-levels.md) nor a limit named after the
   # cap label ("Capped at L3: ...", "at most L3", "L4, not L5: ...", "One level below ...").
   # The cap text runs from its label to the Containment line, so a wrapped line or a list under
-  # the label is read. It stops there: a containment level can be written "L1, not L2".
+  # the label is read. It stops there: a containment level can be written "L1, not L2". A
+  # "Containment:" entry inside the cap text ends it early. In "LX, not LY" the limit is LX.
   if has_h2 "Overall Score" && has_h2 "Recommended Autonomy Level"; then
     score=$(section_body "Overall Score" | grep -aoE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
     level=$(section_body "Recommended Autonomy Level" | grep -aoE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
     captext=$(section_body "Recommended Autonomy Level" | LC_ALL=C awk '/Containment[*]*:/ { on = 0 } /Autonomy cap applied[*]*:/ { on = 1 } on' || true)
-    limit=$(grep -aoE '([Cc]apped at|[Aa]t most) [*]*L[0-5]|L[0-5][*]*, not [*]*L[0-5]' <<< "$captext" | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
+    limit=$(LC_ALL=C grep -aoE '([Cc]apped at|[Aa]t most) [*]*L[0-5]|L[0-5][*]*, not [*]*L[0-5]' <<< "$captext" | LC_ALL=C awk '{ sub(/, not .*/, ""); print }' | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
     if [ -n "$score" ] && [ -n "$level" ]; then
       mapped=0
       for bound in 16 36 56 76 91; do
         if [ "$score" -ge "$bound" ]; then mapped=$((mapped + 1)); fi
       done
       # "One level below the score-mapped level" (the Unknown oracle strength rule) names a limit too
-      if [ "$mapped" -gt 0 ] && grep -aqiE 'one level below (the (score|mapped)|L[0-5])' <<< "$captext" \
+      if [ "$mapped" -gt 0 ] && LC_ALL=C grep -aqiE 'one level below (the (score|mapped)|L[0-5])' <<< "$captext" \
         && { [ -z "$limit" ] || [ "$limit" -ge "$mapped" ]; }; then
         limit=$((mapped - 1))
+      fi
+      # "Provisional" (the Assurance not established rule) never goes with L5: at 91+ that rule gives L4
+      if LC_ALL=C grep -aqE '[Pp]rovisional' <<< "$captext" && { [ -z "$limit" ] || [ "$limit" -gt 4 ]; }; then
+        limit=4
       fi
       if [ "$level" -gt "$mapped" ]; then
         ERRORS="${ERRORS}Level L${level} is above L${mapped}, the level a score of ${score}/100 maps to: the cap rules only lower a level, so recommend L${mapped} or lower. "
       elif [ -n "$limit" ] && [ "$level" -gt "$limit" ]; then
-        ERRORS="${ERRORS}Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line: recommend L${limit} or lower if that rule fired; if it did not, take it off that line, which names only the rules that fired. "
+        ERRORS="${ERRORS}Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line or in the text under it, up to the Containment line: recommend L${limit} or lower if that rule fired; if it did not, take it out of that text, which names only the rules that fired. "
       fi
     fi
   fi
@@ -157,9 +162,10 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
       row="^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|"
       if ! grep -qiE "$row" <<< "$body"; then
         missing="${missing}${category}; "
-      elif ! grep -qiE "${row}[[:space:]*]*(100|[0-9]{1,2})([^0-9]|\$)" <<< "$body"; then
+      elif ! grep -qiE "${row}[^|0-9/]*(100|[0-9]{1,2})([^0-9]|\$)" <<< "$body"; then
         # generate-roadmap compares each category score with a floor: a template placeholder,
-        # a blank or a number above 100 gives it nothing to compare
+        # a blank or a number above 100 gives it nothing to compare. A marker before the number
+        # ("~62", "**62**") is allowed; the score sits in the cell after the name.
         unscored="${unscored}${category}; "
       fi
     done
@@ -167,7 +173,7 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
       ERRORS="${ERRORS}Category Breakdown must list all 15 categories by name; missing: ${missing}"
     fi
     if [ -n "$unscored" ]; then
-      ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100 in its Score cell; not scored: ${unscored}"
+      ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100 in the cell after its name, as in '| Documentation | 62 | notes |'; not scored: ${unscored}"
     fi
   fi
 fi
