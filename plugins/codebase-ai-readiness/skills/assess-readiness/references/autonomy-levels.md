@@ -93,10 +93,11 @@ L5 hard prerequisites and where to look. Mark a row "not applicable" for librari
 no deployment; mark it "not inspectable" when the evidence lives outside the repository. A "not
 inspectable" prerequisite is not met: recommend L4 and list it as a blocker to confirm. For the
 staging, telemetry and delivery rows, configuration alone does not meet the prerequisite: it needs a
-record that it ran (a deploy run to the pre-production environment or a test run on the stand-ins,
-an alert rule test or a fired alert, a rollout with its automated analysis or a rollback; read
-workflow runs with `gh run list --workflow <name> --limit 5`). Configuration with no readable record
-is "not inspectable".
+record that it ran (a successful deploy run to the pre-production environment or test run on the
+simulation or stand-ins, a run of an alert rule test or a fired alert, a rollback drill or a rollout
+that its analysis rolled back; read workflow runs with `gh run list --workflow <name> --limit 5`).
+When every place the record would be kept was read and holds none, the prerequisite is missing; when
+one cannot be read (no `gh` access, a system outside the repository), it is "not inspectable".
 
 | Prerequisite | Repository evidence |
 |--------------|---------------------|

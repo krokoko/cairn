@@ -100,3 +100,6 @@ Treat these as pass/fail gates, not scored categories:
 If any prerequisite is missing, the codebase is not L5-ready regardless of score: agents would ship
 defects faster than the (now absent) human reviewer could have caught them. Recommend staying at L4
 and closing the missing prerequisite first.
+
+For staging, telemetry and delivery the assessment needs a record that each ran, not only its
+configuration: plan the first run or drill and keep its record where the assessment can read it.

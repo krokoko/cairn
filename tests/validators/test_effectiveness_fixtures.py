@@ -536,6 +536,21 @@ def test_consumers_share_the_contract() -> None:
     assert f"(for a component whose only class is A, {same}: its focused unit tests)" in skill, "candidate criterion of a simple component"
     assert "exact input/output only while its expectation is traced to a current requirement" in skill, "Step 5: when an exact oracle is strong"
     assert "- At least one strong oracle, no oracle rot flagged in Step 5" in skill, "a candidate still needs a strong oracle"
+    # L5: staging, telemetry and delivery need a record that they ran. The level rule says what counts, keeps a
+    # record that does not exist (missing) apart from one that cannot be read (not inspectable), and the roadmap's
+    # L4 to L5 checklist asks for the record too.
+    autonomy = fold(AUTONOMY)
+    for phrase in (
+        "configuration alone does not meet the prerequisite: it needs a record that it ran",
+        "was read and holds none, the prerequisite is missing",
+        'cannot be read (no `gh` access, a system outside the repository), it is "not inspectable"',
+    ):
+        assert phrase in autonomy, f"autonomy-levels.md, L5 run record: {phrase!r}"
+    rows = next(rows for _, header, rows in tables(AUTONOMY) if header[:1] == ["Prerequisite"])
+    for name in ("Staging or simulation environment", "Telemetry that detects silent failures", "Progressive delivery with automated rollback"):
+        assert any(row[0] == name for row in rows), f"L5 prerequisite row the run-record rule names: {name!r}"
+    transitions = AR / "skills" / "generate-roadmap" / "references" / "level-transitions.md"
+    assert "needs a record that each ran, not only its configuration" in fold(transitions), "level-transitions.md: L5 needs a record"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:
