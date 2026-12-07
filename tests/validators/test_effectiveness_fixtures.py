@@ -474,6 +474,12 @@ def test_consumers_share_the_contract() -> None:
     breakdown = next(header for heading, header, _ in tables(TEMPLATE) if heading == "Component Breakdown")
     assert "Criticality" in breakdown, "Criticality column of the Component Breakdown"
     assert "Criticality High in the report's Component Breakdown" in AUTONOMY.read_text(encoding="utf-8"), "source of the critical components"
+    # A simple component at its class floor is not asked for higher-tier methods: the tier ceiling and the
+    # candidate criterion say so in the same words, and the ceiling never lifts to L5.
+    floor = "Class A component at its mandatory floor"
+    for path in (MATURITY, SV / "skills" / "assess-verification" / "SKILL.md"):
+        assert floor in path.read_text(encoding="utf-8"), f"{path.name}: the simple-component rule"
+    assert "its tier enables up to L4 under the\nlimits below" in MATURITY.read_text(encoding="utf-8"), "ceiling of a simple component"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:

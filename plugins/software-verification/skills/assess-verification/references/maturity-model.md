@@ -83,6 +83,11 @@ Push determinism as low as possible — base-layer tests are cheap, fast, and tr
 | 4 | L4 | Automated checks are authoritative; agents are gated |
 | 5 | L5 | Full evidence loop; agents operate end-to-end |
 
+A Class A component at its mandatory floor with no identified gap (Scoring rule) keeps its tier as
+scored but is not held to this table above Tier 2: the methods that Tiers 3 and 4 name would be
+ceremony for it (`bug-surface-routing.md`). With Tier 2 met, its tier enables up to L4 under the
+limits below, and so does the overall tier when only such components set it.
+
 The mapping is a ceiling, never an award. A tier enables L4 or L5 for a component only while that
 component has no material qualification gap: a check that is required (`gating`, or `enforcing` for a reviewer) but has not
 been shown to work enables at most L3 on that path, whatever the tier, and the same holds for the

@@ -169,7 +169,7 @@ and record **containment**: its level (0-3) and what bounds it (write scope, run
 Components where AI agents could iterate autonomously:
 - Strong test coverage with reliable CI gating
 - Type-checked boundaries preventing interface errors
-- Property tests or contracts covering key invariants
+- Property tests or contracts covering key invariants (for a Class A component at its mandatory floor: its focused unit tests)
 - Low blast radius or easy rollback
 - Clear, well-scoped responsibilities
 - At least one strong oracle, no oracle rot flagged in Step 5, no material qualification gap (Step 15) and, for user-facing behavior, one explicit
