@@ -1,11 +1,20 @@
 # Strategy Report Template
 
-Write `verification-strategy.md` with the following structure:
+Write `verification-strategy.md` with the following structure. Fill the **Source report** line from
+git, from the codebase root, with `<report>` the path of the verification report.
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report>` prints the commit and day the
+report was last committed and the files committed with it: the report may be older than they are, so
+name the ones it rates. `grafted` after the day marks the edge of a shallow clone: the report may be
+older, so write "not inspectable (shallow clone)". `git diff --name-only <commit> -- .` and
+`git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no
+commit of the report, or that diff lists the report itself (it was rewritten since), go by file
+time instead: `git ls-files -co --exclude-standard | while IFS= read -r f; do [ "$f" -nt <report> ] && printf '%s\n' "$f"; done`
+lists the files written after it.
 
 ```markdown
 # Verification Strategy
 
-**Source report**: [`verification-report.md`, last committed at <commit> on <date>, or "not committed"; changed since: "nothing it rates", or what changed. Without a report: "none (lightweight discovery)"]
+**Source report** (path; the commit and day it was last committed, with the rated files committed with it and "rewritten since" where they apply, "not committed" or "not inspectable (shallow clone)"; then what changed since, or "nothing it rates"; without a report, "none (lightweight discovery)"): ...
 
 ## Component Strategies
 

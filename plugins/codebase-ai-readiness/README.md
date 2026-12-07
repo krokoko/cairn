@@ -24,7 +24,7 @@ Performs a full assessment of the codebase. Examines structure, documentation, t
 
 Takes an existing readiness report and generates a detailed improvement plan to reach the next autonomy level (or a specified target). Outputs `readiness-roadmap.md` with an **L2 → L3 hinge** section when the plan crosses that boundary (current ≤ L2, target ≥ L3).
 
-Commit `readiness-report.md` with the code it describes. `/generate-roadmap` dates the report from git and names what changed since on the roadmap's **Source report** line; when scored files changed, re-running `/assess-readiness` comes first. A report that was never committed can only be compared by file time.
+Commit `readiness-report.md` by itself, as soon as it is written. `/generate-roadmap` dates the report from git and names what changed since on the roadmap's **Source report** line; when scored files changed, re-running `/assess-readiness` comes first. A report that was never committed can only be compared by file time, and one committed later together with other changes, or through a squash merge, is dated at that commit: the roadmap names the files committed with it.
 
 ## Categories assessed
 
@@ -52,11 +52,11 @@ This plugin answers "where are we?"; the Software Verification plugin answers "w
 
 ## Changes in 0.7.0
 
-No report format change: reports written by earlier versions need no migration.
+No required heading or line changes: reports written by earlier versions need no migration. `readiness-roadmap.md` gains an optional **Source report** line.
 
 - The report hook now rejects a `readiness-report.md` whose level is above the level its score maps to, or above a limit named on its **Autonomy cap applied** line, and one whose category rows carry no score from 0 to 100.
 - L5 needs a record that staging, telemetry and delivery ran, not only their configuration: a successful deploy or stand-in test run, an alert rule test or a fired alert, a rollback that ran. Expect L4 where no such record exists (a missing prerequisite) or where it cannot be read (a blocker to confirm).
-- A `verification-report.md` older than a change to the checks, CI or components it rates keeps its caps and establishes nothing: at a score that maps to L4 or L5 the level is provisional, and L5 is not recommended, until `/assess-verification` is re-run.
+- A `verification-report.md` older than a material change to a check it rates, its rules, its environment or the scope it must cover, or than a change to a requirement file, keeps its caps and establishes nothing: at a score that maps to L4 or L5 the level is provisional, and L5 is not recommended, until `/assess-verification` is re-run. Changes to the code under test alone do not count.
 
 ## Installation
 

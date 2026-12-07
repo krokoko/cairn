@@ -577,6 +577,32 @@ while IFS='|' read -r _ range lvl _; do
 done < <(grep -E '^\|[[:space:]]*[0-9]+-[0-9]+[[:space:]]*\|[[:space:]]*L[0-5][[:space:]]*\|' "$AR_REF/assess-readiness/references/autonomy-levels.md")
 expect "readiness-report: autonomy-levels.md lists six score bands" "bands=$bands" "bands=6"
 
+# Report dating: each skill that reuses a report names the Source report line, the template it
+# loads carries that line inside the fenced block, and the three places that date a report give
+# the same commands. A rename or a drift on either side is caught here, not by a model run.
+for pair in "generate-roadmap/SKILL.md|generate-roadmap/references/roadmap-template.md|$AR_REF" \
+            "design-strategy/SKILL.md|design-strategy/references/strategy-report-template.md|$SV_REF"; do
+  IFS='|' read -r skill template root <<< "$pair"
+  expect "$skill names the Source report line" "$(cat "$root/$skill")" '**Source report**'
+  expect "$skill points at the template for the dating commands" "$(cat "$root/$skill")" "(\`references/${template##*/}\` gives the commands)"
+  expect "$template carries the Source report line" \
+    "$(awk '/^```/ { fence = !fence; next } fence' "$root/$template")" '**Source report**'
+done
+for dated in "$AR_REF/generate-roadmap/references/roadmap-template.md" \
+             "$SV_REF/design-strategy/references/strategy-report-template.md" \
+             "$AR_REF/assess-readiness/references/autonomy-levels.md"; do
+  text="$(tr '\n' ' ' < "$dated")"
+  for command in "git log -1 --format='%h %cs%d' --name-only --full-diff -- <report>" \
+                 'git diff --name-only <commit> -- .' \
+                 'git ls-files -o --exclude-standard' \
+                 '[ "$f" -nt <report> ]' \
+                 'edge of a shallow clone'; do
+    expect "${dated##*/} dates a report with: $command" "$text" "$command"
+  done
+done
+expect "autonomy-levels.md: code changes alone do not outdate a verification report" \
+  "$(tr '\n' ' ' < "$AR_REF/assess-readiness/references/autonomy-levels.md")" "changes to the code under test alone are not material"
+
 # Claims the skills once stated more strongly than the method shows must not come back
 overclaims=$(grep -rlE 'Highest confidence|no breaking window at all|each phase ships reversibly|If mutations survive, tests are weak|cannot access or game them' \
   --include='*.md' "$REPO_ROOT/plugins" || true)

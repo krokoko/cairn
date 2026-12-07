@@ -29,11 +29,11 @@ Performs a full assessment of existing verification infrastructure. Inventories 
 
 Takes an existing verification report (or performs lightweight discovery) and designs per-component verification strategies. Recommends tools, oracle patterns, evidence pipeline design, **verification cost tiers** (check / verify-quick / verify-full), gate and review design, fitness functions, an eval framework, a pipeline-enforced requirement traceability check, a safe-evolution plan for breaking changes, qualification experiments for the team to run as isolated jobs (with protected evidence paths, requalification triggers, loop budgets and escalation), and an implementation roadmap that keeps the report's debt IDs. Outputs `verification-strategy.md`.
 
+Commit `verification-report.md` by itself, as soon as it is written. `/design-strategy` and the readiness plugin's `/assess-readiness` date the report from git before they rely on it and name what changed since. For `/assess-readiness`, a report older than a material change to a check it rates, its rules, its environment or the scope it must cover, or than a change to a requirement file, still caps, and establishes nothing new until `/assess-verification` is re-run. A report that was never committed can only be compared by file time, and one committed later together with other changes, or through a squash merge, is dated at that commit.
+
 ### `/detect-ai-smells`
 
 Assesses whether the codebase has automated gates to catch AI-generated code smells across **11 categories** (plausible fabrication, shallow error handling, vacuous tests, vacuous formal specs, implicit drift, and more), plus the security and test-gaming controls that sit beside them. For the test and formal-spec categories it also lists gates that are enforced with no retained evidence that they work. Outputs `ai-smells-gates-report.md`.
-
-Commit `verification-report.md` with the code it describes. `/design-strategy` and the readiness plugin's `/assess-readiness` date the report from git and say what changed since before they rely on it: a report older than a change to the checks, CI or components it rates still caps, and establishes nothing new until `/assess-verification` is re-run. A report that was never committed can only be compared by file time.
 
 ## Verification methods covered
 

@@ -23,13 +23,10 @@ Search for `readiness-report.md` in the codebase root; if it is not there, Glob 
 - Category scores
 - Existing blockers
 
-Date the report before planning from it: `git log -1 --format='%h %cs' -- <report>` gives the commit
-and day it was last committed, and `git diff --stat <commit>` what changed since. When git holds no
-commit of it, or `git status --porcelain -- <report>` shows it changed since,
-`find . -newer <report> -type f -not -path './.git/*'` lists what changed after it.
-When files the report scored changed (source, tests, CI, instruction or requirement files), its score
-and level describe an earlier state: say so on the roadmap's **Source report** line and put
-re-running `/assess-readiness` first on the critical path.
+Date the report before planning from it (`references/roadmap-template.md` gives the commands). When
+files it scored changed since (source, tests, CI, instruction or requirement files under the
+codebase root), its score and level describe an earlier state: say so on the roadmap's
+**Source report** line and put re-running `/assess-readiness` first on the critical path.
 
 If no report exists, inform the user: "No readiness report found. Run `/assess-readiness` first to generate a baseline assessment." Then stop: do not build a roadmap without a baseline.
 

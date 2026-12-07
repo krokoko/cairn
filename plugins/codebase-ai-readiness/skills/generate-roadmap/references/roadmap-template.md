@@ -9,10 +9,20 @@ one. `**Score needed**` is the lower bound of the target level's band
 current level) keep both required headings, write `**Target level**: LX (maintain)` and list under
 Critical path the actions that keep each cap and prerequisite satisfied, or one row stating none.
 
+Fill the **Source report** line from git, from the codebase root, with `<report>` the report's path.
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report>` prints the commit and day the
+report was last committed and the files committed with it: the report may be older than they are, so
+name the scored ones on the line. `grafted` after the day marks the edge of a shallow clone: the
+report may be older, so write "not inspectable (shallow clone)". `git diff --name-only <commit> -- .`
+and `git ls-files -o --exclude-standard` list what changed since, new files included. When git holds
+no commit of the report, or that diff lists the report itself (it was rewritten since), go by file
+time instead: `git ls-files -co --exclude-standard | while IFS= read -r f; do [ "$f" -nt <report> ] && printf '%s\n' "$f"; done`
+lists the files written after it.
+
 ```markdown
 # AI Readiness Roadmap
 
-**Source report**: [path; last committed at <commit> on <date>, or "not committed"; changed since: "nothing the report scored", or the areas that changed]
+**Source report**: [path; "last committed at <commit> on <date>", with the scored files committed with it and "rewritten since" where they apply; "not committed" (commit a report by itself so that it can be dated); or "not inspectable (shallow clone)". Then, changed since: "nothing the report scored", or the areas that changed]
 
 **Current level**: LX | **Target level**: LY | **Current score**: XX/100 | **Score needed**: YY/100
 
