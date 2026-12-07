@@ -164,6 +164,27 @@ printf '%s\ncaf\xe9\n' "$READINESS_REPORT_OK" >"$TMP/readiness-report.md"
 out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/readiness-report.md" | LC_ALL=en_US.UTF-8 bash "$READINESS" 2>/dev/null)
 expect "readiness-report: a byte that is not valid UTF-8 does not abort validation" "$out" "validated successfully"
 
+# Cross-field consistency: the level can exceed neither the score-mapped level nor a named cap
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/L2 — Reviewed/L5 — End-to-end autonomous}")
+expect "readiness-report: a level above the score-mapped level fails" "$out" "Level L5 is above L2, the level a score of 50/100 maps to"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/50\/100/55/100}")
+expect "readiness-report: the top of a score band keeps its level" "$out" "validated successfully"
+edge="${READINESS_REPORT_OK/L2 — Reviewed/L3 — Bounded iteration}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${edge/50\/100/55/100}")
+expect "readiness-report: one point below a band does not reach its level" "$out" "Level L3 is above L2, the level a score of 55/100 maps to"
+out=$(run_validator "$READINESS" "readiness-report.md" "${edge/50\/100/56/100}")
+expect "readiness-report: the bottom of a score band reaches its level" "$out" "validated successfully"
+capped="${READINESS_REPORT_OK/50\/100/80/100}"; capped="${capped/L2 — Reviewed/L4 — Verified autonomy}"
+named="**Autonomy cap applied:** Capped at L3: no requirement files"
+out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/$named}")
+expect "readiness-report: a level above the named cap fails" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+lowered="${capped/L4 — Verified autonomy/L3 — Bounded iteration}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${lowered/\*\*Autonomy cap applied:\*\* none/$named}")
+expect "readiness-report: a level at the named cap validates" "$out" "validated successfully"
+top="${READINESS_REPORT_OK/50\/100/95/100}"; top="${top/L2 — Reviewed/L5 — End-to-end autonomous}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** L4, not L5: no telemetry that detects silent failures}")
+expect "readiness-report: L5 beside a missing L5 prerequisite fails" "$out" "Level L5 is above L4, the limit named on the Autonomy cap applied line"
+
 # Roadmap file
 ROADMAP_OK=$(cat <<'EOF'
 ## Critical path (must-do for next level)

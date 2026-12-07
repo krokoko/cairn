@@ -282,5 +282,6 @@ file-write events, and it does not run in every client). Write the **Alignment n
 
 Then re-read the file and confirm: the seven H2 headings exactly as in the template, a
 `**Score: N/100**` line, a `**Level: L0-L5 …**` line, the `**Autonomy cap applied:**` and
-`**Containment:**` lines, and all 15 category rows under their template names. Fix and rewrite if
-anything is missing.
+`**Containment:**` lines, all 15 category rows under their template names, and a level that is above
+neither the level the score maps to nor a limit named on the cap line. Fix and rewrite if anything
+is missing or inconsistent.

@@ -115,6 +115,28 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
     done
   fi
 
+  # Cross-field consistency: the cap rules only lower a level, so the stated level can exceed
+  # neither the level its score maps to (bands of autonomy-levels.md) nor a limit named on the cap
+  # line ("Capped at L3: ...", "L4, not L5: ...").
+  # ponytail: reads the physical line that carries the label; a limit on a wrapped continuation
+  # line is not seen. Parse the whole paragraph if reports start wrapping that line.
+  if has_h2 "Overall Score" && has_h2 "Recommended Autonomy Level"; then
+    score=$(section_body "Overall Score" | grep -oE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
+    level=$(section_body "Recommended Autonomy Level" | grep -oE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
+    limit=$(section_body "Recommended Autonomy Level" | grep -E 'Autonomy cap applied[*]*:' | grep -oE '[Cc]apped at L[0-5]|L[0-5], not L[0-5]' | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
+    if [ -n "$score" ] && [ -n "$level" ]; then
+      mapped=0
+      for bound in 16 36 56 76 91; do
+        if [ "$score" -ge "$bound" ]; then mapped=$((mapped + 1)); fi
+      done
+      if [ "$level" -gt "$mapped" ]; then
+        ERRORS="${ERRORS}Level L${level} is above L${mapped}, the level a score of ${score}/100 maps to: the cap rules only lower a level. "
+      elif [ -n "$limit" ] && [ "$level" -gt "$limit" ]; then
+        ERRORS="${ERRORS}Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line. "
+      fi
+    fi
+  fi
+
   # Category breakdown: one row per category, matched by name (generate-roadmap keys on the names)
   if has_h2 "Category Breakdown"; then
     body=$(section_body "Category Breakdown")
