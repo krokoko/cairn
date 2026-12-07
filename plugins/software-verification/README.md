@@ -65,7 +65,7 @@ The AI Readiness plugin answers "where are we?" while this plugin answers "what 
 
 Version 0.8.0 changes no required heading or line; `verification-strategy.md` gains an optional **Source report** line. Two rules change what a report can say:
 
-- A check whose expectation no longer matches a requirement that changed after its last qualifying run is rated `stale`, and its oracle weak. On a gating check of a Critical or High risk component this limits the autonomy level to L3 until the expectation is reviewed and the check requalified. A requirement that changed and still matches changes nothing.
+- A check whose expectation no longer matches the requirement it cites is rated `unqualified`, and its oracle weak, even when its mutation run is green. On a gating check of a Critical or High risk component this limits the autonomy level to L3 until the expectation is reviewed and the check requalified. A requirement that changed and still matches changes nothing.
 - A Class A component (a local invariant) that has what its bug-surface class routes to is no longer asked for property tests or contracts: it can be rated Ready, and its tier enables up to L4 under the same qualification limits as any other component.
 
 ## Installation

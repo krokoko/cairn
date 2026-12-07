@@ -284,6 +284,14 @@ def debt_problems(cases: list[dict], debt: dict, body: str) -> list[str]:
         other = row.get("also_surfaced_by")
         if other and not (row["id"] in citing and row["id"] in cited_in(body, other)):
             found.append(f"{row['id']} is one liability that {other} surfaced as well: both findings cite that ID")
+    shared = {row["id"] for row in debt["rows"] if row.get("also_surfaced_by")}
+    for case in cases:  # a liability the evidence names as already listed is shared with the section that listed it
+        unshared = [debt_id for debt_id in re.findall(r"VD-\d+", case["evidence"]) if debt_id not in shared]
+        if unshared:
+            found.append(f"{case['example']}: {unshared[0]} was listed by another section, and its debt row names none")
+    uncited = sorted(set(filed) - citing)
+    if uncited:  # one row per liability: a row beside the cited one is a second row for it
+        found.append(f"debt rows that no finding cites: {', '.join(uncited)}")
     material = {case["expected"].get("debt_id") for case in cases if case["expected"].get("material")}
     if set(cited_in(body, "Verification Maturity")) != material:
         found.append("the Overall tier line cites each material qualification gap by its debt ID")
@@ -368,6 +376,23 @@ def test_credit_and_gaps_follow_the_evidence() -> None:
         or verdict.get("Exhaustion without escalation") != ("partially qualified", "")
     ):
         found.append("a loop is qualified only when its spent budget reaches a person")
+    # A changed requirement is a prompt to re-read and never a finding: only an expectation that no longer matches
+    # counts, as a failure that no rerun clears, and the prompt's two commands read history and change nothing.
+    taxonomy = " ".join((REFS / "verification-taxonomy.md").read_text(encoding="utf-8").split())
+    stale = next((row[0] for row in observed["Evidence traceability and freshness"] if "Stale expectation" in row[1]), "")
+    prompt = (
+        "never a finding by itself", "`git diff <expectation commit> -- <requirement file>`", "-L<first>,<last>:<test file>",
+        "a quiet prompt is never evidence",
+    )
+    if (
+        verdict.get("Stale expectation") != ("unqualified", "failed:")
+        or "no longer matches the requirement it cites" not in stale
+        or "whose expectations still match is no gap" not in stale
+        or "neither does a changed requirement" not in rules_text
+        or "which no green rerun clears" not in rules_text
+        or not all(phrase in taxonomy for phrase in prompt)
+    ):
+        found.append("a changed requirement prompts a re-read; only an expectation that no longer matches is a failure")
     assert not found, found
 
 

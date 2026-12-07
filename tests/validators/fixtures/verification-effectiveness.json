@@ -1,6 +1,6 @@
 {
-  "note": "Judgment fixtures for the Verification Effectiveness and Assurance assessment. Each case gives the retained evidence an assessor can read and the row it must record, without running anything. A case isolates one dimension: unless its evidence says otherwise, every other applicable dimension holds. `rule` is a label of verification-effectiveness-signals.md; `must_not` lists the fabrication or the penalty the case guards against. `expected.debt_id` is the Verification Debt row that the recorded row cites, and `debt` holds those rows as the report files them: one row per liability, under an ID that is never reused or renumbered. Missing Oracles had already listed VD-2 and VD-4 (`also_surfaced_by`): each keeps its ID, which both sections cite. The IDs in `closed` belonged to liabilities fixed since and are never issued again. `must_fail` lists variants that the report validator, the rule tables or the debt rows must reject.",
-  "count_line": "**Qualified checks**: 3/16 (partially qualified 1, unqualified 9, stale 2, not inspectable 1; not applicable 1, outside the denominator)",
+  "note": "Judgment fixtures for the Verification Effectiveness and Assurance assessment. Each case gives the retained evidence an assessor can read and the row it must record, without running anything. A case isolates one dimension: unless its evidence says otherwise, every other applicable dimension holds. `rule` is a label of verification-effectiveness-signals.md; `must_not` lists the fabrication or the penalty the case guards against. `expected.debt_id` is the Verification Debt row that the recorded row cites, and `debt` holds those rows as the report files them: one row per liability, under an ID that is never reused or renumbered. Missing Oracles had already listed VD-2, VD-4 and VD-15 (`also_surfaced_by`): each keeps its ID, which both sections cite. The IDs in `closed` belonged to liabilities fixed since and are never issued again. `must_fail` lists variants that the report validator, the rule tables or the debt rows must reject.",
+  "count_line": "**Qualified checks**: 3/16 (partially qualified 1, unqualified 10, stale 1, not inspectable 1; not applicable 1, outside the denominator)",
   "debt": {
     "highest_id_issued": "VD-15",
     "closed": [
@@ -410,26 +410,28 @@
     {
       "example": "Stale expectation",
       "dimension": "Evidence traceability and freshness",
-      "rule": "Requirement changed after the expectation",
+      "rule": "Stale expectation",
       "check": "Unit suite of the discount rule (an order total applies the loyalty discount of REQ-PRICE-7)",
       "component": "checkout-pricing",
       "risk_class": "High",
       "enforcement": "gating",
-      "evidence": "The retained log of mutation run 4411 at 2c7e9aa (2026-08-03) shows 23 mutants on the discount rule, all killed. `git log -1` on `docs/requirements/pricing.md` shows 77d0f14 (2026-10-21), which raises the loyalty discount of REQ-PRICE-7 from 10 to 15 percent. `tests/test_discount.py` cites REQ-PRICE-7, was last changed at 2c7e9aa and still asserts 10 percent. The suite is green on every run since. Missing Oracles lists oracle rot (stale expectation) for this component as VD-15.",
+      "evidence": "`git log -1` on `docs/requirements/pricing.md` shows 77d0f14 (2026-10-21), which raises the loyalty discount of REQ-PRICE-7 from 10 to 15 percent. `tests/test_discount.py` cites REQ-PRICE-7 and still asserts 10 percent: that line was last changed at 2c7e9aa (2026-08-03), and a commit of 2026-11-02 added another test to the file. The suite is green on every run, and the retained log of mutation run 4502 at 9d1c0b4 (2026-11-15) shows 23 mutants on the discount rule, all killed. Missing Oracles lists oracle rot (stale expectation) for this component as VD-15.",
       "expected": {
-        "status": "stale",
-        "qualified_scope": "Discount boundary faults against REQ-PRICE-7 as it read at 2c7e9aa (10 percent)",
-        "evidence_ref": "mutation job log, run 4411 @ 2c7e9aa",
-        "last_qualified": "2026-08-03",
-        "observed_scope": "23 / 23 mutants at 2c7e9aa",
-        "gap": "Evidence traceability and freshness: Requirement changed after the expectation (REQ-PRICE-7 at 77d0f14, 2026-10-21)",
+        "status": "unqualified",
+        "qualified_scope": null,
+        "evidence_ref": "tests/test_discount.py and docs/requirements/pricing.md @ 9d1c0b4",
+        "last_qualified": null,
+        "observed_scope": "23 / 23 mutants at 9d1c0b4",
+        "gap": "failed: Evidence traceability and freshness: Stale expectation (asserts 10 percent; REQ-PRICE-7 reads 15 percent since 77d0f14)",
         "debt_type": "Oracle rot",
         "debt_id": "VD-15",
         "material": true
       },
       "must_not": [
-        "record qualified because the mutants are still killed and the suite is green",
-        "record stale from the dates alone, without reading the expectation against the requirement",
+        "record qualified because the mutants are killed and the suite is green",
+        "record stale: no rerun of the mutation job would requalify the suite",
+        "flag the requirement change from the dates alone, without reading the expectation against the requirement",
+        "take the later commit to the test file as a review of the expectation",
         "open a second debt row beside VD-15"
       ]
     },
@@ -586,7 +588,7 @@
     },
     {
       "name": "Not applicable counted in the denominator",
-      "count_line": "**Qualified checks**: 3/17 (partially qualified 1, unqualified 9, stale 2, not inspectable 1, not applicable 1)",
+      "count_line": "**Qualified checks**: 3/17 (partially qualified 1, unqualified 10, stale 1, not inspectable 1, not applicable 1)",
       "caught_by": "validator",
       "expect": "on its Qualified checks line"
     },
@@ -666,10 +668,32 @@
       "name": "Second debt row for a shared liability",
       "base": "Agent-writable gate",
       "set": {
-        "debt_id": "VD-15"
+        "debt_id": "VD-16"
       },
       "caught_by": "debt",
       "expect": "VD-2 is one liability that Missing Oracles surfaced as well"
+    },
+    {
+      "name": "Stale expectation recorded as stale",
+      "base": "Stale expectation",
+      "set": {
+        "status": "stale",
+        "qualified_scope": "Discount boundary faults; mutation configuration at 9d1c0b4",
+        "last_qualified": "2026-11-15",
+        "gap": "Evidence traceability and freshness: Stale expectation"
+      },
+      "caught_by": "rules",
+      "expect": "records `unqualified`"
+    },
+    {
+      "name": "Second debt row beside the Oracle rot row",
+      "base": "Stale expectation",
+      "set": {
+        "debt_id": "VD-16",
+        "debt_type": "Qualification gap"
+      },
+      "caught_by": "debt",
+      "expect": "VD-15 is one liability that Missing Oracles surfaced as well"
     }
   ]
 }
