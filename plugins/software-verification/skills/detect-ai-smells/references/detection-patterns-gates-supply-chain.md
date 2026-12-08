@@ -64,7 +64,7 @@ grep -rnE 'uploaded-prior-to|UPLOADED_PRIOR_TO' .github 2>/dev/null; grep -Hn 'm
 p='(curl|wget)[^|]*\|[[:space:]]*((sudo|-[^[:space:]]*|[[:alnum:]_]+=[^[:space:]]*)[[:space:]]+)*((ba|z|da|pw)?sh|python[0-9.]*|node|ruby|perl)([[:space:]]|$)'
 p="$p"'|(^|[^[:alnum:]_.-])((ba|z|da|pw)?sh([[:space:]]+-[[:alpha:]]+)?|eval)[[:space:]]+"?[$<]\((curl|wget)'
 grep -rnE "$p" .github 2>/dev/null
-git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '(^|/)Dockerfile[^/]*$' | grep -vE '^\.github/|(^|/)(node_modules|vendor)/' | tr '\n' '\0' | xargs -0 -r grep -HnE "$p" --
+git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '(^|/)Dockerfile[^/]*$' | grep -vE '^\.github/|(^|/)(node_modules|vendor|\.claude/worktrees)/' | tr '\n' '\0' | xargs -0 -r grep -HnE "$p" --
 # tool runners with no version; inspect each hit (a tool installed from the lockfile is pinned)
 grep -rnE '\b(npx|uvx|bunx|pnpx|pipx run|pnpm dlx|yarn dlx)[[:space:]]' .github 2>/dev/null | grep -vE '@[0-9]|==[0-9]'
 # unpinned agent tool servers: -o prints only the launcher or the package spec, never the rest of the

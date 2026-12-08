@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from shipped import READINESS, after, git, line, main, run, shell, span, tree
+from shipped import READINESS, after, block, git, line, main, run, shell, span, tree
 
 REFS = READINESS / "assess-readiness" / "references"
 CONTAINMENT = REFS / "agent-containment.md"
@@ -146,6 +146,21 @@ def test_file_below_a_directory_named_with_a_leading_dash_is_read() -> None:
     with tree(files, commit=True) as root:
         printed = sorted(searched(instruction_file_search(), root))
     assert printed == ["-legacy/AGENTS.md:1:Never edit the archive.", "AGENTS.md:1:Never commit secrets."], f"the rule of each file, got {printed}"
+
+
+def test_block_of_instruction_file_checks_reads_a_file_below_a_leading_dash() -> None:
+    """dirname and grep take a path that starts with a dash for an option: the path check and the style search lost every file."""
+    files = {"AGENTS.md": "Use camelCase. See `docs/missing.md`.\n", "-legacy/AGENTS.md": "Use snake_case. See `tools/gone.sh`.\n"}
+    with tree(files, commit=True) as root:
+        printed = run(block(QUALITY, "ifiles()"), root)
+    for expected in (
+        "-legacy/AGENTS.md lines=1 commits=1",
+        "-legacy/AGENTS.md: missing tools/gone.sh",
+        "AGENTS.md: missing docs/missing.md",
+        "-legacy/AGENTS.md:1:Use snake_case. See `tools/gone.sh`.",
+        "AGENTS.md:1:Use camelCase. See `docs/missing.md`.",
+    ):
+        assert expected in printed, f"{expected!r} is not printed: {printed}"
 
 
 def test_worktree_whose_link_is_broken_is_not_listed() -> None:

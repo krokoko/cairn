@@ -154,7 +154,7 @@ def checkout_alone() -> tuple[str, ...]:
     """What the commands print on the checkout example where it is not a git repository; the tests of each command pin these lines."""
     with tree(CHECKOUT) as root:
         printed = everything(root)
-    totals = {"4 requirement files in total", "1 feature files in total", "6 tagged lines in total", "1 files in total"}
+    totals = {"4 requirement files in total", "1 feature files in total", "6 tagged lines in total", "1 toolkit files in total"}
     assert totals <= set(printed), f"the commands read the checkout example: {printed}"
     return printed
 
@@ -235,7 +235,7 @@ def test_every_cut_list_says_how_many_lines_there_are() -> None:
             "requirement files": (run(command("Requirement files with stable IDs"), root), 20),
             "feature files": (run(command("Executable acceptance (Gherkin)"), root), 20),
             "tagged lines": (run(command("Requirement tags in tests"), root), 15),
-            "files": (layouts[:split], 20),  # the toolkit layout search: its files, then its ID lines
+            "toolkit files": (layouts[:split], 20),  # the toolkit layout search: its files, then its ID lines
             "ID lines": (layouts[split:], 15),
         }
     for name, (lines, shown) in printed.items():
@@ -448,8 +448,8 @@ def test_toolkit_search_reads_the_three_layouts() -> None:
     others = {"docs/specs.md": "FR-001 is described elsewhere.\n", "services/billing/specs/001-checkout/tasks.md": "- [ ] T001 Implement FR-001\n"}
     with tree({**files, **others}) as root:
         layouts = run(command("Spec-driven toolkit layouts"), root)
-    assert "5 files in total" in layouts, f"the five files of the three layouts: {layouts}"
-    split = layouts.index("5 files in total")
+    assert "5 toolkit files in total" in layouts, f"the five files of the three layouts: {layouts}"
+    split = layouts.index("5 toolkit files in total")
     assert paths(layouts[:split]) == sorted(files), f"the files of the three layouts and no other: {layouts[:split]}"
     lines, total = listing(layouts[split + 1 :])
     named = paths(text.split(":", 1)[0] for text in lines)
@@ -459,7 +459,7 @@ def test_toolkit_search_reads_the_three_layouts() -> None:
     spec = "specs/001-login/spec.md"
     with tree({spec: "- **FR-001**: System MUST log a user in\n"}) as root:
         layouts = run(command("Spec-driven toolkit layouts"), root)
-    assert layouts == [f"./{spec}", "1 files in total", f"./{spec}:1:- **FR-001**: System MUST log a user in", "1 ID lines in total"], f"one file and its ID line: {layouts}"
+    assert layouts == [f"./{spec}", "1 toolkit files in total", f"./{spec}:1:- **FR-001**: System MUST log a user in", "1 ID lines in total"], f"one file and its ID line: {layouts}"
 
 
 if __name__ == "__main__":

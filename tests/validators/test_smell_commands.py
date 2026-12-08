@@ -481,6 +481,26 @@ def test_lists_read_the_files_git_lists() -> None:
     assert scratch == both("debug_cart.py"), f"the list of scratch scripts reads the same files: {scratch}"
 
 
+def test_lists_leave_out_dependencies_and_worktree_copies() -> None:
+    """git lists a dependency directory that is not ignored, and every file of a worktree whose link no longer resolves
+    (a repository mounted under another path): a test in one of them is not a test of the project."""
+    empty = {"py": "def test_it():\n    print(1)\n", "ts": "test('it', () => {\n  console.log(1);\n});\n", "go": "package pkg\n"}
+    own = {"tests/test_own.py": empty["py"], "web/own.test.ts": empty["ts"], "pkg/own_test.go": empty["go"]}
+    # ponytail: committed plain directories stand for the three places; git lists their files as it would list those of a broken worktree.
+    copies = {
+        "vendor/lib/lib_test.go": empty["go"],
+        "node_modules/dep/dep.test.ts": empty["ts"],
+        "packages/app/node_modules/dep/test_dep.py": empty["py"],
+        ".claude/worktrees/task-1/tests/test_own.py": empty["py"],
+        ".claude/worktrees/task-1/pkg/own_test.go": empty["go"],
+    }
+    with tree({**own, **copies}, commit=True) as root:
+        found = {name: listed(after(path, marker), root) for name, (path, marker) in NO_ASSERTION.items() if name != "Java and Kotlin"}
+        prints = run(after(AGENT_TESTS, "Python test files where value prints outnumber assertions"), root)
+    assert found == {"JS/TS": ["web/own.test.ts"], "Python": ["tests/test_own.py"], "Go": ["pkg/own_test.go"]}, f"the project's own tests only: {found}"
+    assert prints == ["tests/test_own.py prints=1 asserts=0"], prints
+
+
 def test_prints_are_reported_only_where_they_outnumber_assertions() -> None:
     files = {
         "tests/test_more_prints.py": "def test_it():\n    print(1)\n    print(2)\n    assert True\n",

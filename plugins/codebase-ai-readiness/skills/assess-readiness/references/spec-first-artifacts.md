@@ -61,7 +61,7 @@ ids='REQ-[0-9]+'
 
 # Spec-driven toolkit layouts (Kiro, Spec Kit, OpenSpec): their files, then the lines that hold an ID
 specfiles() { allfiles | grep -E '/(\.kiro|openspec)/specs/.*\.md$|/specs/.*/spec\.md$'; }
-specfiles | awk 'NR<=20; END {print NR " files in total"}'
+specfiles | awk 'NR<=20; END {print NR " toolkit files in total"}'
 specfiles | tr '\n' '\0' | xargs -0 -r grep -HnE 'FR-[0-9]{3}|_Requirements: [0-9]|^### Requirement:' 2>/dev/null |
   awk 'NR<=15; END {print NR " ID lines in total"}'
 
@@ -106,7 +106,7 @@ requirements kept beside the code, run the block again with `ids` set to the dec
 the command that counts the test files per ID, `allfiles | grep -E '<declared>'` in place of
 `reqfiles`, `<declared>` being a pattern that matches the paths of the declared documentation
 files and nothing else (for example `/package-info\.java$|^\./services/billing/README\.md$`): a
-whole directory would bring in the IDs its code and its tests carry. The other commands read
+whole directory would bring in the IDs its code and its tests carry. The quality checks read
 `reqfiles` only: check the quality of requirements kept beside the code by reading them.
 
 A test name that is an identifier takes no dot or dash, so it writes the ID another way

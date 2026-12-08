@@ -134,6 +134,9 @@ def test_drift_is_reported_below_the_root() -> None:
         "node_modules/tool/requirements.txt": "requests\n",
         "vendor/tool/Dockerfile": "FROM node:latest\n",
         "vendor/tool/requirements.txt": "requests\n",
+        # as git lists the files of a worktree whose link no longer resolves (a repository mounted under another path)
+        ".claude/worktrees/task-1/docker/Dockerfile": "FROM node:latest\n",
+        ".claude/worktrees/task-1/requirements.txt": "requests\n",
     }
     with tree(files, commit=True) as root:
         found = hits(run(block(GATES, "requirements"), root))
