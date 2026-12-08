@@ -43,43 +43,46 @@ as requirement files, and so do requirements kept beside the code in a declared 
 ## Discovery commands
 
 ```bash
-# Run the block as one command. reqfiles lists the requirement files of the default and spec-driven
-# layouts. testfiles lists the files that match the test patterns of Step 1 of the skill and the Gherkin
-# scenarios, without Markdown, so never a requirement file. Each takes the find action to apply.
-# ids is what one requirement ID looks like, as an extended regular expression.
-reqfiles() { find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f \
-  \( -name 'REQ-*.md' -o -path '*/requirements/*.md' -o -path '*/.kiro/specs/*/requirements.md' \
-     -o -path '*/.kiro/specs/*/bugfix.md' -o -path '*/specs/*/spec.md' \) "$@" 2>/dev/null; }
-testfiles() { find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f \
-  \( -path '*/test/*' -o -path '*/tests/*' -o -path '*/__tests__/*' -o -name '*_test.*' -o -name '*.test.*' \
-     -o -name '*_spec.*' -o -name '*.spec.*' -o -name 'test_*.py' -o -name '*.feature' \) \
-  ! -name '*.md' "$@" 2>/dev/null; }
+# Run the block as one command. allfiles lists every file of the codebase, one path per line, without
+# node_modules and vendor. It takes the list from git: the tracked files, and the untracked files that are
+# not ignored. So it leaves out what a walk of the tree would count with the rest: ignored files (build
+# output, a virtualenv) and nested checkouts (a submodule, or an agent worktree, which is a full copy of
+# the repository). Where git lists no file (the codebase is not a git work tree), it walks the tree.
+# reqfiles lists the requirement files of the default and spec-driven layouts. testfiles lists the files
+# that match the test patterns of Step 1 of the skill and the Gherkin scenarios, without Markdown, so never
+# a requirement file. ids is what one requirement ID looks like, as an extended regular expression.
+allfiles() { git ls-files -z -co --exclude-standard 2>/dev/null | tr '\0' '\n' | sed 's|^|./|' | grep -vE '/(node_modules|vendor)/|/$' ||
+  find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f -print 2>/dev/null; }
+reqfiles() { allfiles | grep -E '/REQ-[^/]*\.md$|/requirements/.*\.md$|/\.kiro/specs/.*/(requirements|bugfix)\.md$|/specs/.*/spec\.md$'; }
+testfiles() { allfiles | grep -E '/(tests?|__tests__)/|[._](test|spec)\.[^/]*$|/test_[^/]*\.py$|\.feature$' | grep -v '\.md$'; }
 ids='REQ-[0-9]+'
 
 # Requirement files with stable IDs
-reqfiles -print | awk 'NR<=20; END {print NR " requirement files in total"}'
+reqfiles | awk 'NR<=20; END {print NR " requirement files in total"}'
 
 # Requirement quality (requirement-quality.md), read from those files.
 # EARS-shaped criteria vs all "shall"/"must" statements (ubiquitous requirements have no keyword)
-reqfiles -exec grep -iE '\b(when|while|where|if)\b.*\b(shall|must)\b' {} + | wc -l
-reqfiles -exec grep -iE '\b(shall|must)\b' {} + | wc -l
+reqfiles | tr '\n' '\0' | xargs -0 -r grep -iE '\b(when|while|where|if)\b.*\b(shall|must)\b' 2>/dev/null | wc -l
+reqfiles | tr '\n' '\0' | xargs -0 -r grep -iE '\b(shall|must)\b' 2>/dev/null | wc -l
 # Open questions in requirement files
-reqfiles -exec grep -HniE 'NEEDS CLARIFICATION|\bTBD\b|\?\?\?' {} + | awk 'NR<=20; END {print NR " open questions in total"}'
+reqfiles | tr '\n' '\0' | xargs -0 -r grep -HniE 'NEEDS CLARIFICATION|\bTBD\b|\?\?\?' 2>/dev/null |
+  awk 'NR<=20; END {print NR " open questions in total"}'
 # Unmeasurable terms in requirement files
-reqfiles -exec grep -HniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.' {} + |
+reqfiles | tr '\n' '\0' | xargs -0 -r grep -HniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.' 2>/dev/null |
   awk 'NR<=20; END {print NR " unmeasurable terms in total"}'
 
 # Executable acceptance (Gherkin)
-find . \( -name '*.feature' \) -not -path '*/node_modules/*' 2>/dev/null | awk 'NR<=20; END {print NR " feature files in total"}'
+allfiles | grep '\.feature$' | awk 'NR<=20; END {print NR " feature files in total"}'
 
 # Requirement tags in tests and scenarios
-testfiles -exec grep -IHnE "@REQ-|$ids|traceability:" {} + | awk 'NR<=15; END {print NR " tagged lines in total"}'
+testfiles | tr '\n' '\0' | xargs -0 -r grep -IHnE "@REQ-|$ids|traceability:" 2>/dev/null |
+  awk 'NR<=15; END {print NR " tagged lines in total"}'
 
 # Each requirement ID with the number of test and scenario files that cite it. Whole IDs only: R1.1 is
 # not R1.10. The braces print the IDs of the requirement files, an empty line, then one line per
 # test file and ID.
-{ reqfiles -exec grep -IhowE "$ids" {} + | sort -u; echo
-  testfiles -exec grep -IHowE "$ids" {} + | sort -u | sed 's/^[^:]*://'; } |
+{ reqfiles | tr '\n' '\0' | xargs -0 -r grep -IhowE "$ids" 2>/dev/null | sort -u; echo
+  testfiles | tr '\n' '\0' | xargs -0 -r grep -IHowE "$ids" 2>/dev/null | sort -u | sed 's/^[^:]*://'; } |
   awk '!NF { tests = 1; next } tests { files[$0]++; next } { id[++n] = $0 }
        END { for (i = 1; i <= n; i++) { cited += (id[i] in files); if (i <= 20) print id[i], files[id[i]] + 0 }
              print n + 0 " requirement IDs in total, " cited + 0 " cited by a test or scenario" }'

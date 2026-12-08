@@ -52,9 +52,12 @@ constraints; file-level implementation detail belongs in plans or tasks, where i
 ## Discovery commands
 
 ```bash
-# Spec-driven toolkit layouts (Kiro, Spec Kit, OpenSpec)
-find . \( -path '*/.kiro/specs/*' -o -path '*/specs/*/spec.md' -o -path '*/openspec/specs/*' \) \
-  -name '*.md' -not -path '*/node_modules/*' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
+# Spec-driven toolkit layouts (Kiro, Spec Kit, OpenSpec). Run the block as one command. allfiles is the
+# function of the discovery block of spec-first-artifacts.md, which says what the list leaves out. It is
+# defined again here because this block runs alone.
+allfiles() { git ls-files -z -co --exclude-standard 2>/dev/null | tr '\0' '\n' | sed 's|^|./|' | grep -vE '/(node_modules|vendor)/|/$' ||
+  find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f -print 2>/dev/null; }
+allfiles | grep -E '/(\.kiro|openspec)/specs/.*\.md$|/specs/.*/spec\.md$' | awk 'NR<=20; END {print NR " files in total"}'
 grep -rnE 'FR-[0-9]{3}|_Requirements: [0-9]|^### Requirement:' .kiro/specs specs openspec 2>/dev/null |
   awk 'NR<=15; END {print NR " ID lines in total"}'
 ```

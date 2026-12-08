@@ -7,12 +7,14 @@ repository, runs the command read from the reference and compares what it prints
 
 from __future__ import annotations
 
+import functools
 import re
 import shutil
 import sys
+from pathlib import Path
 from typing import Iterable
 
-from shipped import READINESS, after, block, blocks, line, main, run, shell, span, tree
+from shipped import READINESS, after, block, blocks, git, line, main, run, shell, span, tree
 
 SKILL = READINESS / "assess-readiness" / "SKILL.md"
 SPEC = READINESS / "assess-readiness" / "references" / "spec-first-artifacts.md"
@@ -94,7 +96,7 @@ def command(marker: str, ids: str | None = None, location: str | None = None) ->
 
 
 def paths(lines: Iterable[str]) -> list[str]:
-    """Sorted paths without the ./ that find puts before each one."""
+    """Sorted paths without the ./ that each one starts with."""
     return sorted(text[2:] if text.startswith("./") else text for text in lines)
 
 
@@ -108,6 +110,29 @@ def links(lines: list[str]) -> tuple[dict[str, int], str]:
     """What the link command prints: the number of test files for each requirement ID, then its last line."""
     assert lines, "the link command prints its totals even where it finds no ID"
     return {text.rsplit(" ", 1)[0]: int(text.rsplit(" ", 1)[1]) for text in lines[:-1]}, lines[-1]
+
+
+def copies(directory: str) -> dict[str, str]:
+    """The requirement files, the tagged tests and the scenario of the checkout example once more, below a directory."""
+    return {f"{directory}/{name}": text for name, text in {**REQUIREMENT_FILES, **TAGGED}.items()}
+
+
+def everything(root: Path) -> tuple[str, ...]:
+    """Every line the commands of the two references print on a tree, sorted: the discovery block, then the toolkit layout search."""
+    # ponytail: sorted, because git and find list the same files in another order. Two trees compare equal that way only
+    # while every list is shorter than the sample its command prints, as in the checkout example: a longer list is cut
+    # at other files.
+    return tuple(sorted(run(block(SPEC, "reqfiles()"), root) + run(after(QUALITY, "Spec-driven toolkit layouts"), root)))
+
+
+@functools.lru_cache(maxsize=None)
+def checkout_alone() -> tuple[str, ...]:
+    """What the commands print on the checkout example where it is not a git repository; the tests of each command pin these lines."""
+    with tree(CHECKOUT) as root:
+        printed = everything(root)
+    totals = {"4 requirement files in total", "1 feature files in total", "6 tagged lines in total", "1 files in total"}
+    assert totals <= set(printed), f"the commands read the checkout example: {printed}"
+    return printed
 
 
 def test_one_list_holds_every_requirement_file() -> None:
@@ -263,6 +288,60 @@ def test_discovery_block_runs_as_one_command() -> None:
                 done = shell(name, body, root)
                 assert done.returncode == 0 and not done.stderr, f"{name} on {len(files)} files: exit {done.returncode}, stderr {done.stderr.strip()!r}"
             assert run(body, root)[-1] == last, f"as written the block reads the default layout, down to its last command: {last!r}"
+
+
+def test_nested_checkout_is_not_read() -> None:
+    # An agent worktree is a full copy of the repository in a directory below its root: read, it doubles every count.
+    with tree({**CHECKOUT, **copies("worktrees/task")}) as root:
+        git(root / "worktrees" / "task", "init", "-q", "-b", "main")
+        git(root, "init", "-q", "-b", "main")
+        printed = everything(root)
+        listed = run(after(SPEC, "Run the block as one command") + "\nallfiles", root)
+    assert printed == checkout_alone(), f"every command prints what it prints without the nested checkout: {printed}"
+    named = [text for text in listed if "worktrees" in text]
+    assert listed and not named, f"the list of files holds nothing of the nested checkout, not even its directory: {named}"
+
+
+def test_ignored_directory_is_not_read() -> None:
+    # Build output holds copies of the tests, and often of the documentation.
+    with tree({**CHECKOUT, ".gitignore": "build/\n", **copies("build")}, commit=True) as root:
+        printed = everything(root)
+    assert printed == checkout_alone(), f"every command prints what it prints without the ignored directory: {printed}"
+
+
+def test_untracked_file_that_is_not_ignored_is_read() -> None:
+    # A requirement written since the last commit counts. Its name holds a letter that git prints quoted and escaped
+    # unless it is asked for the name as it is: no program could open the file under the quoted name.
+    # ponytail: one letter outside ASCII stands for every name git quotes. A name that holds a line break is still
+    # read as two paths, because the list has one path per line.
+    name = "requirements/REQ-004 paiement diff\u00e9r\u00e9.md"
+    with tree(CHECKOUT, commit=True) as root:
+        (root / name).write_text("---\nid: REQ-004\n---\nThe system shall take deferred payments. TBD\n", encoding="utf-8")
+        listed, total = listing(run(command("Requirement files with stable IDs"), root))
+        undecided, _ = listing(run(command("Open questions"), root))
+        cited, _ = links(run(command("Each requirement ID"), root))
+    assert f"./{name}" in listed and total == "5 requirement files in total", f"the new file is listed with the four committed ones: {listed}, {total!r}"
+    assert f"./{name}:4:The system shall take deferred payments. TBD" in undecided, f"the new file is read under its name: {undecided}"
+    assert cited.get("REQ-004") == 0, f"its ID is counted, with no test yet: {cited}"
+
+
+def test_tree_that_is_not_a_git_repository_is_read_the_same() -> None:
+    # Same files, same lines, same form of path: outside a git work tree the commands walk the tree.
+    with tree(CHECKOUT, commit=True) as root:
+        committed = everything(root)
+    assert checkout_alone() == committed, f"the checkout example prints the same lines in a git repository and outside one: {committed}"
+    # Not a work tree either: a plain directory inside a repository that ignores it (a home directory kept in git).
+    # git answers there and lists no file.
+    with tree({".gitignore": "*\n", **copies("project")}) as root:
+        git(root, "init", "-q", "-b", "main")
+        inside = everything(root / "project")
+    assert inside == checkout_alone(), f"a directory that the repository around it ignores is walked: {inside}"
+
+
+def test_toolkit_search_takes_the_same_list() -> None:
+    # The toolkit layout search runs alone, so its block defines allfiles again: one text for both.
+    found = [re.findall(r"(?ms)^allfiles\(\) \{.*?; \}$", "\n".join(blocks(path))) for path in (SPEC, QUALITY)]
+    assert len(found[0]) == 1 and found[0] == found[1], f"allfiles is defined once in each block, with the same text: {found}"
 
 
 if __name__ == "__main__":
