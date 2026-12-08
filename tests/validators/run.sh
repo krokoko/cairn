@@ -204,16 +204,24 @@ marked="${uneven/| 80 |/| ~80 |}"; marked="${marked/| 60 |/| 60/100 |}"; marked=
 marked="${marked/| 85 |/| **85**/100 |}"; marked="${marked/| Typing strength | 70 |/| **2.5 Typing strength** |70|}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${marked/| 8 |/| 08 |}")
 expect "readiness-report: a marker, N/100, bold, a leading zero and a numbered name leave the row score as it shows" "$out" "add up to 61.37, which rounds to 61"
-# An exact half goes either way: fourteen rows of 50 and Documentation at 75 give 51.50
+# An exact half rounds up, so one sum gives one score: fourteen rows of 50 and Documentation at
+# 75 give 51.50
 half="${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | 75 |}"
-for score in 51 52; do
-  out=$(run_validator "$READINESS" "readiness-report.md" "${half/50\/100/$score/100}")
-  expect "readiness-report: a sum of 51.50 validates with a score of $score" "$out" "validated successfully"
-done
-for score in 50 53; do
+out=$(run_validator "$READINESS" "readiness-report.md" "${half/50\/100/52/100}")
+expect "readiness-report: a sum of 51.50 validates with a score of 52" "$out" "validated successfully"
+for score in 51 53; do
   out=$(run_validator "$READINESS" "readiness-report.md" "${half/50\/100/$score/100}")
   expect "readiness-report: a sum of 51.50 fails with a score of $score" "$out" "add up to 51.50, which rounds to 52"
 done
+# A row score is a whole number: a decimal cannot be added up with the others
+for decimal in "62.5" "62,5"; do
+  out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | $decimal |}")
+  expect "readiness-report: a row score of $decimal is not a score" "$out" "a whole number, in the cell after its name"
+  expect "readiness-report: the row scored $decimal is named" "$out" "not scored: Documentation"
+  expect_absent "readiness-report: no sum is given while a row has no whole number ($decimal)" "$out" "add up to"
+done
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | 50. |}")
+expect "readiness-report: a full stop after a row score leaves it a whole number" "$out" "validated successfully"
 # A wrong score under a level above it gives one finding, the score: the level was compared with a
 # score that is about to change, and "recommend L2 or lower" would lower a level that rows of 95 allow
 wrong="${READINESS_REPORT_OK//| 50 | ok |/| 95 | ok |}"

@@ -184,7 +184,7 @@ Load `references/context-engineering.md` for detailed scoring signals.
 
 Load `references/scoring-rubric.md` for scoring criteria.
 
-Assign each category a score from 0-100:
+Assign each category a score from 0-100, a whole number:
 - 0-25: Absent or minimal
 - 26-50: Basic, inconsistent
 - 51-75: Good, mostly consistent
@@ -192,9 +192,9 @@ Assign each category a score from 0-100:
 
 ### Step 4: Calculate overall score
 
-The overall score is the weighted sum of the 15 category scores, rounded to the nearest integer
-(0-100): multiply each score by its weight in `references/scoring-rubric.md` and add the products.
-The Category Breakdown rows of the report carry the same 15 scores.
+The overall score is the weighted sum of the 15 category scores, rounded to the nearest integer, a
+half up (0-100): multiply each score by its weight in `references/scoring-rubric.md` and add the
+products. The Category Breakdown rows of the report carry the same 15 scores.
 
 ### Step 5: Determine autonomy level
 
@@ -287,7 +287,7 @@ file-write events, and it does not run in every client). Write the **Alignment n
 Then re-read the file and confirm: the seven H2 headings exactly as in the template, a
 `**Score: N/100**` line, a `**Level: L0-L5 …**` line, the `**Autonomy cap applied:**` and
 `**Containment:**` lines, all 15 category rows under their template names with a 0-100 score, a
-score that is the weighted sum of those 15 row scores, rounded to the nearest integer (add them up
-again from the rows as written, with the weights of `references/scoring-rubric.md`), and a
+score that is the weighted sum of those 15 row scores, rounded to the nearest integer, a half up
+(add them up again from the rows as written, with the weights of `references/scoring-rubric.md`), and a
 level that is above neither the level the score maps to nor a limit named on the cap line. Fix and
 rewrite if anything is missing or inconsistent.

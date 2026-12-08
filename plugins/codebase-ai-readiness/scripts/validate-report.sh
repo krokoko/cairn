@@ -168,15 +168,15 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
       row="^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|"
       if ! grep -qiE "$row" <<< "$body"; then
         missing="${missing}${category}; "
-      elif ! cell=$(grep -m 1 -aoiE "${row}[^|0-9/]*(100|[0-9]{1,2})([^0-9]|\$)" <<< "$body"); then
+      elif ! cell=$(grep -m 1 -aoiE "${row}[^|0-9/]*(100|[0-9]{1,2})([^0-9.,]|[.,]([^0-9]|\$)|\$)" <<< "$body"); then
         # generate-roadmap compares each category score with a floor: a template placeholder,
         # a blank or a number above 100 gives it nothing to compare. A marker before the number
-        # ("~62", "**62**") is allowed; the score sits in the cell after the name.
+        # ("~62", "**62**") is allowed; the score sits in the cell after the name. A decimal
+        # ("62.5", "62,5") is no score either: the sum below adds whole numbers.
         unscored="${unscored}${category}; "
       else
         # The weight, then the row from its start to the character after its score (the first
         # scored row when a category is listed twice): the score is the last number of that line.
-        # ponytail: the integer the check above reads is what is added up, so "62.5" counts as 62.
         weighted="${weighted}${entry#*=} ${cell}"$'\n'
       fi
     done
@@ -184,20 +184,19 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
       ERRORS="${ERRORS}Category Breakdown must list all 15 categories by name; missing: ${missing}"
     fi
     if [ -n "$unscored" ]; then
-      ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100 in the cell after its name, as in '| Documentation | 62 | notes |'; not scored: ${unscored}"
+      ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100, a whole number, in the cell after its name, as in '| Documentation | 62 | notes |'; not scored: ${unscored}"
     fi
-    # The score is the weighted sum of the 15 row scores, rounded to the nearest integer
-    # (scoring-rubric.md). "Nearest" does not say which way an exact half goes, so both neighbours
-    # pass: the score may differ from the sum by half a point, 50 hundredths. The message names the
-    # upper one. Without all 15 row scores there is no sum, and the errors above say what to fix.
+    # The score is the weighted sum of the 15 row scores, rounded to the nearest integer, a half
+    # up (scoring-rubric.md): one sum gives one score, so two runs cannot part at a band edge.
+    # Without all 15 row scores there is no sum, and the errors above say what to fix.
     # LC_ALL=C: BSD awk writes the decimal separator of the locale.
     if [ -z "$missing" ] && [ -z "$unscored" ] && [ -n "$score" ]; then
       sum=$(LC_ALL=C awk -v stated="$score" '
         # keep the last number of the line, the row score, and add it up with its weight
         NF { weight = $1; sub(/[^0-9]*$/, ""); sub(/.*[^0-9]/, ""); hundredths += $0 * weight }
         END {
-          off = stated * 100 - hundredths
-          if (off > 50 || off < -50) printf "%.2f %d", hundredths / 100, int((hundredths + 50) / 100)
+          rounded = int((hundredths + 50) / 100)
+          if (stated + 0 != rounded) printf "%.2f %d", hundredths / 100, rounded
         }' <<< "$weighted" || true)
       if [ -n "$sum" ]; then
         ERRORS="${ERRORS}Score ${score}/100 does not match the Category Breakdown: the 15 row scores (the first number in the cell after each name), weighted as in scoring-rubric.md, add up to ${sum% *}, which rounds to ${sum#* }. Write Score: ${sum#* }/100, or correct the row score that is wrong; then check the level against the corrected score. "

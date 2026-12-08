@@ -68,20 +68,21 @@ def test_skill_and_rubric_state_the_rule_the_hook_checks() -> None:
     rubric = " ".join(RUBRIC.read_text(encoding="utf-8").split())
     # The rule the hook recomputes: the formula and the rounding, as the rubric gives them.
     calculation = rubric.partition("## Score calculation")[2]
-    for phrase in ("overall_score = sum(category_score[i] * weight[i]) for i in categories", "Round to nearest integer."):
+    for phrase in ("overall_score = sum(category_score[i] * weight[i]) for i in categories", "Round to the nearest integer; a half rounds up (55.5 gives 56)."):
         assert phrase in calculation, f"scoring-rubric.md, Score calculation: {phrase!r}"
     # Step 4 computes the score that way, and the self-check that ends Step 9 recomputes it from the rows as
     # written: the hook runs in Claude Code only, so in every other client that sentence is the whole check.
+    assert "Assign each category a score from 0-100, a whole number:" in skill, "Step 3 asks for whole numbers: the hook adds up nothing else"
     step4 = skill.partition("### Step 4: Calculate overall score")[2].partition("### Step 5:")[0]
     computes = (
-        "The overall score is the weighted sum of the 15 category scores, rounded to the nearest integer (0-100): "
+        "The overall score is the weighted sum of the 15 category scores, rounded to the nearest integer, a half up (0-100): "
         "multiply each score by its weight in `references/scoring-rubric.md` and add the products. "
         "The Category Breakdown rows of the report carry the same 15 scores."
     )
     assert computes in step4, f"assess-readiness/SKILL.md, Step 4: {computes!r}"
     selfcheck = skill.partition("### Step 9: Write the report")[2].partition("Then re-read the file and confirm:")[2]
     recomputes = (
-        "a score that is the weighted sum of those 15 row scores, rounded to the nearest integer "
+        "a score that is the weighted sum of those 15 row scores, rounded to the nearest integer, a half up "
         "(add them up again from the rows as written, with the weights of `references/scoring-rubric.md`)"
     )
     assert recomputes in selfcheck, f"assess-readiness/SKILL.md, the self-check that ends Step 9: {recomputes!r}"
