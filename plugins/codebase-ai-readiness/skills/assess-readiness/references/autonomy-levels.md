@@ -52,8 +52,11 @@ Practical rules:
   oracle assessment as the blocker. Pair this with the verification plugin's oracle analysis.
 
 Oracle strength: **strong** = machine-checkable, deterministic and general (property checks,
-contracts, reference comparison); **weak** = hard-coded expectations nobody re-checks, or thresholds
-with no ground truth; **unknown** = not assessed.
+contracts, reference comparison; exact I/O only while its expectation is traced to a current
+requirement); **weak** = hard-coded expectations nobody re-checks, or thresholds with no ground
+truth; **unknown** = not assessed. An oracle is not strong when the code-writing agent can also edit it:
+no CODEOWNERS or agent deny rule on test, spec and verifier-config paths, and no holdout. A verification
+report records it as `weak (agent-writable)`, and it counts as weak wherever a rule reads the rating.
 
 Qualification is a second finding, read from a verification report and never assessed here: what
 retained evidence shows that a check works. The report's Verification Effectiveness and Assurance
