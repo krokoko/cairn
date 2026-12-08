@@ -2,8 +2,8 @@
 
 Write `verification-strategy.md` with the following structure. Fill the **Source report** line from
 git, from the codebase root, with `<report>` the path of the verification report.
-`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
-day the report was last committed and the files committed with it: the report may be older than they
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | awk 'NR<=30; END {print NR " lines in total"}'`
+prints the commit and day the report was last committed and the files committed with it (the first 30 lines, then the total: above 30 the list of files is cut): the report may be older than they
 are, so name the ones it rates. `grafted` after the day marks the edge of a shallow clone: the report
 may be older, so write "not inspectable (shallow clone)". `git diff --name-only <commit> -- .` and
 `git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no

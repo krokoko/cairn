@@ -22,8 +22,8 @@ do; an action of which only a part qualifies gets no label. `[auto]` says who ca
 does not change the order, and it stays in the roadmap.
 
 Fill the **Source report** line from git, from the codebase root, with `<report>` the report's path.
-`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
-day the report was last committed and the files committed with it: the report may be older than they
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | awk 'NR<=30; END {print NR " lines in total"}'`
+prints the commit and day the report was last committed and the files committed with it (the first 30 lines, then the total: above 30 the list of files is cut): the report may be older than they
 are, so name the scored ones on the line. `grafted` after the day marks the edge of a shallow clone:
 the report may be older, so write "not inspectable (shallow clone)". `git diff --name-only <commit> -- .`
 and `git ls-files -o --exclude-standard` list what changed since, new files included. When git holds

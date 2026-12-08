@@ -731,7 +731,8 @@ for dated in "$AR_REF/generate-roadmap/references/roadmap-template.md" \
              "$SV_REF/design-strategy/references/strategy-report-template.md" \
              "$AR_REF/assess-readiness/references/autonomy-levels.md"; do
   text="$(tr '\n' ' ' < "$dated")"
-  for command in "git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30" \
+  for command in "git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | awk 'NR<=30; END {print NR \" lines in total\"}'" \
+                 'above 30 the list of files is cut' \
                  'git diff --name-only <commit> -- .' \
                  'git ls-files -o --exclude-standard' \
                  'git ls-files -z -co --exclude-standard' \

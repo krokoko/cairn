@@ -91,8 +91,8 @@ rule and the Assurance gaps rule is listed once. For a report with no such secti
 re-running the verification assessment: never infer a status here.
 
 Date the report before reading it, from the codebase root, with `<report>` its path.
-`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
-day it was last committed and the files committed with it; `grafted` after the day marks the edge of
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | awk 'NR<=30; END {print NR " lines in total"}'`
+prints the commit and day it was last committed and the files committed with it (the first 30 lines, then the total: above 30 the list of files is cut); `grafted` after the day marks the edge of
 a shallow clone, where the report may be older. `git diff --name-only <commit> -- .` and
 `git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no
 commit of the report, or that diff lists the report itself (it was rewritten since), go by file
