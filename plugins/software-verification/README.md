@@ -29,6 +29,8 @@ Performs a full assessment of existing verification infrastructure. Inventories 
 
 Takes an existing verification report (or performs lightweight discovery) and designs per-component verification strategies. Recommends tools, oracle patterns, evidence pipeline design, **verification cost tiers** (check / verify-quick / verify-full), gate and review design, fitness functions, an eval framework, a pipeline-enforced requirement traceability check, a safe-evolution plan for breaking changes, qualification experiments for the team to run as isolated jobs (with protected evidence paths, requalification triggers, loop budgets and escalation), and an implementation roadmap that keeps the report's debt IDs. Outputs `verification-strategy.md`.
 
+Commit `verification-report.md` by itself, as soon as it is written. `/design-strategy` and the readiness plugin's `/assess-readiness` date the report from git before they rely on it: the strategy names what changed since, the readiness report the commit and day of a report it sets aside. For `/assess-readiness`, a report older than a material change to a check it rates, its rules, its environment or the scope it must cover, or than a change to a requirement file, still caps, and establishes nothing new until `/assess-verification` is re-run. A report that was never committed can only be compared by file time, and one committed later together with other changes, or through a squash merge, is dated at that commit: where those changes include such a change, and on a shallow clone, `/assess-readiness` sets the report aside too.
+
 ### `/detect-ai-smells`
 
 Assesses whether the codebase has automated gates to catch AI-generated code smells across **11 categories** (plausible fabrication, shallow error handling, vacuous tests, vacuous formal specs, implicit drift, and more), plus the security and test-gaming controls that sit beside them. For the test and formal-spec categories it also lists gates that are enforced with no retained evidence that they work. Outputs `ai-smells-gates-report.md`.
@@ -60,6 +62,11 @@ The AI Readiness plugin answers "where are we?" while this plugin answers "what 
 - Until then, `/design-strategy` and the readiness plugin's `/assess-readiness` treat qualification as not assessed: neither a pass nor a gap, no autonomy cap up to L4 (L5 is not recommended), and a blocker to confirm at L4 and above.
 - `verification-strategy.md`, `ai-smells-gates-report.md`, `readiness-report.md` and `readiness-roadmap.md` need no migration: their required headings and lines are unchanged, and the additions (Qualification experiments, Unqualified gates, debt ID citations) sit inside existing sections.
 - Expect a lower readiness level after the first run where it applies: a gating check on a Critical or High risk component with no retained evidence that it works now limits the autonomy level to L3 until it is qualified. L5 is recommended only when the report also rates the check that carries each critical component's strong oracle gating, and qualified or partially qualified.
+
+Version 0.8.0 changes no required heading or line; `verification-strategy.md` gains an optional **Source report** line. Two rules change what a report can say:
+
+- A check whose expectation no longer matches the requirement it cites is rated `unqualified`, and its oracle weak, even when its mutation run is green. On a gating check of a Critical or High risk component this limits the autonomy level to L3 until the expectation is reviewed and the check requalified. A requirement that changed and still matches changes nothing.
+- A component whose only bug-surface class is A (a local invariant), that has what its class routes to and a strong oracle, is no longer asked for property tests or contracts: it can be rated Ready, and its tier enables up to L4 under the same qualification limits as any other component (a deployed component reaches L4 only with the operational indicators of Tier 4, and L3 without them). The readiness plugin's level does not move: `/assess-readiness` reads neither the tier nor the class.
 
 ## Installation
 

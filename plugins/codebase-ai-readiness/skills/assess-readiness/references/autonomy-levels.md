@@ -2,14 +2,18 @@
 
 ## Level definitions
 
-| Level | Name | Description |
-|-------|------|-------------|
-| L0 | Human only | No AI involvement. Fully manual workflows. |
-| L1 | Assisted | AI suggests or drafts fragments. Human owns all decisions. |
-| L2 | Reviewed | Agents make limited changes. Human review before merge. CI may be incomplete. |
-| L3 | Bounded iteration | Agents iterate inside guardrails (scoped tasks, green tests, typed boundaries). Selective human review. |
-| L4 | Verified autonomy | Automated checks are the primary gate. Humans focus on intent and exceptions. |
-| L5 | End-to-end autonomous | Machine-readable requirements and strong oracles. Agents plan, implement, and validate with high confidence. |
+| Level | Name | Description | What agents can safely do |
+|-------|------|-------------|---------------------------|
+| L0 | Human only | No AI involvement. Fully manual workflows. | Nothing autonomous |
+| L1 | Assisted | AI suggests or drafts fragments. Human owns all decisions. | Draft snippets, explain code |
+| L2 | Reviewed | Agents make limited changes. Human review before merge. CI may be incomplete. | Small scoped PRs under full human review |
+| L3 | Bounded iteration | Agents iterate inside guardrails (scoped tasks, green tests, typed boundaries). Selective human review. | Routine maintenance: bug fixes, tests, docs, dependency upgrades |
+| L4 | Verified autonomy | Automated checks are the primary gate. Humans focus on intent and exceptions. | Features inside typed, tested modules; humans review intent |
+| L5 | End-to-end autonomous | Machine-readable requirements and strong oracles. Agents plan, implement, and validate with high confidence. | Plan, implement, and validate on specified surfaces |
+
+L3 is the target most teams should aim for first: it is the minimum bar for agents doing
+production work on routine tasks with only selective human review. Unattended operation starts at
+L4 and also needs containment (`agent-containment.md`).
 
 ## Score-to-level mapping
 
@@ -68,6 +72,7 @@ unless it raises a blocker. Name every rule that fired in the report.
 
 | Rule | Trigger | Effect |
 |------|---------|--------|
+| Missing basics | No CI job runs the test suite before merge. Cap only on what can be read: (a) the repository has no tests, or its CI configuration has no step that runs them; (b) nothing runs that step before merge, by a declared trigger or the CI tool's default (pull requests, merge requests, a merge queue, pushes to branches other than the default one); (c) the repository holds no CI configuration and its merged pull requests, if it has any, carry no check of a CI system (`gh pr list --state merged --limit 5 --json number,statusCheckRollup`; a deployment preview, a CLA or a scanner check is not one) (CI reliability, Testable boundaries). The rest is "not inspectable": no cap, a blocker to confirm, written on the cap line as "Missing basics to confirm" with no limit. That is a part of CI kept elsewhere (a trigger set on the CI server, as with a `Jenkinsfile` that declares none for branches or pull requests; the steps of a job that calls a workflow or includes a template from another repository; the job behind a check of a CI system that the merged pull requests carry and no configuration in the repository produces: read them before capping on a step or trigger that its configuration lacks) and, with no CI configuration, pull requests that cannot be read | At most L1 |
 | Spec-first cap | Machine-readable intent below 51, or no requirement files and no executable acceptance criteria | At most L3 |
 | Testable-boundaries cap | Testable boundaries below 51 | At most L3 |
 | Weak oracles | A `verification-report.md` in the codebase rates the oracle weak or none on a critical component (its Missing Oracles table) | At most L3 |
@@ -82,9 +87,33 @@ is `partially qualified` or `not applicable` never caps. A debt ID that fires bo
 rule and the Assurance gaps rule is listed once. For a report with no such section, recommend
 re-running the verification assessment: never infer a status here.
 
+Date the report before reading it, from the codebase root, with `<report>` its path.
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
+day it was last committed and the files committed with it; `grafted` after the day marks the edge of
+a shallow clone, where the report may be older. `git diff --name-only <commit> -- .` and
+`git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no
+commit of the report, or that diff lists the report itself (it was rewritten since), go by file
+time instead: `git ls-files -z -co --exclude-standard | tr '\0' '\n' | while IFS= read -r f; do if [ "$f" -nt <report> ]; then printf '%s\n' "$f"; fi; done`
+lists the files written after it. Where the codebase is not a git repository,
+`find . -newer <report> -type f` lists them. When a material change touched a check it rates, its
+rules, its environment or the scope it must cover after the report, or a requirement file changed
+(added tests and changes to the code under test alone are not material), or git cannot show that
+none did (a shallow clone whose report was not rewritten since; such a change committed with the
+report), its rows describe an earlier state: keep any cap they fire, but let them establish nothing.
+For the Assurance not established rule the report then counts as one with no such section; no other
+rule changes. Each cap or blocker that rests on such a report names its commit and date and the
+change that outdates it, and recommends re-running the verification assessment. On a shallow clone
+it says "not inspectable (shallow clone)" instead and recommends fetching the full history.
+
 L5 hard prerequisites and where to look. Mark a row "not applicable" for libraries and CLIs with
 no deployment; mark it "not inspectable" when the evidence lives outside the repository. A "not
-inspectable" prerequisite is not met: recommend L4 and list it as a blocker to confirm.
+inspectable" prerequisite is not met: recommend L4 and list it as a blocker to confirm. For the
+staging, telemetry and delivery rows, configuration alone does not meet the prerequisite: it needs a
+record that it ran (a successful deploy run to the pre-production environment or test run on the
+simulation or stand-ins, a run of an alert rule test or a fired alert, a rollback drill or a rollout
+that its analysis rolled back; read workflow runs with `gh run list --workflow <name> --limit 5`).
+When every place the record would be kept was read and holds none, the prerequisite is missing; when
+one cannot be read (no `gh` access, a system outside the repository), it is "not inspectable".
 
 | Prerequisite | Repository evidence |
 |--------------|---------------------|

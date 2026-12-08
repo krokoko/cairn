@@ -49,6 +49,36 @@ apply to this codebase) is left out of the band decision: decide the band from t
 could be inspected and list the others in the Notes cell. Never count such a signal as present or
 as absent.
 
+## Monorepos
+
+A repository that holds two or more units is a monorepo. A unit is a directory with its own
+manifest that holds source code of the product: a workspace member, an entry of `apps/*`,
+`services/*` or `packages/*`, the root itself when it holds such code. Libraries count, with or
+without a build step. Leave out examples, documentation sites, generated or vendored packages,
+test-only packages and packages that hold only shared configuration. Name the units counted and
+what was left out, or the globs that list them, in the Structure and modularity Notes cell.
+
+Check per unit the signals that live in a unit: Tests exist, Type checker configured, Strict
+mode, Env template, Dependencies pinned, Setup script (`category-definitions.md`). A root
+configuration that covers a unit counts for it, and so do tests kept outside it (a sibling test
+project, a root `tests/` tree). A unit a signal does not apply to is left out of its count (Env
+template in a library that reads no environment variable, Type checker configured in a compiled
+language such as Go, Rust, Java or C#, Strict mode in Go or Rust); for a Java or C# unit read
+Null safety in place of Strict mode. Check every other signal once. Write the count and the units
+that fail in the Notes cell ("Tests exist: 11/12 units, not `apps/legacy-admin`"); the signal
+counts in proportion to that share. A unit that fails Tests exist or one of the two typing
+signals does not set the repo-wide level: name it under Blockers as a surface that sits below it
+(`autonomy-levels.md`). The Missing basics rule there fires only when no unit's tests run in CI
+before merge. When only some units' tests run there, name the others under Blockers in the same
+way.
+
+When the codebase assessed is itself a unit of a larger repository (its root is below the
+repository root), configuration above that root which covers it counts in the same way: read it
+there (for example CI workflows, the workspace lockfile, a base type configuration, pre-commit
+hooks, `CODEOWNERS`, pull request and issue templates, instruction files). So do its tests kept
+outside that root (a sibling test project, a root `tests/` tree). Name in the Notes cells each
+path read outside that root, written relative to it (it begins with `../`).
+
 ## Score calculation
 
 ```

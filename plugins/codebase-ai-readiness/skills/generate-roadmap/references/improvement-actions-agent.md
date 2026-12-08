@@ -53,7 +53,7 @@ Continues `improvement-actions.md`. Actions for failure mode legibility, feedfor
 | Set a PR size budget for agent changes and warn in CI | Small | +5-10 | Large generated diffs are harder to review and merge less often; decompose instead |
 | Add an issue form with required acceptance criteria and validation steps for delegated tasks | Small | +5-10 | Many rejected agent changes trace to approach, requirement or CI problems a task description can prevent |
 | Document agent review checklist in CONTRIBUTING or the instruction file | Small | +10-15 | Reduces iteration cycles |
-| Document ops runbook links or add `docs/runbooks/` | Medium | +5-10 | Ops legibility for agent-assisted triage; L2→L3 enabler |
+| Document ops runbook links or add `docs/runbooks/` | Medium | +5-10 | Ops legibility for agent-assisted triage, scored under Failure mode legibility; link them from the README or the instruction file; L2→L3 enabler |
 | After each major agent correction, add one rule or regression test | Small | +15-25 | Closes feedback flywheel |
 | Set a first-pass acceptance target per task type, relative to the repository's human baseline | Small | — | Governance for L4 transition; a flat percentage ignores task mix |
 
@@ -61,7 +61,7 @@ Continues `improvement-actions.md`. Actions for failure mode legibility, feedfor
 
 | Action | Effort | Impact | Notes |
 |--------|--------|--------|-------|
-| Split files >500 lines into focused, single-responsibility modules | Medium | +15-25 | Largest impact on agent comprehension |
+| Split files >500 lines into focused, single-responsibility modules | Medium | +15-25 | Largest impact on agent comprehension; do not split cohesive code only to get under the count |
 | Add per-module READMEs with purpose and API summary | Medium | +10-15 | Enables progressive context loading |
 | Rename generic files (utils, helpers, common) to domain-specific names | Small | +10-15 | Improves search and retrieval |
 | Add explicit module exports (barrel files, `__init__.py`) | Small | +10-15 | Clear public API surface |

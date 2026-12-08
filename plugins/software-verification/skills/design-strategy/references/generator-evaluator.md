@@ -41,13 +41,14 @@ issues. The generator then fixes identified issues.
 ### 3. Generator + Mutant (robustness testing)
 
 After the generator produces code, a mutant agent deliberately introduces subtle bugs.
-The test suite must catch them. If mutations survive, tests are weak.
+The test suite must catch them. A survivor on a stated invariant, with no recorded reason
+(equivalent, irrelevant, out of scope), shows a weak test.
 
 | Role | Input | Output | Key constraint |
 |------|-------|--------|----------------|
 | Generator | Task | Implementation + tests | Normal coding flow |
 | Mutant | Implementation | Mutated versions | Subtle, realistic bugs only |
-| Verifier | Tests + mutants | Kill rate | Measures test strength |
+| Verifier | Tests + mutants | Kill rate and triaged survivors | Judges by survivors on stated invariants, not by the rate |
 
 ### 4. N-of-M Consensus (corroboration, not independence)
 

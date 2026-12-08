@@ -36,7 +36,7 @@ are not test doubles. Do not count them.
 | Snapshots of live responses with a refresh job | Snapshot files plus the job that re-records them |
 | Pass rate published per twin or emulator release | Release notes, CI summary |
 | Seeded state and reset per scenario | Fixture that seeds and tears down stand-in state |
-| Holdout scenarios | Scenario store outside the agent's write scope |
+| Holdout scenarios | Scenario store the agent cannot read |
 
 ## Detection patterns
 

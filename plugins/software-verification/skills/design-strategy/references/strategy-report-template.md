@@ -1,9 +1,21 @@
 # Strategy Report Template
 
-Write `verification-strategy.md` with the following structure:
+Write `verification-strategy.md` with the following structure. Fill the **Source report** line from
+git, from the codebase root, with `<report>` the path of the verification report.
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
+day the report was last committed and the files committed with it: the report may be older than they
+are, so name the ones it rates. `grafted` after the day marks the edge of a shallow clone: the report
+may be older, so write "not inspectable (shallow clone)". `git diff --name-only <commit> -- .` and
+`git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no
+commit of the report, or that diff lists the report itself (it was rewritten since), go by file
+time instead: `git ls-files -z -co --exclude-standard | tr '\0' '\n' | while IFS= read -r f; do if [ "$f" -nt <report> ]; then printf '%s\n' "$f"; fi; done`
+lists the files written after it. Where the codebase is not a git repository,
+`find . -newer <report> -type f` lists them.
 
 ```markdown
 # Verification Strategy
+
+**Source report** (path; the commit and day it was last committed, with the rated files committed with it and "rewritten since" where they apply, "not committed" or "not inspectable (shallow clone)"; then what changed since, or "nothing it rates" (never on a shallow clone); without a report, "none (lightweight discovery)"): ...
 
 ## Component Strategies
 
@@ -38,7 +50,7 @@ Write `verification-strategy.md` with the following structure:
 **Hook/alias recommendations**: ...
 **Ceremony flags** (formal or simulation tools on Class A with no identified gap): ...
 
-**Qualification experiments** (one row per `unqualified`, `partially qualified` or `stale` row of the report that takes an experiment: a judge-path, agent-loop or automated-promotion row goes with its debt ID on the Protected evidence paths or Loop budgets and escalation line, and a row whose Gap starts with `to confirm:` goes under the table with the action that makes its evidence readable; "none" when it lists none; "not assessed" when the report has no Verification Effectiveness and Assurance section):
+**Qualification experiments** (one row per `unqualified`, `partially qualified` or `stale` row of the report that takes an experiment: a judge-path, agent-loop or automated-promotion row goes with its debt ID on the Protected evidence paths or Loop budgets and escalation line, and a row whose Gap starts with `to confirm:` goes under the table with the action that makes its evidence readable, as does a row whose Gap is Stale expectation, with the review that comes before its experiment; "none" when it lists none; "not assessed" when the report has no Verification Effectiveness and Assurance section):
 
 | Debt ID | Check / property | Target scope (fault class; configuration) | Experiment (known-bad input, expected failure, clean control) | Cost tier | Evidence to retain | Requalify when |
 |---------|------------------|-------------------------------------------|----------------------------------------------------------------|-----------|--------------------|----------------|

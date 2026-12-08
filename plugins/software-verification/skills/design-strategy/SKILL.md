@@ -17,7 +17,7 @@ Design a tailored verification strategy for specific components or the full code
 
 ### Step 1: Load prior assessment
 
-Search for `verification-report.md` in the codebase. If it exists, read the component breakdown, maturity tier, and identified gaps. Each later step names the report section it consumes; the Verification Debt rows seed the roadmap (keep their IDs). Load `../assess-verification/references/verification-effectiveness.md` for the qualification statuses and evidence rules, and read the report's Verification Effectiveness and Assurance section: its `unqualified`, `partially qualified` and `stale` rows seed the qualification experiments (Step 7). A report without that section comes from an earlier plugin version: treat qualification as not assessed (neither qualified nor unqualified), say so and recommend re-running `/assess-verification`. This skill designs and never runs the project's build, tests, scanners, mutation or fault injection: qualification experiments are recommendations for the team to run as isolated jobs.
+Search for `verification-report.md` in the codebase. If it exists, read the component breakdown, maturity tier, and identified gaps. Date it first (`references/strategy-report-template.md` gives the commands): when checks, CI, requirement files or the components in scope changed after it, say so on the strategy's **Source report** line and recommend re-running `/assess-verification` first. Each later step names the report section it consumes; the Verification Debt rows seed the roadmap (keep their IDs). Load `../assess-verification/references/verification-effectiveness.md` for the qualification statuses and evidence rules, and read the report's Verification Effectiveness and Assurance section: its `unqualified`, `partially qualified` and `stale` rows seed the qualification experiments (Step 7). A report without that section comes from an earlier plugin version: treat qualification as not assessed (neither qualified nor unqualified), say so and recommend re-running `/assess-verification`. This skill designs and never runs the project's build, tests, scanners, mutation or fault injection: qualification experiments are recommendations for the team to run as isolated jobs.
 
 If no report exists, perform a lightweight discovery:
 - Identify main components/modules from directory structure
@@ -106,7 +106,7 @@ Recommend how verification evidence should flow through CI/CD:
 **Per risk level:**
 - **Low risk** (utilities, internal tools): Unit tests pass, linter clean, types check
 - **Medium risk** (business logic, APIs): Above + integration tests + coverage threshold
-- **High risk** (payments, auth, data): Above + property tests + contract checks + human approval
+- **High risk** (payments, auth, data): Above + property tests and contract checks where the bug-surface class routes to them (Step 7) + human approval
 - **Critical** (safety, security): Above + formal verification evidence where the bug-surface class routes to it (Step 7; proof-hole audit clean, independently re-checked where the toolchain supports it) + shadow validation
 
 **Promotion policies:**
@@ -118,7 +118,7 @@ Recommend how verification evidence should flow through CI/CD:
 - What an exhausted verification budget (a time, cost or attempt limit) does: it escalates to a person with the evidence gathered; it never passes, skips or approves
 - For high/critical risk, require a signed evidence attestation (in-toto/SLSA via Sigstore/Cosign or GitHub artifact attestations) as the evidence rail — it records what ran on which commit with what verdict, not output correctness
 
-Check rail coverage (see `references/harness-architecture.md`): the stack should have one pre-merge rail, one boundary rail, one production-proximate rail, and one evidence rail.
+Check rail coverage (see `references/harness-architecture.md`): the stack should have one pre-merge rail, one boundary rail, one production-proximate rail, and one evidence rail, or say why a rail does not apply.
 
 ### Step 7: Design verification cost tiers
 
@@ -137,7 +137,7 @@ Recommend:
 - Pre-commit or pre-push hook, or CI, for **Verify-quick**
 - Required CI check or nightly for **Verify-full**, with contents per the routing table: A mutation and full integration when verify-full is required, no formal or simulation tools by default; B mutation; C simulation and schedule exploration; D fuzzing and sanitizers; E eval and operational jobs
 - Explicit auditable opt-outs for Class A + Low risk (never silent skip)
-- **Qualification experiments** (section of that name in the cost-tier reference): one scoped experiment per `unqualified`, `partially qualified` or `stale` row of the report's Verification Effectiveness and Assurance table, keyed by its debt ID, with its cost tier, the evidence to retain and what triggers requalification, except the rows the reference routes to a control (Step 10) or treats like `not inspectable`; an action that makes the evidence readable for a `not inspectable` row; nothing for `not applicable`. With no report, or one without that section, write that qualification was not assessed: plan no experiment from a guess
+- **Qualification experiments** (section of that name in the cost-tier reference): one scoped experiment per `unqualified`, `partially qualified` or `stale` row of the report's Verification Effectiveness and Assurance table, keyed by its debt ID, with its cost tier, the evidence to retain and what triggers requalification, except the rows the reference routes to a control (Step 10) or to a review, or treats like `not inspectable`; an action that makes the evidence readable for a `not inspectable` row; nothing for `not applicable`. With no report, or one without that section, write that qualification was not assessed: plan no experiment from a guess
 
 Flag components where verify-full tools run on every save (blocks agents) or Check tier runs only in
 CI (late feedback).
@@ -309,9 +309,9 @@ migrations), or changes to configuration, feature flags, policy data or generate
 failure mode agents default to.
 
 - **Parallel Change** for interface/shape changes: expand (add new form alongside old) → migrate
-  callers incrementally → contract (remove old). No breaking window; each phase ships reversibly.
-  State how equivalence of old and new is checked in each phase (in-process experiment, shadow or
-  replay diff) and when the old form may be removed.
+  callers incrementally → contract (remove old). Callers see no breaking window; a rollback does
+  not undo written data. State how equivalence of old and new is checked in each phase (in-process
+  experiment, shadow or replay diff) and when the old form may be removed.
 - **Sweep** for one-rule-many-files changes: prefer codemods over regex; write the rule down, sample
   3-4 sites, execute in small batches, and gate each batch on tests + diff review.
 - **Migration lint** for schema changes: gate each migration on Squawk, strong_migrations or Atlas

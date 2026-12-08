@@ -131,7 +131,8 @@ For each oracle that exists, also rate its **strength**, not just its presence (
 strength" section in `references/verification-taxonomy.md`):
 
 - **Strong**: machine-checkable, deterministic, and generalizing (property checks, contracts,
-  reference/differential comparison). Scales without a human in the loop.
+  reference/differential comparison; exact input/output only while its expectation is traced to a
+  current requirement). Scales without a human in the loop.
 - **Weak**: brittle or unverified (hardcoded expected values that rot as requirements change, an
   oracle copied without checking it is itself correct, satisfaction thresholds with no ground truth).
 - **Reach**: an oracle the code-writing agent can also edit (no CODEOWNERS or agent deny rule on test, spec and verifier-config paths, no holdout) is not strong: write `weak (agent-writable)` in the Strength column.
@@ -169,7 +170,7 @@ and record **containment**: its level (0-3) and what bounds it (write scope, run
 Components where AI agents could iterate autonomously:
 - Strong test coverage with reliable CI gating
 - Type-checked boundaries preventing interface errors
-- Property tests or contracts covering key invariants
+- Property tests or contracts covering key invariants (for a component whose only class is A, at its mandatory floor with no identified gap: its focused unit tests)
 - Low blast radius or easy rollback
 - Clear, well-scoped responsibilities
 - At least one strong oracle, no oracle rot flagged in Step 5, no material qualification gap (Step 15) and, for user-facing behavior, one explicit

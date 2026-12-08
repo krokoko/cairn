@@ -19,7 +19,7 @@ Produce an autonomy maturity map for the target codebase. The output is a `readi
 
 Use Glob and Grep to understand the project. Treat the optional `[path-to-codebase]` argument as the root for discovery and for the report (default: current directory). The assessment is read-only apart from writing the report: run only commands that search or read (the `grep`, `find`, `git log`, `git diff`, `git ls-files` and `gh` GET commands the references give); do not run the project's build, tests, scanners or verifiers, and do not edit, stage, commit or push. Where a reference describes a boundary probe, a secret canary, a planted violation or a mutation of code or specs, look for a job that performs it; never perform it yourself. Report a credential by file and key name; never copy a token, password or connection string into the report.
 
-- Identify language(s) and framework(s) from package manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `*.csproj`)
+- Identify language(s) and framework(s) from package manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `*.csproj`); several units with their own manifest, or a root below the repository root: see Monorepos in `references/scoring-rubric.md`
 - Find CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/`)
 - Find pre-commit hooks (`.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, a versioned hooks directory set by `core.hooksPath` such as `.githooks/`)
 - Find tests (`test/`, `tests/`, `__tests__/`, `src/test/`, `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.py`)
@@ -33,11 +33,11 @@ Use Glob and Grep to understand the project. Treat the optional `[path-to-codeba
 - Find workflow artifacts: requirements/specs (`docs/requirements/`, `docs/specs/`, `requirements/`, `specs/`, `.kiro/specs/`, `openspec/`), design (`docs/design/`, `design/`), review learnings (`docs/reviews/`, `docs/learnings/`) — load `references/workflow-artifacts.md`
 - Find config documentation (`.env.example`, `config.schema.json`)
 - Find ownership files (`CODEOWNERS`, `OWNERS`)
-- Find module boundary enforcement (`eslint-plugin-boundaries` or `@nx/enforce-module-boundaries` in ESLint config, `.dependency-cruiser.*`, `.importlinter`, `tach.toml`, ArchUnit, `.go-arch-lint.yml`, structural tests)
+- Find module boundary enforcement (boundary-linter configs, structural tests)
 - Find templates and generators (`plop`, `hygen`, cookiecutter, `.template` files)
 - Find agent containment config (sandbox and permission keys, pre-tool hooks, bypass flags in CI, scripts and docs) — load `references/agent-containment.md`
 - Find agent environment setup (`.github/workflows/copilot-setup-steps.yml`, `.cursor/environment.json`) and task intake (`.github/ISSUE_TEMPLATE/` issue forms)
-- Measure file size distribution: count lines across source files deterministically (glob source files + `wc -l`, excluding vendored/generated/build dirs), not by eyeballing a few. Report the share of files under 300 lines (the "good" target in category 2.15), the count over 500 lines, and the largest file. The two thresholds are distinct: 300 is the per-file comprehension target; 500 marks a file large enough to warrant splitting.
+- Measure file size distribution: count lines across source files deterministically (glob source files + `wc -l`, excluding vendored/generated/build dirs), not by eyeballing a few. Report the share of files under 300 lines (the "good" target in category 2.15), the count over 500 lines, and the largest file. The two thresholds are distinct: 300 is the per-file comprehension target; 500 marks a file large enough to consider splitting.
 
 ### Step 2: Assess each category
 
@@ -200,11 +200,13 @@ Load `references/autonomy-levels.md` and map the overall score to L0-L5. Then ap
 **Caps and prerequisites** table and name each one that fired in the report. Rules do not stack:
 recommend the lowest level any one rule allows.
 
+- No CI job runs the test suite before merge (Missing basics, which caps only on what can be read): at most **L1**.
 - **2.8 Machine-readable intent** below 51, or spec-first artifacts absent (no requirement files and
   no executable acceptance criteria per `references/spec-first-artifacts.md`): at most **L3**.
 - **2.3 Testable boundaries** below 51: at most **L3**.
-- If a `verification-report.md` exists in the codebase, read its Missing Oracles section: a weak or
-  missing oracle on a critical component means at most **L3**.
+- If a `verification-report.md` exists in the codebase, date it ("Date the report" in the reference)
+  and read its Missing Oracles section: a weak or missing oracle on a critical component means at
+  most **L3**.
 - In the same report, read the rows of its Verification Effectiveness and Assurance table, not the
   summary on its Overall tier line. A material qualification gap (Enforcement gating or enforcing,
   Risk class Critical or High, Qualification unqualified or stale) means at most **L3**. When the
@@ -232,7 +234,7 @@ and evidence. No in-repo containment config is "not inspectable", not absent.
 
 ### Step 6: Identify blockers
 
-For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories.
+For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories, and each minimum requirement that is not met, at every level up to and including the next one (`../generate-roadmap/references/level-transitions.md`).
 
 Always list: each rule that lowered the level in Step 5 and the gap behind it; when the score maps
 to L3 or higher, each material qualification gap by its `VD-n` debt ID (once, when the same ID also
@@ -282,5 +284,6 @@ file-write events, and it does not run in every client). Write the **Alignment n
 
 Then re-read the file and confirm: the seven H2 headings exactly as in the template, a
 `**Score: N/100**` line, a `**Level: L0-L5 …**` line, the `**Autonomy cap applied:**` and
-`**Containment:**` lines, and all 15 category rows under their template names. Fix and rewrite if
-anything is missing.
+`**Containment:**` lines, all 15 category rows under their template names with a 0-100 score, and a
+level that is above neither the level the score maps to nor a limit named on the cap line. Fix and
+rewrite if anything is missing or inconsistent.

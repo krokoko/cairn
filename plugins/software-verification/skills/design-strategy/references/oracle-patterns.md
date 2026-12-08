@@ -4,7 +4,7 @@
 
 | Type | Definition | Strengths | Weaknesses |
 |------|-----------|-----------|------------|
-| Exact | Known input/output pairs | Highest confidence | Doesn't scale to large input spaces |
+| Exact | Known input/output pairs | Precise verdict on the cases it lists | Doesn't scale to large input spaces; an expected value can outlive its requirement |
 | Metamorphic | Relations between executions | No need for exact answers | Weak relations give weak assurance |
 | Differential | Compare multiple implementations | Catches divergence | Requires a reference impl, or a purpose-built reference model |
 | Contract | Conformance to a schema or protocol | Machine-checkable; guards API boundaries | Verifies shape/protocol, not business correctness |
@@ -14,7 +14,7 @@
 | Performance envelope | Measurable load/latency/resource bounds | Machine-checkable; prevents perf regressions | Doesn't verify functional correctness |
 | LLM-as-Judge | Separate model scores output against rubric | Cheaper than human, handles ambiguity | Biases (position, verbosity, self-preference); run-to-run variance; needs calibration |
 | Human | Domain expert judgment | Handles ambiguity | Slow, expensive, inconsistent |
-| Behavioral twin | High-fidelity clone of external service | Tests real behavior, not assumptions; holdout scenarios prevent agent gaming | Requires building/maintaining clone; fidelity drift unless fidelity tests re-run against the live service |
+| Behavioral twin | High-fidelity clone of external service | Tests real behavior, not assumptions; holdout scenarios limit agent gaming | Requires building/maintaining clone; fidelity drift unless fidelity tests re-run against the live service |
 
 ## When to use each oracle
 
@@ -83,7 +83,7 @@ cache), use the real dependency in a container (Testcontainers) instead.
 - Fidelity tests: prove each test on the live service first, then run it unchanged against the twin; publish the pass rate with every twin release; behavior no fidelity test covers is unverified
 - Stateful and resettable: a write changes the next read; seed every scenario from a known state
 - Self-contained binary (no network dependencies)
-- Scenarios stored externally as holdout sets (agents cannot access or game them)
+- Scenarios stored externally as holdout sets the agent cannot read (repeated pass/fail feedback still leaks them: limit and log it)
 - Verification measured as satisfaction (probabilistic) not boolean pass/fail
 
 **Key distinction from mocking:**
@@ -93,7 +93,7 @@ cache), use the real dependency in a container (Testcontainers) instead.
 | Interface mocks | Code structure | Yes | No |
 | Contract tests | Schema compliance | Partially | Partially |
 | Real dependency in a container | Behaviour of infrastructure you can run (database, broker, cache) | No | Yes, for that dependency |
-| Behavioral twins | End-to-end scenario satisfaction | No (holdout) | Yes |
+| Behavioral twins | End-to-end scenario satisfaction | Hard (holdout, while feedback on it is limited) | Yes |
 
 ## Converting implicit oracles to explicit ones
 

@@ -29,7 +29,8 @@ stack cover the whole lifecycle? A sound base stack has **one rail in each of fo
 | Evidence | After verdict | Unverifiable/untrusted delivery | Signed attestation (in-toto/SLSA) |
 
 Use this as a coverage checklist: a stack missing a rail has a blind spot regardless of how many
-lanes it exercises.
+lanes it exercises. A rail with nothing to cover (production-proximate for a library with no
+deployment) is not applicable, not missing.
 
 ## Evidence rail and attestations
 

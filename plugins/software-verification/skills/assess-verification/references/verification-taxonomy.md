@@ -108,6 +108,18 @@ value has outlived its requirement, or was copied from faulty code; mutants are 
 a requirement-to-test trace or a re-review of the expectation finds it). Treat both as gaps distinct
 from "no oracle".
 
+A read-only prompt for that re-review: where tests cite a requirement (an ID, a tag or a link), date
+the requirement (`git log -1 --format='%h %cs' -- <requirement file>`) and the lines that hold each
+expectation (`git log -1 --format='%h %cs' -s -L<first>,<last>:<test file>`; a later change
+elsewhere in the test file proves no review, and neither does one to those lines that kept the
+asserted value, which the same command shows without `-s`). A requirement that changed after
+those lines is a reason to re-read the expectation against it as it reads now (what changed:
+`git diff <expectation commit> -- <requirement file>`), never a finding by itself. Flag oracle rot
+only where an expectation no longer matches, and rate that oracle weak. The prompt finds nothing
+where no test cites a requirement, where the requirement is kept outside the repository, and on a
+shallow clone, which dates every older change at its first commit: a quiet prompt is never evidence
+that no expectation is stale.
+
 When exact verification is impossible, prefer defining **properties** (validity, invariants,
 performance bounds) over brittle hardcoded values — they catch real bugs without rotting.
 

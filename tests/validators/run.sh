@@ -133,11 +133,31 @@ expect "readiness-report: Title-Case heading validates" "$out" "validated succes
 # A numeric score line is required
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/Score pending}")
 expect "readiness-report: missing score fails" "$out" "Overall Score must contain"
+expect_absent "readiness-report: a missing score is not also a level above the score" "$out" "is above"
 
 # All 15 categories are required, by name
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Typing strength |/| Types |}")
 expect "readiness-report: renamed category row fails" "$out" "15 categories"
 expect "readiness-report: missing category is named" "$out" "Typing strength"
+
+# Each category row carries a score from 0 to 100 (generate-roadmap compares it with a floor)
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | XX |}")
+expect "readiness-report: an unfilled category score fails" "$out" "not scored: Documentation"
+expect "readiness-report: the category error says where the score goes" "$out" "in the cell after its name"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | 250 |}")
+expect "readiness-report: a category score above 100 fails" "$out" "needs a score from 0 to 100"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation |  |}")
+expect "readiness-report: a blank category score fails" "$out" "not scored: Documentation"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | **62**/100 |}")
+expect "readiness-report: a bold or N/100 category score validates" "$out" "validated successfully"
+for score in 0 7 100; do
+  out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | $score |}")
+  expect "readiness-report: a category score of $score validates" "$out" "validated successfully"
+done
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | ~62 |}")
+expect "readiness-report: a marker before a category score validates" "$out" "validated successfully"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | XX/100 |}")
+expect "readiness-report: an XX/100 category score fails" "$out" "not scored: Documentation"
 
 # The cap and containment lines are required (generate-roadmap reads them)
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Containment:\*\* not inspectable/}")
@@ -163,6 +183,105 @@ expect "readiness-report: score out of 1000 fails" "$out" "Overall Score must co
 printf '%s\ncaf\xe9\n' "$READINESS_REPORT_OK" >"$TMP/readiness-report.md"
 out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/readiness-report.md" | LC_ALL=en_US.UTF-8 bash "$READINESS" 2>/dev/null)
 expect "readiness-report: a byte that is not valid UTF-8 does not abort validation" "$out" "validated successfully"
+
+# Cross-field consistency: the level can exceed neither the score-mapped level nor a named cap
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/L2 — Reviewed/L5 — End-to-end autonomous}")
+expect "readiness-report: a level above the score-mapped level fails" "$out" "Level L5 is above L2, the level a score of 50/100 maps to"
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/50\/100/55/100}")
+expect "readiness-report: the top of a score band keeps its level" "$out" "validated successfully"
+edge="${READINESS_REPORT_OK/L2 — Reviewed/L3 — Bounded iteration}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${edge/50\/100/55/100}")
+expect "readiness-report: one point below a band does not reach its level" "$out" "Level L3 is above L2, the level a score of 55/100 maps to"
+out=$(run_validator "$READINESS" "readiness-report.md" "${edge/50\/100/56/100}")
+expect "readiness-report: the bottom of a score band reaches its level" "$out" "validated successfully"
+capped="${READINESS_REPORT_OK/50\/100/80/100}"; capped="${capped/L2 — Reviewed/L4 — Verified autonomy}"
+named="**Autonomy cap applied:** Capped at L3: no requirement files"
+out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/$named}")
+expect "readiness-report: a level above the named cap fails" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+lowered="${capped/L4 — Verified autonomy/L3 — Bounded iteration}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${lowered/\*\*Autonomy cap applied:\*\* none/$named}")
+expect "readiness-report: a level at the named cap validates" "$out" "validated successfully"
+top="${READINESS_REPORT_OK/50\/100/95/100}"; top="${top/L2 — Reviewed/L5 — End-to-end autonomous}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** L4, not L5: no telemetry that detects silent failures}")
+expect "readiness-report: L5 beside a missing L5 prerequisite fails" "$out" "Level L5 is above L4, the limit named on the Autonomy cap applied line"
+# Of several named limits the lowest binds, whatever its position or the case of "capped"
+both="${top/L5 — End-to-end autonomous/L4 — Verified autonomy}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${both/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** L4, not L5: no telemetry; capped at L3: no requirement files}")
+expect "readiness-report: the lowest of several named limits binds" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+# The words of the rule table name a limit too, with the level in bold or not
+out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Spec-first cap: at most **L3**}")
+expect "readiness-report: 'at most L3' names a limit, bold or not" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+below="**Autonomy cap applied:** One level below the score-mapped level: oracle strength unknown"
+rel="${edge/50\/100/60/100}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$below}")
+expect "readiness-report: 'One level below' beside the score-mapped level fails" "$out" "Level L3 is above L2, the limit named on the Autonomy cap applied line"
+rel="${READINESS_REPORT_OK/50\/100/60/100}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$below}")
+expect "readiness-report: 'One level below' with the level lowered validates" "$out" "validated successfully"
+# A list under the cap label is read; a limit phrase on the Containment line is not a named cap
+listed=$'**Autonomy cap applied:**\n\n- Capped at L3: no requirement files\n- L4, not L5: no telemetry that detects silent failures'
+out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap applied:\*\* none/$listed}")
+expect "readiness-report: a limit in a list under the cap label is read" "$out" "Level L5 is above L3, the limit named on the Autonomy cap applied line"
+out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Containment:\*\* not inspectable/**Containment:** level 1; one agent job is capped at L2 by policy}")
+expect "readiness-report: only the cap text names a limit" "$out" "validated successfully"
+# Both conditions at once (the report this check was added for): one error, on the score, with its remedy
+worst="${READINESS_REPORT_OK/50\/100/41/100}"; worst="${worst/L2 — Reviewed/L5 — End-to-end autonomous}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${worst/\*\*Autonomy cap applied:\*\* none/$named}")
+expect "readiness-report: score 41, L5, Capped at L3 fails on the score" "$out" "Level L5 is above L2, the level a score of 41/100 maps to"
+expect "readiness-report: the score error names its remedy" "$out" "so recommend L2 or lower"
+expect_absent "readiness-report: one consistency error per report" "$out" "the limit named"
+# "One level below" is one limit among the others: the lowest binds, and L0 has no level below it
+out=$(run_validator "$READINESS" "readiness-report.md" "${both/\*\*Autonomy cap applied:\*\* none/$below; Capped at L3: no requirement files}")
+expect "readiness-report: a named limit below 'One level below' binds" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+rel="${edge/50\/100/60/100}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$below; Capped at L3: unqualified gating check (VD-4)}")
+expect "readiness-report: 'One level below' binds beside a named limit at the score-mapped level" "$out" "Level L3 is above L2, the limit named on the Autonomy cap applied line"
+for form in "One level below the mapped level: oracle strength unknown" "Oracle strength unknown: one level below L3"; do
+  out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** $form}")
+  expect "readiness-report: '$form' names a limit" "$out" "Level L3 is above L2, the limit named on the Autonomy cap applied line"
+done
+low="${READINESS_REPORT_OK/50\/100/10/100}"; low="${low/L2 — Reviewed/L0 — Human only}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${low/\*\*Autonomy cap applied:\*\* none/$below}")
+expect "readiness-report: 'One level below' at a score that maps to L0 validates" "$out" "validated successfully"
+low="${READINESS_REPORT_OK/50\/100/20/100}"; low="${low/L2 — Reviewed/L1 — Assisted}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${low/\*\*Autonomy cap applied:\*\* none/$below}")
+expect "readiness-report: 'One level below' at a score that maps to L1 allows L0" "$out" "Level L1 is above L0, the limit named on the Autonomy cap applied line"
+# In "LX, not LY" the limit is LX: an explanation such as "L3, not L2" does not name L2
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** none: the score now maps to L3, not L2}")
+expect "readiness-report: 'L3, not L2' names L3 as the limit, not L2" "$out" "validated successfully"
+# The rule table's capital "At most", bold levels round "not", label-style cap and containment lines
+out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** At most L3: Testable boundaries below 51}")
+expect "readiness-report: 'At most L3' as the rule table writes it names a limit" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+styledcap="${capped/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied**: Capped at L3: no requirement files}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${styledcap/\*\*Containment:\*\* not inspectable/**Containment**: level 1; one agent job is capped at L2 by policy}")
+expect "readiness-report: label-style cap and containment lines bound the cap text" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
+out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** **L4**, not **L5**: no telemetry that detects silent failures}")
+expect "readiness-report: bold levels in 'L4, not L5' name a limit" "$out" "Level L5 is above L4, the limit named on the Autonomy cap applied line"
+expect "readiness-report: the limit error says which text the hook reads" "$out" "or in the text under it, up to the Containment line"
+expect "readiness-report: the limit error names its remedy" "$out" "recommend L4 or lower if that rule fired; if it did not, take it"
+# "Provisional" (the Assurance not established rule) never goes with L5
+out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Provisional: qualification of critical checks to confirm}")
+expect "readiness-report: L5 beside 'Provisional' fails" "$out" "Level L5 is above L4, the limit named on the Autonomy cap applied line"
+out=$(run_validator "$READINESS" "readiness-report.md" "${both/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Provisional: qualification of critical checks to confirm}")
+expect "readiness-report: L4 beside 'Provisional' validates" "$out" "validated successfully"
+# The Missing basics rule caps at L1, below every score band from 36 up
+basics="**Autonomy cap applied:** Capped at L1: no CI job runs the test suite before merge"
+rel="${READINESS_REPORT_OK/50\/100/60/100}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$basics}")
+expect "readiness-report: L2 beside the Missing basics cap fails" "$out" "Level L2 is above L1, the limit named on the Autonomy cap applied line"
+low="${rel/L2 — Reviewed/L1 — Assisted}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${low/\*\*Autonomy cap applied:\*\* none/$basics}")
+expect "readiness-report: L1 beside the Missing basics cap validates" "$out" "validated successfully"
+# What the rule cannot read is a blocker to confirm: the wording the rule gives names no limit
+rel="${rel/L2 — Reviewed/L3 — Bounded iteration}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Missing basics to confirm: CI is kept outside the repository}")
+expect "readiness-report: 'Missing basics to confirm' is no cap" "$out" "validated successfully"
+# The level line may also say what agents can do at that level
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/L2 — Reviewed/L2 — Reviewed: small scoped PRs under full human review}")
+expect "readiness-report: a level line that says what agents can do validates" "$out" "validated successfully"
+# GREP_OPTIONS in the user's environment must not corrupt the numbers the hook reads (BSD grep honours it)
+out=$(GREP_OPTIONS='--color=always' run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/$named}" 2>/dev/null)
+expect "readiness-report: GREP_OPTIONS does not turn the cross-check off" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
 
 # Roadmap file
 ROADMAP_OK=$(cat <<'EOF'
@@ -499,7 +618,58 @@ check_template_coverage "$READINESS" readiness-roadmap.md \
 filled="$(awk '/^```/ { fence = !fence; next } fence' "$AR_REF/assess-readiness/references/report-template.md" \
   | sed -e 's|XX/100|50/100|' -e 's|LX|L2|')"
 out=$(run_validator "$READINESS" readiness-report.md "$filled")
+expect "readiness-report: template category rows left at XX fail" "$out" "needs a score from 0 to 100"
+out=$(run_validator "$READINESS" readiness-report.md "${filled//| XX |/| 50 |}")
 expect "readiness-report: a report that follows the template validates" "$out" "validated successfully"
+
+# The hook's score bands must be the bands of autonomy-levels.md: the first score of each band
+# reaches its level and the score one point below does not
+bands=0
+while IFS='|' read -r _ range lvl _; do
+  lo="${range//[[:space:]]/}"; lo="${lo%%-*}"; lvl="${lvl//[[:space:]]/}"; lvl="${lvl#L}"
+  bands=$((bands + 1))
+  rep="${READINESS_REPORT_OK/L2 — Reviewed/L$lvl — name}"
+  out=$(run_validator "$READINESS" readiness-report.md "${rep/50\/100/$lo/100}")
+  expect "readiness-report: a score of $lo reaches L$lvl (autonomy-levels.md)" "$out" "validated successfully"
+  if [ "$lo" -gt 0 ]; then
+    out=$(run_validator "$READINESS" readiness-report.md "${rep/50\/100/$((lo - 1))/100}")
+    expect "readiness-report: a score of $((lo - 1)) does not reach L$lvl (autonomy-levels.md)" "$out" "Level L$lvl is above L$((lvl - 1)), the level a score of $((lo - 1))/100 maps to"
+  fi
+done < <(grep -E '^\|[[:space:]]*[0-9]+-[0-9]+[[:space:]]*\|[[:space:]]*L[0-5][[:space:]]*\|' "$AR_REF/assess-readiness/references/autonomy-levels.md")
+expect "readiness-report: autonomy-levels.md lists six score bands" "bands=$bands" "bands=6"
+
+# Report dating: each skill that reuses a report names the Source report line, the template it
+# loads carries that line inside the fenced block, and the three places that date a report give
+# the same commands. A rename or a drift on either side is caught here, not by a model run.
+for pair in "generate-roadmap/SKILL.md|generate-roadmap/references/roadmap-template.md|$AR_REF" \
+            "design-strategy/SKILL.md|design-strategy/references/strategy-report-template.md|$SV_REF"; do
+  IFS='|' read -r skill template root <<< "$pair"
+  expect "$skill names the Source report line" "$(cat "$root/$skill")" '**Source report**'
+  expect "$skill points at the template for the dating commands" "$(cat "$root/$skill")" "(\`references/${template##*/}\` gives the commands)"
+  expect "$template carries the Source report line" \
+    "$(awk '/^```/ { fence = !fence; next } fence' "$root/$template")" '**Source report**'
+done
+for dated in "$AR_REF/generate-roadmap/references/roadmap-template.md" \
+             "$SV_REF/design-strategy/references/strategy-report-template.md" \
+             "$AR_REF/assess-readiness/references/autonomy-levels.md"; do
+  text="$(tr '\n' ' ' < "$dated")"
+  for command in "git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30" \
+                 'git diff --name-only <commit> -- .' \
+                 'git ls-files -o --exclude-standard' \
+                 'git ls-files -z -co --exclude-standard' \
+                 'if [ "$f" -nt <report> ]; then' \
+                 'find . -newer <report> -type f' \
+                 'edge of a shallow clone'; do
+    expect "${dated##*/} dates a report with: $command" "$text" "$command"
+  done
+done
+expect "autonomy-levels.md: code changes alone do not outdate a verification report" \
+  "$(tr '\n' ' ' < "$AR_REF/assess-readiness/references/autonomy-levels.md")" "added tests and changes to the code under test alone are not material"
+
+# Claims the skills once stated more strongly than the method shows must not come back
+overclaims=$(grep -rlE 'Highest confidence|no breaking window at all|each phase ships reversibly|If mutations survive, tests are weak|cannot access or game them' \
+  --include='*.md' "$REPO_ROOT/plugins" || true)
+expect "skills and references: no corrected overclaim is back" "overclaims=[$overclaims]" "overclaims=[]"
 
 # ---------------------------------------------------------------------------
 # Python test modules: reference path resolution (validate-references.py) and the

@@ -65,6 +65,7 @@ SCENARIOS = [
     "Agent-writable gate",
     "Incomplete reviewer",
     "Stale evidence",
+    "Stale expectation",
     "Budget exhaustion",
     "Inaccessible evidence",
     "Justified exclusions",
@@ -102,6 +103,11 @@ def tables(source: Path | str) -> list[tuple[str, list[str], list[list[str]]]]:
             found.append((heading, block[0], block[2:]))
         block = []
     return found
+
+
+def fold(path: Path) -> str:
+    """A file's text with every run of whitespace folded to one blank: a re-wrap is no change."""
+    return " ".join(path.read_text(encoding="utf-8").split())
 
 
 def rule_rows() -> dict[str, dict[str, str]]:
@@ -235,6 +241,9 @@ def violations(case: dict, rules: dict[str, dict[str, str]], types: list[str]) -
                 found.append("an absent: gap cites no evidence reference")
         if exp.get("debt_type") not in types:
             found.append("a liability needs a debt type from the report template")
+        named = [name for name in types if f"`{name}`" in rule["remediation"]]
+        if named and exp.get("debt_type") not in named:  # the rule row names the debt row its finding is filed under
+            found.append(f"rule {case['rule']!r} files its debt under {' or '.join(named)}")
         if not re.fullmatch(r"VD-\d+", exp.get("debt_id") or ""):
             found.append("a liability cites its debt ID")
     elif gap or exp.get("debt_type") or exp.get("debt_id") or exp.get("material") or (status != "qualified" and exp.get("evidence_ref")):
@@ -283,6 +292,14 @@ def debt_problems(cases: list[dict], debt: dict, body: str) -> list[str]:
         other = row.get("also_surfaced_by")
         if other and not (row["id"] in citing and row["id"] in cited_in(body, other)):
             found.append(f"{row['id']} is one liability that {other} surfaced as well: both findings cite that ID")
+    shared = {row["id"] for row in debt["rows"] if row.get("also_surfaced_by")}
+    for case in cases:  # a liability the evidence names as already listed is shared with the section that listed it
+        unshared = [debt_id for debt_id in re.findall(r"VD-\d+", case["evidence"]) if debt_id not in shared]
+        if unshared:
+            found.append(f"{case['example']}: {unshared[0]} was listed by another section, and its debt row names none")
+    uncited = sorted(set(filed) - citing)
+    if uncited:  # one row per liability: a row beside the cited one is a second row for it
+        found.append(f"debt rows that no finding cites: {', '.join(uncited)}")
     material = {case["expected"].get("debt_id") for case in cases if case["expected"].get("material")}
     if set(cited_in(body, "Verification Maturity")) != material:
         found.append("the Overall tier line cites each material qualification gap by its debt ID")
@@ -367,6 +384,39 @@ def test_credit_and_gaps_follow_the_evidence() -> None:
         or verdict.get("Exhaustion without escalation") != ("partially qualified", "")
     ):
         found.append("a loop is qualified only when its spent budget reaches a person")
+    # A changed requirement is a prompt to re-read and never a finding: only an expectation that no longer matches
+    # counts, as a failure that no rerun clears and no experiment replaces, filed once as oracle rot. The prompt's
+    # three commands read history and change nothing, and they date the lines of the expectation, not the test file.
+    row = next((row for row in observed["Evidence traceability and freshness"] if "Stale expectation" in row[1]), [""] * 3)
+    held = next((row for _, _, rows in tables(RULES) for row in rows if row[0].startswith("Oracle rot, stale expectation")), [""] * 3)
+    shown = next((row for _, _, rows in tables(RULES) for row in rows if row[0] == "Stale expectation"), [""] * 4)
+    stated = [
+        (row[0], "An expectation the check asserts no longer matches the requirement it cites, as that requirement reads now"),
+        (row[0], "whatever the fault-detection evidence shows and whenever it was produced"),
+        (row[0], "A changed requirement whose expectations still match is no gap"),
+        (row[2], "Review the expectation against the requirement as it reads now, then requalify; cite the `Oracle rot` row"),
+        (fold(RULES), "or the runner, mutation or tool configuration changed). Keep the last qualifying run and record `stale`."),
+        (fold(RULES), "and neither does a changed requirement: an expectation that no longer matches it is a failure (`unqualified`, "
+         "Stale expectation), which no green rerun clears, and one that still matches is no gap."),
+        (held[1], "`unqualified` (`failed:` Stale expectation) for the property whose expectation no longer matches its requirement, "
+         "even when every mutant is killed; Evidence cites the expectation and the requirement at the commits read"),
+        (held[2], "The `Oracle rot` row, with no `Weak oracle` row beside it"),
+        (shown[3], "`failed:` Stale expectation; the `Oracle rot` row. A green rerun changes nothing"),
+        (fold(REFS / "verification-taxonomy.md"), "date the requirement (`git log -1 --format='%h %cs' -- <requirement file>`) and the lines that hold "
+         "each expectation (`git log -1 --format='%h %cs' -s -L<first>,<last>:<test file>`; a later change elsewhere in the test file proves no review, and neither does one to those lines that kept the asserted value, which the same command shows without `-s`). A requirement that changed "
+         "after those lines is a reason to re-read the expectation against it as it reads now (what changed: "
+         "`git diff <expectation commit> -- <requirement file>`), never a finding by itself. Flag oracle rot only where an "
+         "expectation no longer matches, and rate that oracle weak. The prompt finds nothing where no test cites a requirement, "
+         "where the requirement is kept outside the repository, and on a shallow clone, which dates every older change at its "
+         "first commit: a quiet prompt is never evidence that no expectation is stale."),
+        (fold(SV / "skills" / "design-strategy" / "references" / "verification-cost-tiers.md"), "A row whose Gap is Stale expectation gets a "
+         "review: a person checks the expectation against the requirement as it reads now and corrects it, since a run on the old "
+         "expectation passes and qualifies nothing; the experiment of its suite follows the correction."),
+        (fold(SV / "skills" / "design-strategy" / "references" / "verification-cost-tiers.md"), "| Tests or assertions of the invariant are "
+         "removed or weakened, or the mutation configuration or the tool changes |"),
+    ]
+    if verdict.get("Stale expectation") != ("unqualified", "failed:") or not all(phrase in text for text, phrase in stated):
+        found.append("a changed requirement prompts a re-read; only an expectation that no longer matches is a failure")
     assert not found, found
 
 
@@ -473,6 +523,256 @@ def test_consumers_share_the_contract() -> None:
     breakdown = next(header for heading, header, _ in tables(TEMPLATE) if heading == "Component Breakdown")
     assert "Criticality" in breakdown, "Criticality column of the Component Breakdown"
     assert "Criticality High in the report's Component Breakdown" in AUTONOMY.read_text(encoding="utf-8"), "source of the critical components"
+    # A simple component at its class floor is not asked for higher-tier methods. The rule names every condition
+    # it rests on, sits between the tier table and the limits it defers to, and never lifts to L5; the Scoring
+    # rule, the mapping and the candidate criterion select the same components. Whitespace is folded: a re-wrap
+    # is no change.
+    scoring, _, mapping = fold(MATURITY).partition("## Mapping to autonomy levels")
+    rule, _, limits = mapping.rpartition("The mapping is a ceiling, never an award.")
+    rule = rule.rsplit("|", 1)[-1]  # the paragraph between the tier table and the limits
+    skill = fold(SV / "skills" / "assess-verification" / "SKILL.md")
+    same = "at its mandatory floor with no identified gap"
+    assert same in scoring and same in rule and same in skill, "one set of components in the Scoring rule, the mapping and Step 8"
+    for condition in (
+        "whose only bug-surface class is A (`bug-surface-routing.md`: no secondary class, no hand-rolled synchronization)",
+        "keeps its tier as scored",
+        "every floor check is `live` and that the report names no failure mode the floor misses; its qualification gaps are left to the limits below",
+        "Property tests, contracts and formal methods are not routed to its class by default",
+        "while Missing Oracles rates its oracle strong",
+        "only while its expectation is traced to a current requirement and the agent cannot edit it",
+        "it is not held to this table above Tier 2 for those methods: its Tier 2 or 3 enables up to L4 under the limits below, "
+        "and so does the overall tier when only such components set it",
+        "A deployed component reaches L4 only with the operational indicators of Tier 4 that apply to it, and L3 without them. Otherwise this table applies; a weak oracle is remedied by the trace or by protecting the test paths, "
+        "not by a higher-tier method",
+    ):
+        assert condition in rule, f"simple-component rule: {condition!r}"
+    assert "L5" not in rule, "the simple-component rule never lifts to L5"
+    for limit in (
+        "only while that component has no material qualification gap",
+        "enables at most L3 on that path, whatever the tier, and the same holds for the overall tier",
+        "mark it provisional",
+    ):
+        assert limit in limits, f"limit the simple-component rule defers to: {limit!r}"
+    routing = fold(REFS / "bug-surface-routing.md")
+    assert "| A | Types (domain newtypes for IDs and units), lint, focused unit tests |" in routing, "mandatory floor of Class A"
+    assert "*Implementing* one is Class C even when the component is small" in routing, "implementing a primitive is not Class A"
+    assert f"(for a component whose only class is A, {same}: its focused unit tests)" in skill, "candidate criterion of a simple component"
+    assert "exact input/output only while its expectation is traced to a current requirement" in skill, "Step 5: when an exact oracle is strong"
+    assert "- At least one strong oracle, no oracle rot flagged in Step 5" in skill, "a candidate still needs a strong oracle"
+    assert "Not ready = no strong oracle" in skill, "a component with no strong oracle is Not ready"
+    assert "is not strong: write `weak (agent-writable)`" in skill, "an oracle the agent can edit is not strong"
+    assert "exact I/O only while its expectation is traced to a current requirement |" in fold(REFS / "verification-taxonomy.md"), "taxonomy: when an exact oracle is strong"
+    for signal in ("a primary class (secondary allowed)", "| Hand-rolled synchronization:", "custom lock-free queue, cache or pool | C ("):
+        assert signal in routing, f"classification signal the simple-component rule names: {signal!r}"
+    transitions = fold(AR / "skills" / "generate-roadmap" / "references" / "level-transitions.md")
+    roadmap = "(for a component whose only bug-surface class in a verification report is A, a local invariant, at its mandatory floor with no gap that report names: its focused unit tests)"
+    assert roadmap in transitions, "level-transitions.md: the L3 to L4 minimum of a simple component"
+    routed = "property tests and contract checks where the bug-surface class routes to them (Step 7)"
+    assert routed in fold(SV / "skills" / "design-strategy" / "SKILL.md"), "design-strategy: High risk asks for what the class routes to"
+    # L5: staging, telemetry and delivery need a record that they ran. The level rule says what counts, keeps a
+    # record that does not exist (missing) apart from one that cannot be read (not inspectable), and the roadmap's
+    # L4 to L5 checklist asks for the record too.
+    autonomy = fold(AUTONOMY)
+    for phrase in (
+        'A "not inspectable" prerequisite is not met: recommend L4 and list it as a blocker to confirm.',
+        "For the staging, telemetry and delivery rows, configuration alone does not meet the prerequisite: it needs a record that it ran "
+        "(a successful deploy run to the pre-production environment or test run on the simulation or stand-ins, a run of an alert "
+        "rule test or a fired alert, a rollback drill or a rollout that its analysis rolled back; read workflow runs with "
+        "`gh run list --workflow <name> --limit 5`).",
+        "When every place the record would be kept was read and holds none, the prerequisite is missing",
+        'cannot be read (no `gh` access, a system outside the repository), it is "not inspectable"',
+        "| L5 hard prerequisites | Score 91+ but any prerequisite below is missing | L4; list each missing prerequisite under Blockers |",
+    ):
+        assert phrase in autonomy, f"autonomy-levels.md, L5 run record: {phrase!r}"
+    rows = next(rows for _, header, rows in tables(AUTONOMY) if header[:1] == ["Prerequisite"])
+    for name in ("Staging or simulation environment", "Telemetry that detects silent failures", "Progressive delivery with automated rollback"):
+        assert any(row[0] == name for row in rows), f"L5 prerequisite row the run-record rule names: {name!r}"
+    record = "needs a record that each ran, not only its configuration: plan the first run or drill and keep its record where the assessment can read it"
+    assert record in transitions, "level-transitions.md: L5 needs a record, kept where the assessment can read it"
+    # Missing basics: no level above L1 without a CI job that runs the test suite before merge. The rule caps only
+    # on what can be read, and each of its three cases is pinned by the words that decide it; what cannot be read
+    # is a blocker to confirm, written with no limit so that the hook reads no cap. The step that applies the rule,
+    # the report template and the minimum requirements it enforces say the same thing.
+    basics = next((row for _, header, rows in tables(AUTONOMY) if header[:1] == ["Rule"] for row in rows if row[0] == "Missing basics"), None)
+    assert basics, "autonomy-levels.md: the Missing basics rule"
+    basics_clauses = (
+        "No CI job runs the test suite before merge. Cap only on what can be read:",
+        "(a) the repository has no tests, or its CI configuration has no step that runs them;",
+        "(b) nothing runs that step before merge, by a declared trigger or the CI tool's default "
+        "(pull requests, merge requests, a merge queue, pushes to branches other than the default one);",
+        "(c) the repository holds no CI configuration and its merged pull requests, if it has any, carry no check of a CI system "
+        "(`gh pr list --state merged --limit 5 --json number,statusCheckRollup`; a deployment preview, a CLA or a scanner check is not one) "
+        "(CI reliability, Testable boundaries).",
+        'The rest is "not inspectable": no cap, a blocker to confirm, written on the cap line as "Missing basics to confirm" with no limit.',
+        "That is a part of CI kept elsewhere (a trigger set on the CI server, as with a `Jenkinsfile` that declares none for branches or pull requests;",
+        "the steps of a job that calls a workflow or includes a template from another repository;",
+        "the job behind a check of a CI system that the merged pull requests carry and no configuration in the repository produces: "
+        "read them before capping on a step or trigger that its configuration lacks) and,",
+        "with no CI configuration, pull requests that cannot be read",
+    )
+    for clause in basics_clauses:
+        assert clause in basics[1], f"Missing basics: {clause!r}"
+    assert basics[1:] == [" ".join(basics_clauses), "At most L1"], f"Missing basics: the cell holds these clauses and nothing else (an added case or exception changes the cap): {basics[1:]!r}"
+    applies = "- No CI job runs the test suite before merge (Missing basics, which caps only on what can be read): at most **L1**."
+    assert applies in fold(AUTONOMY.parents[1] / "SKILL.md"), "Step 5 applies Missing basics"
+    assert '"Missing basics to confirm: CI is kept outside the repository"' in fold(AUTONOMY.parent / "report-template.md"), "the template words the no-cap case"
+    for requirement in (
+        "**Minimum requirements:** - CI pipeline exists and runs on PRs - Test suite exists with at least basic coverage -",
+        "The assessment enforces the first two together: where it can read that no CI job runs the test suite before merge, "
+        "the level is capped at L1 (Missing basics in `../../assess-readiness/references/autonomy-levels.md`).",
+    ):
+        assert requirement in transitions.partition("## L1 to L2")[2].partition("## L2 to L3")[0], f"level-transitions.md, L1 to L2: {requirement!r}"
+    ci_config = next((row for _, header, rows in tables(AUTONOMY.parent / "category-definitions.md") if header[:1] == ["Signal"] for row in rows if row[0] == "CI config exists"), None)
+    assert ci_config, "category-definitions.md: the CI config exists row"
+    assert "or the file of another CI system" in ci_config[1], "a CI system the row does not name is not read as no CI"
+    # The assess skill and the roadmap skill say the same thing about what they share: each level names what
+    # agents can do; an unmet minimum requirement is a blocker in the report and a critical-path action in the
+    # roadmap, and sets no level; a roadmap action names what it closes.
+    levels = next((rows for _, header, rows in tables(AUTONOMY) if header[:1] == ["Level"] and header[-1] == "What agents can safely do"), None)
+    assert levels, "autonomy-levels.md: the level table has a column that says what agents can safely do"
+    assert [row[0] for row in levels] == [f"L{n}" for n in range(6)] and all(len(row) == 4 and row[3] for row in levels), "each level says what agents can do"
+    for note in ("L3 is the target most teams should aim for first", "Unattended operation starts at L4 and also needs containment (`agent-containment.md`)."):
+        assert note in autonomy, f"autonomy-levels.md, the note under the level table: {note!r}"
+    level_line = "**Level: LX — [Level Name]: [what agents can safely do at this level, from the level table of `references/autonomy-levels.md`]**"
+    assert level_line in fold(AUTONOMY.parent / "report-template.md"), "the report's level line says what agents can do"
+    assess, roadmap_skill = fold(AUTONOMY.parents[1] / "SKILL.md"), fold(AR / "skills" / "generate-roadmap" / "SKILL.md")
+    unmet = "and each minimum requirement that is not met, at every level up to and including the next one (`../generate-roadmap/references/level-transitions.md`)"
+    assert unmet in assess, "Step 6 lists the unmet minimum requirements up to the next level"
+    for phrase in (
+        "Put on the critical path each minimum requirement listed under the report's Blockers, up to the target level.",
+        "For a transition up to the target level that the Blockers do not cover (one past the next level, or a report that lists no minimum requirement), "
+        "check its requirements in the codebase first and add those that fail.",
+    ):
+        assert phrase in roadmap_skill, f"the roadmap plans the unmet minimum requirements: {phrase!r}"
+    for phrase in (
+        "The minimum requirements under each transition do not set the level: the score and the caps do.",
+        "The report lists under Blockers each one that is not met, at every level up to and including the next one, and the roadmap puts those up to its target level on the critical path;",
+        "for a transition the Blockers do not cover (one past the next level, or a report that lists no minimum requirement) it checks the requirements in the codebase first.",
+        "Leave out a requirement that does not apply to the codebase (deployment and delivery for a library or CLI),",
+        'write "to confirm" beside one whose evidence cannot be read (branch rules without access, a review practice, an acceptance rate),',
+        "and do not repeat a gap that a cap, a prerequisite or a `VD-n` blocker already names.",
+    ):
+        assert phrase in transitions, f"level-transitions.md, what the minimum requirements are: {phrase!r}"
+    template = fold(AR / "skills" / "generate-roadmap" / "references" / "roadmap-template.md")
+    assert "the minimum requirement, cap or prerequisite it closes" in template, "a roadmap action names what it closes"
+    # `[auto]` is defined once, in the roadmap template; the roadmap skill points at it and keeps it through its self-check.
+    for phrase in (
+        "Prefix an Action with **[auto]** when an agent can do it from the repository alone and a check shows that it works: "
+        "commit a lockfile and install from it in CI, add the linter the project already configures to CI, "
+        "add a pre-commit configuration for the tools the project already runs.",
+        "An action whose content needs a decision (instruction file, `.env.example`, ADR, PR and issue templates) is not `[auto]`: a skeleton closes no gap.",
+        "Neither is one that edits source code, tests or documentation (turning on strict type checking does: its fixes are source edits), "
+        "adds a linter, scanner or test tool the project does not use yet, "
+        "or changes what agents are allowed to do; an action of which only a part qualifies gets no label.",
+        "`[auto]` says who can do the work. It does not change the order, and it stays in the roadmap.",
+    ):
+        assert phrase in template, f"roadmap-template.md defines [auto]: {phrase!r}"
+    for pointer in ("**[auto]** where `references/roadmap-template.md` allows it", "no bracketed instruction from the template is left (`[auto]` stays)"):
+        assert pointer in roadmap_skill, f"generate-roadmap/SKILL.md: {pointer!r}"
+    # The signal rows of both category tables, by name.
+    signals = {
+        row[0]: row[1]
+        for name in ("category-definitions.md", "category-definitions-agent.md")
+        for _, header, rows in tables(AUTONOMY.parent / name)
+        if header[:1] == ["Signal"]
+        for row in rows
+    }
+    # A monorepo is counted per unit: the rule, the signals it counts per unit, and what a codebase below the
+    # repository root reads outside its own root.
+    rubric = fold(AUTONOMY.parent / "scoring-rubric.md")
+    pointer = "several units with their own manifest, or a root below the repository root: see Monorepos in `references/scoring-rubric.md`"
+    assert "## Monorepos" in rubric and pointer in assess, "Step 1 points at the monorepo rule"
+    for phrase in (
+        "A repository that holds two or more units is a monorepo.",
+        "A unit is a directory with its own manifest that holds source code of the product: a workspace member, "
+        "an entry of `apps/*`, `services/*` or `packages/*`, the root itself when it holds such code.",
+        "Libraries count, with or without a build step.",
+        "Leave out examples, documentation sites, generated or vendored packages, test-only packages and packages that hold only shared configuration.",
+        "Name the units counted and what was left out, or the globs that list them, in the Structure and modularity Notes cell.",
+        "A root configuration that covers a unit counts for it, and so do tests kept outside it (a sibling test project, a root `tests/` tree).",
+        "A unit a signal does not apply to is left out of its count (Env template in a library that reads no environment variable, "
+        "Type checker configured in a compiled language such as Go, Rust, Java or C#, Strict mode in Go or Rust);",
+        "for a Java or C# unit read Null safety in place of Strict mode.",
+        "Check every other signal once.",
+        'Write the count and the units that fail in the Notes cell ("Tests exist: 11/12 units, not `apps/legacy-admin`"); '
+        "the signal counts in proportion to that share.",
+        "A unit that fails Tests exist or one of the two typing signals does not set the repo-wide level: "
+        "name it under Blockers as a surface that sits below it (`autonomy-levels.md`).",
+        "The Missing basics rule there fires only when no unit's tests run in CI before merge. "
+        "When only some units' tests run there, name the others under Blockers in the same way.",
+        "When the codebase assessed is itself a unit of a larger repository (its root is below the repository root), "
+        "configuration above that root which covers it counts in the same way: read it there",
+        "read it there (for example CI workflows, the workspace lockfile, a base type configuration, "
+        "pre-commit hooks, `CODEOWNERS`, pull request and issue templates, instruction files).",
+        "So do its tests kept outside that root (a sibling test project, a root `tests/` tree).",
+        "Name in the Notes cells each path read outside that root, written relative to it (it begins with `../`).",
+    ):
+        assert phrase in rubric, f"scoring-rubric.md, Monorepos: {phrase!r}"
+    outside = (
+        "Where the report names paths outside the codebase root (they begin with `../`), add each to the diff and to the two "
+        "`git ls-files` listings (`-- . <path>` in the diff, `. <path>` in the listings): the report scored them too."
+    )
+    assert outside in fold(AR / "skills" / "generate-roadmap" / "references" / "roadmap-template.md"), "the roadmap dates what the report read outside the codebase root"
+    assert "under the codebase root, or outside it where the report names them)" in roadmap_skill, "generate-roadmap/SKILL.md: files the report scored outside the codebase root"
+    per_unit = re.search(r"the signals that live in a unit: (.+?) \(`category-definitions\.md`\)", rubric)
+    per_unit_names = ["Tests exist", "Type checker configured", "Strict mode", "Env template", "Dependencies pinned", "Setup script"]
+    assert per_unit and per_unit.group(1).split(", ") == per_unit_names, f"the monorepo rule lists the signals checked per unit, the ones the README names: {per_unit and per_unit.group(1)!r}"
+    for name in per_unit.group(1).split(", ") + ["Null safety (Java, C#)"]:
+        assert name in signals, f"a signal the monorepo rule names is a row of the category tables: {name!r}"
+    # Each signal the roadmap has an action for is a signal the assessment reads.
+    actions = "".join(fold(AR / "skills" / "generate-roadmap" / "references" / name) for name in ("improvement-actions.md", "improvement-actions-agent.md"))
+    for signal, action in (
+        ("Documentation freshness", "| Fix or remove commands and paths in the docs that no longer exist |"),
+        ("Measured feedback time", "| Bring the pull-request test workflow under 10 minutes |"),
+        ("Dependencies pinned", "| Commit the lockfile and install from it in CI |"),
+        ("Alerting and runbooks", "| Document ops runbook links or add `docs/runbooks/` |"),
+    ):
+        assert signal in signals and action in actions, f"signal and roadmap action: {signal!r}, {action!r}"
+    # Each new or changed signal is pinned by the words that decide it. A run's `updatedAt` moves long after the
+    # run ended, so the run time is read from the jobs; alert rules kept in a hosted tool are not read as absent,
+    # in this plugin as in the verification plugin, and the runbooks are still judged.
+    for signal, clauses in {
+        "Documentation freshness": (
+            "Commands and paths named in the README, CONTRIBUTING and the `docs/` pages the README links still exist.",
+            "Paths: relative link targets and backticked paths (the path check of `instruction-file-quality.md` run on those files prints candidates "
+            "only for backticked paths that contain a `/`; find link targets and file names without one, "
+            "such as `Makefile` or `.env.example`, by reading the docs).",
+            "Commands: the manifest, Makefile or task file.",
+            "Count only what the doc presents as existing in this repository: not a placeholder, a build output, a path in the reader's own project "
+            "or one the reader is told to create, nor a path relative to a subfolder the doc describes.",
+            "A doc that names a missing command or path counts against the category; instruction files are checked under Feedforward surfaces",
+        ),
+        "Measured feedback time": (
+            "Median wall-clock time of the last 5 successful runs of each workflow that runs tests before merge (the slowest decides)",
+            "`gh run list --workflow <name> --event pull_request --status success --limit 5 --json databaseId`",
+            '(`--event push` where branch pushes trigger it; no such run: "not inspectable")',
+            "`gh run view <id> --json startedAt,jobs`",
+            "take the time from the run's `startedAt` to the latest `completedAt` among its jobs (not the run's `updatedAt`",
+            'Under 10 minutes counts for reliability; "not inspectable" without access — never "absent"',
+        ),
+        "Dependencies pinned": (
+            "Committed lockfile (",
+            "or the ecosystem's equivalent; a `requirements.txt` only when compiled or frozen (pip-compile, `uv pip compile`, `pip freeze`), with `==` on every requirement)",
+            "and a CI install from it that cannot change it (`npm ci`, `uv sync --locked`, `cargo build --locked`, Yarn 1 `--frozen-lockfile`; "
+            "pnpm and current Yarn refuse in CI by default, Go always)",
+            "N/A with no package dependencies, or where the tool has no lockfile (Maven)",
+        ),
+        "Alerting and runbooks": (
+            "For a deployed service (a workflow or IaC deploys this code to an environment; say in Notes that the codebase was read as a deployed service)",
+            "alert rules versioned in the repository (Prometheus rule files, alarm or monitor resources in IaC), "
+            "and runbooks in `docs/runbooks/` or linked from the README or the instruction file. N/A for libraries and CLIs.",
+            'with none in the working tree record "not inspectable", never absent; '
+            "the runbooks are judged on their own, absent when none is in the repository or linked from it",
+        ),
+        "Maintainability budgets": (
+            "Counts in full only when a complexity or dead-code check can fail the build; a size limit or a duplication threshold alone counts in part",
+        ),
+    }.items():
+        for clause in clauses:
+            assert clause in signals[signal], f"{signal}: {clause!r}"
+    assert 'if none are in the working tree, record "not inspectable", never absent' in fold(REFS / "operational-signals.md"), "the verification plugin's rule"
+    triage = 'and a type, area or priority label on most open issues (`gh issue list --state open --limit 30 --json number,labels`; "not inspectable" without access, N/A with no open issue)'
+    assert triage in fold(AUTONOMY.parent / "collaboration-metrics.md"), "triage labels are read from the open issues"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:

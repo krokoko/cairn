@@ -23,6 +23,12 @@ Search for `readiness-report.md` in the codebase root; if it is not there, Glob 
 - Category scores
 - Existing blockers
 
+Date the report before planning from it (`references/roadmap-template.md` gives the commands). When
+files it scored changed since (source, tests, CI, instruction or requirement files under the
+codebase root, or outside it where the report names them), its score and level describe an earlier
+state: say so on the roadmap's **Source report** line and put re-running `/assess-readiness` first
+on the critical path.
+
 If no report exists, inform the user: "No readiness report found. Run `/assess-readiness` first to generate a baseline assessment." Then stop: do not build a roadmap without a baseline.
 
 Also extract from the report: workflow artifacts summary, compound engineering score,
@@ -46,7 +52,7 @@ action that closes the ID.
 
 ### Step 3: Identify gaps
 
-Compare the overall score to the lower bound of the target level's band, and each gating category to its floor ("Category floors" in `references/level-transitions.md`). State the overall gap and check that the planned impacts, weighted, close it. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
+Compare the overall score to the lower bound of the target level's band, and each gating category to its floor ("Category floors" in `references/level-transitions.md`). State the overall gap and check that the planned impacts, weighted, close it. Put on the critical path each minimum requirement listed under the report's Blockers, up to the target level. For a transition up to the target level that the Blockers do not cover (one past the next level, or a report that lists no minimum requirement), check its requirements in the codebase first and add those that fail. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
 
 If the report's alignment note indicates **codebase ahead of practices**, prioritize repo
 enablers from `references/l2-to-l3-hinge.md` and collaboration actions from
@@ -74,7 +80,7 @@ actions from the "Collaboration effectiveness" table of `references/improvement-
 ### Step 4: Build the roadmap
 
 For each recommended action, specify:
-- **Action**: Concrete, specific task (e.g., "Add pytest configuration with coverage reporting")
+- **Action**: Concrete, specific task (e.g., "Add pytest configuration with coverage reporting"); **[auto]** where `references/roadmap-template.md` allows it
 - **Category**: Which assessment category it improves
 - **Effort**: Small (hours), Medium (days), Large (weeks)
 - **Impact**: Expected score improvement for the category
@@ -93,4 +99,4 @@ with the file-write tool, not a shell redirect (the report validator only sees f
 and it does not run in every client).
 
 Then re-read the file and confirm that the `## Critical path` and `## High-impact improvements`
-headings exist and that no bracketed instruction from the template is left. Fix and rewrite if not.
+headings exist and that no bracketed instruction from the template is left (`[auto]` stays). Fix and rewrite if not.

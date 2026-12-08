@@ -15,6 +15,15 @@ transition is planned against three conditions:
 with the bound in condition 1 (for L5, with its floor under "L4 to L5"), whether or not it gates the
 transition.
 
+The minimum requirements under each transition do not set the level: the score and the caps do.
+The report lists under Blockers each one that is not met, at every level up to and including the
+next one, and the roadmap puts those up to its target level on the critical path; for a transition
+the Blockers do not cover (one past the next level, or a report that lists no minimum requirement)
+it checks the requirements in the codebase first. Leave out a requirement that does not apply to
+the codebase (deployment and delivery for a library or CLI), write "to confirm" beside one whose
+evidence cannot be read (branch rules without access, a review practice, an acceptance rate), and
+do not repeat a gap that a cap, a prerequisite or a `VD-n` blocker already names.
+
 ## L0 to L1: Human only -> Assisted
 
 **Minimum requirements:**
@@ -31,6 +40,10 @@ transition.
 - Test suite exists with at least basic coverage
 - Linting or formatting enforced in CI
 - Agent changes arrive as reviewable pull requests (a PR template or a protected default branch exists)
+
+The assessment enforces the first two together: where it can read that no CI job runs the test
+suite before merge, the level is capped at L1 (Missing basics in
+`../../assess-readiness/references/autonomy-levels.md`).
 
 **Gating categories:** CI reliability, Testable boundaries
 
@@ -54,7 +67,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 ## L3 to L4: Bounded iteration -> Verified autonomy
 
 **Minimum requirements:**
-- Property-based tests or contracts cover critical invariants
+- Property-based tests or contracts cover critical invariants (for a component whose only bug-surface class in a verification report is A, a local invariant, at its mandatory floor with no gap that report names: its focused unit tests)
 - Coverage is tracked and enforced above a threshold; mutation testing on critical modules checks that those tests can fail (coverage alone can be met by tests that assert nothing)
 - Deterministic environment and deployment (reproducible environment, infrastructure as code)
 - Architecture decisions are documented
@@ -100,3 +113,6 @@ Treat these as pass/fail gates, not scored categories:
 If any prerequisite is missing, the codebase is not L5-ready regardless of score: agents would ship
 defects faster than the (now absent) human reviewer could have caught them. Recommend staying at L4
 and closing the missing prerequisite first.
+
+For staging, telemetry and delivery the assessment needs a record that each ran, not only its
+configuration: plan the first run or drill and keep its record where the assessment can read it.

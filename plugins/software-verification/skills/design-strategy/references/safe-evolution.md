@@ -20,7 +20,9 @@ shippable, reversible phases:
 
 Use it for: public API/interface changes, renames touching many callers, schema/data migrations,
 config-shape changes, and any change crossing teams, services, or versions you do not control.
-The old form stays operational through the migration window, so there is no breaking window at all.
+The old form stays operational through the migration window, so callers see no breaking window.
+A rollback does not undo data written in the new form or effects outside the system: while both
+forms exist, check that the old form still reads what the new one wrote.
 
 ### Verifying each phase
 
