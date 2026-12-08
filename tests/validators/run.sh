@@ -110,6 +110,15 @@ $CATEGORY_ROWS
 EOF
 )
 
+# with_score <N> <report> -> the report with Score: N/100 and each of its fifteen rows of 50 at N.
+# The hook compares the score with the weighted sum of the rows, and the weights add up to 1, so
+# fifteen rows of N give N: a case that needs another score than 50 keeps the two in agreement.
+# ponytail: for a report that still reads "Score: 50/100" over rows of "| 50 | ok |", as the base one does.
+with_score() {
+  local report="${2/50\/100/$1/100}"
+  printf '%s\n' "${report//| 50 | ok |/| $1 | ok |}"
+}
+
 out=$(run_validator "$READINESS" "readiness-report.md" "$READINESS_REPORT_OK")
 expect "readiness-report: complete report validates" "$out" "validated successfully"
 
@@ -140,25 +149,85 @@ expect_absent "readiness-report: a missing score is not also a level above the s
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Typing strength |/| Types |}")
 expect "readiness-report: renamed category row fails" "$out" "15 categories"
 expect "readiness-report: missing category is named" "$out" "Typing strength"
+expect_absent "readiness-report: with a category missing the score is not compared with the rows" "$out" "does not match the Category Breakdown"
 
 # Each category row carries a score from 0 to 100 (generate-roadmap compares it with a floor)
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | XX |}")
 expect "readiness-report: an unfilled category score fails" "$out" "not scored: Documentation"
 expect "readiness-report: the category error says where the score goes" "$out" "in the cell after its name"
+expect_absent "readiness-report: with a row not scored the score is not compared with the rows" "$out" "does not match the Category Breakdown"
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | 250 |}")
 expect "readiness-report: a category score above 100 fails" "$out" "needs a score from 0 to 100"
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation |  |}")
 expect "readiness-report: a blank category score fails" "$out" "not scored: Documentation"
-out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | **62**/100 |}")
+# A row that leaves 50 moves the weighted sum, so the cases below state the score their rows give.
+# Documentation weighs 0.06: the other fourteen rows of 50 give 47, and its own score adds 0.06 a point.
+doc62="${READINESS_REPORT_OK/50\/100/51/100}" # 47 + 3.72 = 50.72
+out=$(run_validator "$READINESS" "readiness-report.md" "${doc62/| Documentation | 50 |/| Documentation | **62**/100 |}")
 expect "readiness-report: a bold or N/100 category score validates" "$out" "validated successfully"
-for score in 0 7 100; do
-  out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | $score |}")
+for pair in "0 47" "7 47" "100 53"; do # 47.00, 47.42 and 53.00
+  score="${pair% *}" stated="${pair#* }"
+  rep="${READINESS_REPORT_OK/50\/100/$stated/100}"
+  out=$(run_validator "$READINESS" "readiness-report.md" "${rep/| Documentation | 50 |/| Documentation | $score |}")
   expect "readiness-report: a category score of $score validates" "$out" "validated successfully"
 done
-out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | ~62 |}")
+out=$(run_validator "$READINESS" "readiness-report.md" "${doc62/| Documentation | 50 |/| Documentation | ~62 |}")
 expect "readiness-report: a marker before a category score validates" "$out" "validated successfully"
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | XX/100 |}")
 expect "readiness-report: an XX/100 category score fails" "$out" "not scored: Documentation"
+
+# The score is the weighted sum of the fifteen row scores, rounded to the nearest integer, with the
+# weights of scoring-rubric.md. The report this check was added for: Score 95 over fifteen rows of 50.
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/50\/100/95/100}")
+expect "readiness-report: a score that is not the weighted sum of the rows fails" "$out" "Score 95/100 does not match the Category Breakdown"
+expect "readiness-report: the sum error names the sum and the score it rounds to" "$out" "add up to 50.00, which rounds to 50"
+expect "readiness-report: the sum error names its remedy" "$out" "Write Score: 50/100, or correct the row score that is wrong; then check the level against the corrected score"
+# Rows that differ: 8.00 + 3.60 + 11.70 + 8.50 + 4.90 + 4.55 + 0.80 + 7.50 + 1.20 + 1.00 + 1.40 +
+# 1.60 + 4.50 + 0.32 + 1.80 = 61.37. Their plain mean is 51.87: a sum that left the weights out,
+# or swapped two weights that differ, is not 61.37.
+UNEVEN_ROWS=$(printf '| %s | ok |\n' \
+  "Structure and modularity | 80" "Documentation | 60" "Testable boundaries | 90" "CI reliability | 85" \
+  "Typing strength | 70" "Deterministic environment and deployment | 65" "Architecture decisions | 20" \
+  "Machine-readable intent | 75" "Progressive context disclosure | 30" "Hidden state and magic | 25" \
+  "Repository-scale reasoning | 35" "Failure mode legibility | 40" "Feedforward surfaces | 50" \
+  "Compound engineering readiness | 8" "Context engineering friendliness | 45")
+uneven="${READINESS_REPORT_OK/$CATEGORY_ROWS/$UNEVEN_ROWS}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${uneven/50\/100/61/100}")
+expect "readiness-report: rows that differ validate with their rounded weighted sum" "$out" "validated successfully"
+for score in 60 62; do
+  out=$(run_validator "$READINESS" "readiness-report.md" "${uneven/50\/100/$score/100}")
+  expect "readiness-report: a score of $score, one point off the rounded sum, fails" "$out" "add up to 61.37, which rounds to 61"
+done
+# A row is added up as the number it shows, whatever is written round it: the same rows, six of
+# them written another way, give the same sum (08 is eight: no octal)
+marked="${uneven/| 80 |/| ~80 |}"; marked="${marked/| 60 |/| 60/100 |}"; marked="${marked/| 90 |/| **90** |}"
+marked="${marked/| 85 |/| **85**/100 |}"; marked="${marked/| Typing strength | 70 |/| **2.5 Typing strength** |70|}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${marked/| 8 |/| 08 |}")
+expect "readiness-report: a marker, N/100, bold, a leading zero and a numbered name leave the row score as it shows" "$out" "add up to 61.37, which rounds to 61"
+# An exact half goes either way: fourteen rows of 50 and Documentation at 75 give 51.50
+half="${READINESS_REPORT_OK/| Documentation | 50 |/| Documentation | 75 |}"
+for score in 51 52; do
+  out=$(run_validator "$READINESS" "readiness-report.md" "${half/50\/100/$score/100}")
+  expect "readiness-report: a sum of 51.50 validates with a score of $score" "$out" "validated successfully"
+done
+for score in 50 53; do
+  out=$(run_validator "$READINESS" "readiness-report.md" "${half/50\/100/$score/100}")
+  expect "readiness-report: a sum of 51.50 fails with a score of $score" "$out" "add up to 51.50, which rounds to 52"
+done
+# A wrong score under a level above it gives one finding, the score: the level was compared with a
+# score that is about to change, and "recommend L2 or lower" would lower a level that rows of 95 allow
+wrong="${READINESS_REPORT_OK//| 50 | ok |/| 95 | ok |}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${wrong/L2 — Reviewed/L5 — End-to-end autonomous}")
+expect "readiness-report: a wrong score under a level above it fails on the score" "$out" "add up to 95.00, which rounds to 95"
+expect_absent "readiness-report: a wrong score is the only consistency finding" "$out" "is above"
+# The comparison needs the Score line and the rows, not the level section
+out=$(run_validator "$READINESS" "readiness-report.md" "$(grep -v '^## Recommended Autonomy Level' <<< "${READINESS_REPORT_OK/50\/100/95/100}")")
+expect "readiness-report: the score is compared with the rows when the level section is missing" "$out" "add up to 50.00, which rounds to 50"
+# The sum keeps its decimal point where the locale writes a comma (BSD awk follows the locale).
+# ponytail: a system without this locale runs the case in the C locale, where it cannot fail.
+printf '%s\n' "${READINESS_REPORT_OK/50\/100/95/100}" >"$TMP/readiness-report.md"
+out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/readiness-report.md" | LC_ALL=de_DE.UTF-8 bash "$READINESS" 2>/dev/null)
+expect "readiness-report: the sum is written with a decimal point in a comma locale" "$out" "add up to 50.00, which rounds to 50"
 
 # The cap and containment lines are required (generate-roadmap reads them)
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Containment:\*\* not inspectable/}")
@@ -188,21 +257,21 @@ expect "readiness-report: a byte that is not valid UTF-8 does not abort validati
 # Cross-field consistency: the level can exceed neither the score-mapped level nor a named cap
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/L2 — Reviewed/L5 — End-to-end autonomous}")
 expect "readiness-report: a level above the score-mapped level fails" "$out" "Level L5 is above L2, the level a score of 50/100 maps to"
-out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/50\/100/55/100}")
+out=$(run_validator "$READINESS" "readiness-report.md" "$(with_score 55 "$READINESS_REPORT_OK")")
 expect "readiness-report: the top of a score band keeps its level" "$out" "validated successfully"
 edge="${READINESS_REPORT_OK/L2 — Reviewed/L3 — Bounded iteration}"
-out=$(run_validator "$READINESS" "readiness-report.md" "${edge/50\/100/55/100}")
+out=$(run_validator "$READINESS" "readiness-report.md" "$(with_score 55 "$edge")")
 expect "readiness-report: one point below a band does not reach its level" "$out" "Level L3 is above L2, the level a score of 55/100 maps to"
-out=$(run_validator "$READINESS" "readiness-report.md" "${edge/50\/100/56/100}")
+out=$(run_validator "$READINESS" "readiness-report.md" "$(with_score 56 "$edge")")
 expect "readiness-report: the bottom of a score band reaches its level" "$out" "validated successfully"
-capped="${READINESS_REPORT_OK/50\/100/80/100}"; capped="${capped/L2 — Reviewed/L4 — Verified autonomy}"
+capped="$(with_score 80 "$READINESS_REPORT_OK")"; capped="${capped/L2 — Reviewed/L4 — Verified autonomy}"
 named="**Autonomy cap applied:** Capped at L3: no requirement files"
 out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/$named}")
 expect "readiness-report: a level above the named cap fails" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
 lowered="${capped/L4 — Verified autonomy/L3 — Bounded iteration}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${lowered/\*\*Autonomy cap applied:\*\* none/$named}")
 expect "readiness-report: a level at the named cap validates" "$out" "validated successfully"
-top="${READINESS_REPORT_OK/50\/100/95/100}"; top="${top/L2 — Reviewed/L5 — End-to-end autonomous}"
+top="$(with_score 95 "$READINESS_REPORT_OK")"; top="${top/L2 — Reviewed/L5 — End-to-end autonomous}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** L4, not L5: no telemetry that detects silent failures}")
 expect "readiness-report: L5 beside a missing L5 prerequisite fails" "$out" "Level L5 is above L4, the limit named on the Autonomy cap applied line"
 # Of several named limits the lowest binds, whatever its position or the case of "capped"
@@ -213,10 +282,10 @@ expect "readiness-report: the lowest of several named limits binds" "$out" "Leve
 out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Spec-first cap: at most **L3**}")
 expect "readiness-report: 'at most L3' names a limit, bold or not" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
 below="**Autonomy cap applied:** One level below the score-mapped level: oracle strength unknown"
-rel="${edge/50\/100/60/100}"
+rel="$(with_score 60 "$edge")"
 out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$below}")
 expect "readiness-report: 'One level below' beside the score-mapped level fails" "$out" "Level L3 is above L2, the limit named on the Autonomy cap applied line"
-rel="${READINESS_REPORT_OK/50\/100/60/100}"
+rel="$(with_score 60 "$READINESS_REPORT_OK")"
 out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$below}")
 expect "readiness-report: 'One level below' with the level lowered validates" "$out" "validated successfully"
 # A list under the cap label is read; a limit phrase on the Containment line is not a named cap
@@ -226,7 +295,7 @@ expect "readiness-report: a limit in a list under the cap label is read" "$out" 
 out=$(run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Containment:\*\* not inspectable/**Containment:** level 1; one agent job is capped at L2 by policy}")
 expect "readiness-report: only the cap text names a limit" "$out" "validated successfully"
 # Both conditions at once (the report this check was added for): one error, on the score, with its remedy
-worst="${READINESS_REPORT_OK/50\/100/41/100}"; worst="${worst/L2 — Reviewed/L5 — End-to-end autonomous}"
+worst="$(with_score 41 "$READINESS_REPORT_OK")"; worst="${worst/L2 — Reviewed/L5 — End-to-end autonomous}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${worst/\*\*Autonomy cap applied:\*\* none/$named}")
 expect "readiness-report: score 41, L5, Capped at L3 fails on the score" "$out" "Level L5 is above L2, the level a score of 41/100 maps to"
 expect "readiness-report: the score error names its remedy" "$out" "so recommend L2 or lower"
@@ -234,17 +303,17 @@ expect_absent "readiness-report: one consistency error per report" "$out" "the l
 # "One level below" is one limit among the others: the lowest binds, and L0 has no level below it
 out=$(run_validator "$READINESS" "readiness-report.md" "${both/\*\*Autonomy cap applied:\*\* none/$below; Capped at L3: no requirement files}")
 expect "readiness-report: a named limit below 'One level below' binds" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"
-rel="${edge/50\/100/60/100}"
+rel="$(with_score 60 "$edge")"
 out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$below; Capped at L3: unqualified gating check (VD-4)}")
 expect "readiness-report: 'One level below' binds beside a named limit at the score-mapped level" "$out" "Level L3 is above L2, the limit named on the Autonomy cap applied line"
 for form in "One level below the mapped level: oracle strength unknown" "Oracle strength unknown: one level below L3"; do
   out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** $form}")
   expect "readiness-report: '$form' names a limit" "$out" "Level L3 is above L2, the limit named on the Autonomy cap applied line"
 done
-low="${READINESS_REPORT_OK/50\/100/10/100}"; low="${low/L2 — Reviewed/L0 — Human only}"
+low="$(with_score 10 "$READINESS_REPORT_OK")"; low="${low/L2 — Reviewed/L0 — Human only}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${low/\*\*Autonomy cap applied:\*\* none/$below}")
 expect "readiness-report: 'One level below' at a score that maps to L0 validates" "$out" "validated successfully"
-low="${READINESS_REPORT_OK/50\/100/20/100}"; low="${low/L2 — Reviewed/L1 — Assisted}"
+low="$(with_score 20 "$READINESS_REPORT_OK")"; low="${low/L2 — Reviewed/L1 — Assisted}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${low/\*\*Autonomy cap applied:\*\* none/$below}")
 expect "readiness-report: 'One level below' at a score that maps to L1 allows L0" "$out" "Level L1 is above L0, the limit named on the Autonomy cap applied line"
 # In "LX, not LY" the limit is LX: an explanation such as "L3, not L2" does not name L2
@@ -267,7 +336,7 @@ out=$(run_validator "$READINESS" "readiness-report.md" "${both/\*\*Autonomy cap 
 expect "readiness-report: L4 beside 'Provisional' validates" "$out" "validated successfully"
 # The Missing basics rule caps at L1, below every score band from 36 up
 basics="**Autonomy cap applied:** Capped at L1: no CI job runs the test suite before merge"
-rel="${READINESS_REPORT_OK/50\/100/60/100}"
+rel="$(with_score 60 "$READINESS_REPORT_OK")"
 out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$basics}")
 expect "readiness-report: L2 beside the Missing basics cap fails" "$out" "Level L2 is above L1, the limit named on the Autonomy cap applied line"
 low="${rel/L2 — Reviewed/L1 — Assisted}"
@@ -630,10 +699,10 @@ while IFS='|' read -r _ range lvl _; do
   lo="${range//[[:space:]]/}"; lo="${lo%%-*}"; lvl="${lvl//[[:space:]]/}"; lvl="${lvl#L}"
   bands=$((bands + 1))
   rep="${READINESS_REPORT_OK/L2 — Reviewed/L$lvl — name}"
-  out=$(run_validator "$READINESS" readiness-report.md "${rep/50\/100/$lo/100}")
+  out=$(run_validator "$READINESS" readiness-report.md "$(with_score "$lo" "$rep")")
   expect "readiness-report: a score of $lo reaches L$lvl (autonomy-levels.md)" "$out" "validated successfully"
   if [ "$lo" -gt 0 ]; then
-    out=$(run_validator "$READINESS" readiness-report.md "${rep/50\/100/$((lo - 1))/100}")
+    out=$(run_validator "$READINESS" readiness-report.md "$(with_score "$((lo - 1))" "$rep")")
     expect "readiness-report: a score of $((lo - 1)) does not reach L$lvl (autonomy-levels.md)" "$out" "Level L$lvl is above L$((lvl - 1)), the level a score of $((lo - 1))/100 maps to"
   fi
 done < <(grep -E '^\|[[:space:]]*[0-9]+-[0-9]+[[:space:]]*\|[[:space:]]*L[0-5][[:space:]]*\|' "$AR_REF/assess-readiness/references/autonomy-levels.md")

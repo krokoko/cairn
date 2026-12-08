@@ -95,11 +95,13 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   done
 
   # Overall score: a "Score: N/100" line with N from 0 to 100 (emphasis placement is free)
+  score=""
   if has_h2 "Overall Score"; then
     body=$(section_body "Overall Score")
     if ! grep -qE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' <<< "$body"; then
       ERRORS="${ERRORS}Overall Score must contain a line such as '**Score: 62/100**'. "
     fi
+    score=$(section_body "Overall Score" | grep -aoE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
   fi
 
   # Autonomy level: a "Level: L0-L5" line anywhere in the section, plus the cap and containment
@@ -122,8 +124,9 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   # The cap text runs from its label to the Containment line, so a wrapped line or a list under
   # the label is read. It stops there: a containment level can be written "L1, not L2". A
   # "Containment:" entry inside the cap text ends it early. In "LX, not LY" the limit is LX.
+  # The finding is held in level_error until the score has been compared with the category rows.
+  level_error=""
   if has_h2 "Overall Score" && has_h2 "Recommended Autonomy Level"; then
-    score=$(section_body "Overall Score" | grep -aoE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
     level=$(section_body "Recommended Autonomy Level" | grep -aoE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
     captext=$(section_body "Recommended Autonomy Level" | LC_ALL=C awk '/Containment[*]*:/ { on = 0 } /Autonomy cap applied[*]*:/ { on = 1 } on' || true)
     limit=$(LC_ALL=C grep -aoE '([Cc]apped at|[Aa]t most) [*]*L[0-5]|L[0-5][*]*, not [*]*L[0-5]' <<< "$captext" | LC_ALL=C awk '{ sub(/, not .*/, ""); print }' | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
@@ -142,31 +145,39 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
         limit=4
       fi
       if [ "$level" -gt "$mapped" ]; then
-        ERRORS="${ERRORS}Level L${level} is above L${mapped}, the level a score of ${score}/100 maps to: the cap rules only lower a level, so recommend L${mapped} or lower. "
+        level_error="Level L${level} is above L${mapped}, the level a score of ${score}/100 maps to: the cap rules only lower a level, so recommend L${mapped} or lower. "
       elif [ -n "$limit" ] && [ "$level" -gt "$limit" ]; then
-        ERRORS="${ERRORS}Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line or in the text under it, up to the Containment line: recommend L${limit} or lower if that rule fired; if it did not, take it out of that text, which names only the rules that fired. "
+        level_error="Level L${level} is above L${limit}, the limit named on the Autonomy cap applied line or in the text under it, up to the Containment line: recommend L${limit} or lower if that rule fired; if it did not, take it out of that text, which names only the rules that fired. "
       fi
     fi
   fi
 
-  # Category breakdown: one row per category, matched by name (generate-roadmap keys on the names)
+  # Category breakdown: one row per category, matched by name (generate-roadmap keys on the names).
+  # After "=" comes the weight of the category in scoring-rubric.md, in hundredths.
   if has_h2 "Category Breakdown"; then
     body=$(section_body "Category Breakdown")
     missing=""
     unscored=""
-    for category in "Structure and modularity" "Documentation" "Testable boundaries" "CI reliability" \
-      "Typing strength" "Deterministic environment and deployment" "Architecture decisions" \
-      "Machine-readable intent" "Progressive context disclosure" "Hidden state and magic" \
-      "Repository-scale reasoning" "Failure mode legibility" "Feedforward surfaces" \
-      "Compound engineering readiness" "Context engineering friendliness"; do
+    weighted=""
+    for entry in "Structure and modularity=10" "Documentation=6" "Testable boundaries=13" "CI reliability=10" \
+      "Typing strength=7" "Deterministic environment and deployment=7" "Architecture decisions=4" \
+      "Machine-readable intent=10" "Progressive context disclosure=4" "Hidden state and magic=4" \
+      "Repository-scale reasoning=4" "Failure mode legibility=4" "Feedforward surfaces=9" \
+      "Compound engineering readiness=4" "Context engineering friendliness=4"; do
+      category=${entry%=*}
       row="^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|"
       if ! grep -qiE "$row" <<< "$body"; then
         missing="${missing}${category}; "
-      elif ! grep -qiE "${row}[^|0-9/]*(100|[0-9]{1,2})([^0-9]|\$)" <<< "$body"; then
+      elif ! cell=$(grep -m 1 -aoiE "${row}[^|0-9/]*(100|[0-9]{1,2})([^0-9]|\$)" <<< "$body"); then
         # generate-roadmap compares each category score with a floor: a template placeholder,
         # a blank or a number above 100 gives it nothing to compare. A marker before the number
         # ("~62", "**62**") is allowed; the score sits in the cell after the name.
         unscored="${unscored}${category}; "
+      else
+        # The weight, then the row from its start to the character after its score (the first
+        # scored row when a category is listed twice): the score is the last number of that line.
+        # ponytail: the integer the check above reads is what is added up, so "62.5" counts as 62.
+        weighted="${weighted}${entry#*=} ${cell}"$'\n'
       fi
     done
     if [ -n "$missing" ]; then
@@ -175,7 +186,29 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
     if [ -n "$unscored" ]; then
       ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100 in the cell after its name, as in '| Documentation | 62 | notes |'; not scored: ${unscored}"
     fi
+    # The score is the weighted sum of the 15 row scores, rounded to the nearest integer
+    # (scoring-rubric.md). "Nearest" does not say which way an exact half goes, so both neighbours
+    # pass: the score may differ from the sum by half a point, 50 hundredths. The message names the
+    # upper one. Without all 15 row scores there is no sum, and the errors above say what to fix.
+    # LC_ALL=C: BSD awk writes the decimal separator of the locale.
+    if [ -z "$missing" ] && [ -z "$unscored" ] && [ -n "$score" ]; then
+      sum=$(LC_ALL=C awk -v stated="$score" '
+        # keep the last number of the line, the row score, and add it up with its weight
+        NF { weight = $1; sub(/[^0-9]*$/, ""); sub(/.*[^0-9]/, ""); hundredths += $0 * weight }
+        END {
+          off = stated * 100 - hundredths
+          if (off > 50 || off < -50) printf "%.2f %d", hundredths / 100, int((hundredths + 50) / 100)
+        }' <<< "$weighted" || true)
+      if [ -n "$sum" ]; then
+        ERRORS="${ERRORS}Score ${score}/100 does not match the Category Breakdown: the 15 row scores (the first number in the cell after each name), weighted as in scoring-rubric.md, add up to ${sum% *}, which rounds to ${sum#* }. Write Score: ${sum#* }/100, or correct the row score that is wrong; then check the level against the corrected score. "
+        # The level was compared with a score that is about to change: that finding is dropped.
+        # ponytail: so is one against a limit named on the cap line, which does not depend on the
+        # score. It comes back on the next write, once the score matches the rows.
+        level_error=""
+      fi
+    fi
   fi
+  ERRORS="${ERRORS}${level_error}"
 fi
 
 if [[ "$FILENAME" == "readiness-roadmap.md" ]]; then
