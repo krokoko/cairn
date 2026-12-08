@@ -22,17 +22,29 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 READINESS = REPO_ROOT / "plugins" / "codebase-ai-readiness" / "skills"
 VERIFICATION = REPO_ROOT / "plugins" / "software-verification" / "skills"
 FENCE = re.compile(r"^```(?:bash|sh|shell)[ \t]*\n(.*?)^```[ \t]*$", re.S | re.M)
+
+
+def utf8_locale() -> str:
+    """A UTF-8 locale this machine has: for one it lacks, bash prints a warning on standard error."""
+    try:
+        listed = subprocess.run(["locale", "-a"], capture_output=True, text=True, check=False).stdout.split()
+    except OSError:  # no `locale` program: a C library that takes any name
+        return "en_US.UTF-8"
+    return next((name for name in ("en_US.UTF-8", "en_US.utf8", "C.UTF-8", "C.utf8") if name in listed), "C")
+
+
 # One environment on every machine: no user git configuration, fixed commit dates, no grep options.
 ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
+    "XDG_CONFIG_HOME": os.devnull,  # git reads $XDG_CONFIG_HOME/git/ignore, or ~/.config/git/ignore, whatever GIT_CONFIG_GLOBAL says
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@example.com",
     "GIT_COMMITTER_NAME": "fixture",
     "GIT_COMMITTER_EMAIL": "fixture@example.com",
     "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
     "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
-    "LC_ALL": "en_US.UTF-8",
+    "LC_ALL": utf8_locale(),
     "TZ": "UTC",
 }
 
@@ -73,8 +85,21 @@ def span(path: Path, start: str) -> str:
     return found[0]
 
 
+def inherited() -> dict[str, str]:
+    """The caller's environment without GREP_OPTIONS and without any GIT_ variable: git gives a hook, and a command
+    run by `git rebase -x` in a linked worktree, GIT_DIR or GIT_INDEX_FILE, and with them every git command of a
+    fixture would act on the repository the tests are run from."""
+    return {key: value for key, value in os.environ.items() if key != "GREP_OPTIONS" and not key.startswith("GIT_")}
+
+
+def shells() -> list[str]:
+    """bash, and zsh where it is installed. On CI zsh must be there, or no command is run in the shell macOS gives an agent."""
+    assert shutil.which("zsh") or not os.environ.get("CI"), "zsh is missing on CI: the commands would be run in bash only"
+    return [name for name in ("bash", "zsh") if shutil.which(name)]
+
+
 def git(root: Path, *args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=root, env={**os.environ, **ENV}, capture_output=True, text=True, check=True)
+    done = subprocess.run(["git", *args], cwd=root, env={**inherited(), **ENV}, capture_output=True, text=True, check=True)
     return done.stdout
 
 
@@ -96,18 +121,15 @@ def tree(files: dict[str, str], commit: bool = False) -> Iterator[Path]:
 def shell(name: str, script: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     """The script in a child shell. bash runs with failglob, so an unmatched glob is an error there as it is in zsh."""
     args = {"bash": ["bash", "-O", "failglob", "-c"], "zsh": ["zsh", "-f", "-c"]}[name]
-    environment = {key: value for key, value in os.environ.items() if key != "GREP_OPTIONS"}
     return subprocess.run(
-        [*args, script], cwd=cwd, env={**environment, **ENV, **(env or {})}, capture_output=True, text=True, errors="replace", check=False, timeout=120
+        [*args, script], cwd=cwd, env={**inherited(), **ENV, **(env or {})}, capture_output=True, text=True, errors="replace", check=False, timeout=120
     )
 
 
 def run(script: str, cwd: Path, env: dict[str, str] | None = None) -> list[str]:
     """The lines the script prints, in bash and, where zsh is installed, in zsh too (macOS runs agents' commands in zsh)."""
     printed = None
-    for name in ("bash", "zsh"):
-        if not shutil.which(name):
-            continue
+    for name in shells():
         done = shell(name, script, cwd, env)
         assert "no match" not in done.stderr, f"{name}: a glob that matches nothing stops the command: {done.stderr.strip()}"
         if printed is None:

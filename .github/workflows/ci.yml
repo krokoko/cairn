@@ -22,6 +22,9 @@ jobs:
           version: 2026.10.7 # without it the action installs the latest mise release
           cache: true
 
+      - name: Install zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh # the command tests run each shipped command in zsh too, the shell macOS gives an agent
+
       - name: Install tools
         run: mise install
 
