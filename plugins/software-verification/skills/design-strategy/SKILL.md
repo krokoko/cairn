@@ -6,7 +6,7 @@ description: |
   "verification plan", "how to verify this component",
   "unlock autonomy for this module", "what tests should I add"
   Optional argument: [component-name-or-path] (defaults to full codebase)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Design Verification Strategy

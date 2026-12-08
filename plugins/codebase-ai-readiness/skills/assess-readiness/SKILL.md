@@ -6,7 +6,7 @@ description: |
   "autonomy maturity", "readiness score", "AI readiness assessment",
   "how ready is my codebase for AI agents"
   Optional argument: [path-to-codebase] (defaults to current directory)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Codebase AI Readiness Assessment

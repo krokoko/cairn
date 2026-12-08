@@ -6,7 +6,7 @@ description: |
   "how is my testing", "verification strategy assessment",
   "what is my verification coverage", "audit my tests", "verification effectiveness", "do my checks work"
   Optional argument: [path-to-codebase] (defaults to current directory)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Software Verification Assessment

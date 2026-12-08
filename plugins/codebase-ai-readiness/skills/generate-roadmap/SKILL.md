@@ -6,7 +6,7 @@ description: |
   "how to reach the next level", "autonomy improvement plan",
   "what are my next steps for AI readiness"
   Optional argument: [target-level] (L1-L5, defaults to next level above current)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Generate AI Readiness Roadmap

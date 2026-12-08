@@ -6,7 +6,7 @@ description: |
   "do I have ai smell detection", "ai hygiene checks",
   "what checks catch ai slop", "ai quality gates assessment"
   Optional argument: [path-to-codebase] (defaults to current directory)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Assess AI Smell Detection Gates

@@ -165,7 +165,7 @@ const tests = {
       fails(skill(`allowed-tools: ${value}`), /"allowed-tools" starts with ".*in quotes/);
     }
     passes(skill("allowed-tools: '@scope/tool'"));
-    passes(skill("allowed-tools: Read Bash Glob Grep"));
+    passes(skill("allowed-tools: Read Glob Grep"));
     passes(skill("license: Apache-2.0"));
   },
 
@@ -286,6 +286,16 @@ const tests = {
   },
 
   // The checks the rule had before still report, each once.
+  test_allowed_tools_does_not_pre_approve_the_whole_shell() {
+    for (const value of ["Read Bash Glob Grep", "Bash", "Read, Bash, Grep", "Read Bash(*)", "Bash(:*) Read", '"Read Bash"']) {
+      fails(skill(`allowed-tools: ${value}`), /Shell pre-approved: .*Leave Bash out/);
+    }
+    // A named command is not the whole shell, and a tool whose name only starts with Bash is another tool.
+    passes(skill("allowed-tools: Read Glob Grep"));
+    passes(skill("allowed-tools: Bash(git:*) Read"));
+    passes(skill("allowed-tools: Read BashOutput"));
+  },
+
   test_earlier_checks_still_report() {
     fails(skill("argument-hint: [path]"), /Unknown property: Unknown frontmatter property: "argument-hint"/);
     fails(skill("Version: 2"), /Unknown property: Unknown frontmatter property: "Version"/);

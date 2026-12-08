@@ -310,5 +310,15 @@ module.exports = {
         context: "Invalid compatibility",
       });
     }
+
+    // A skill does not pre-approve the whole shell (docs/DESIGN_GUIDELINES.md, YAML frontmatter).
+    const tools = values.get("allowed-tools");
+    if (typeof tools === "string" && /(?:^|[\s,])Bash(?:\(\s*:?\*?\s*\))?(?=$|[\s,])/.test(tools)) {
+      fail(
+        "Shell pre-approved",
+        '"allowed-tools" lists "Bash" with no command: a client that pre-approves the listed tools then runs every ' +
+          "shell command without asking. Leave Bash out, so that shell commands follow the user's permission settings."
+      );
+    }
   },
 };

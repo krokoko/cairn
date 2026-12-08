@@ -75,13 +75,19 @@ description: |
   What this skill does and when to invoke it. Include trigger phrases
   that users or agents might use: "assess readiness", "check my codebase"
   Optional argument: [optional-arg-description]
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 ```
 
 Write `description` as a block scalar (`description: |`, then the text on indented lines), as the template does: on the key line, a YAML parser rejects a description that holds a colon followed by a space and cuts one short at a space followed by `#`. The linter also rejects any other value that a YAML parser would not read as the text written, and says how to write it.
 
 Required fields: `name`, `description`. Only fields from the [Agent Skills specification](https://agentskills.io/specification) are allowed (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). The Agent Skills reference validator (`skills-ref`) and Anthropic's skill packaging tools reject unknown keys, and Agent Plugins clients must skip non-conformant skills, so client-specific keys such as `argument-hint` or `user-invocable` are rejected by the linter. Describe arguments in the description instead.
+
+`allowed-tools` is a grant, not a description of what the skill uses. The specification defines it as the tools that are pre-approved to run and leaves support to each client (read in December 2026): Claude Code and GitHub Copilot run the listed tools without asking while the skill is active and still offer every other tool behind its usual prompt; Codex and Gemini CLI do not read the line; no client documents it as a limit on what a skill may call. Keep the grant to the tools that only read: `Read Glob Grep`.
+
+- Do not list `Bash`. It pre-approves every shell command for a skill that reads a repository it does not control, which is the grant the readiness plugin tells projects to flag (`agent-containment.md`, Execution grants). The linter rejects `Bash` with no command. Without it, shell commands follow the user's own permission settings: a command the client treats as read-only runs as usual, and the client asks before the others.
+- Do not list the write tool. Each skill writes one report, and the prompt for that write is intended: the user sees the file a read-only skill creates. No portable entry limits a write to one file.
+- Do not replace `Bash` with a list of programs. The shipped commands are pipelines that end in `awk`, `xargs` or `find -exec`, which can start any program, so a list that covers them grants as much as `Bash` does, and an entry that holds a space (`Bash(git log:*)`) is split by clients that cut the line at spaces.
 
 ### Markdown body
 
