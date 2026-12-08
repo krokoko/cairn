@@ -52,8 +52,11 @@ Practical rules:
   oracle assessment as the blocker. Pair this with the verification plugin's oracle analysis.
 
 Oracle strength: **strong** = machine-checkable, deterministic and general (property checks,
-contracts, reference comparison); **weak** = hard-coded expectations nobody re-checks, or thresholds
-with no ground truth; **unknown** = not assessed.
+contracts, reference comparison; exact I/O only while its expectation is traced to a current
+requirement); **weak** = hard-coded expectations nobody re-checks, or thresholds with no ground
+truth; **unknown** = not assessed. An oracle is not strong when the code-writing agent can also edit it:
+no CODEOWNERS or agent deny rule on test, spec and verifier-config paths, and no holdout. A verification
+report records it as `weak (agent-writable)`, and it counts as weak wherever a rule reads the rating.
 
 Qualification is a second finding, read from a verification report and never assessed here: what
 retained evidence shows that a check works. The report's Verification Effectiveness and Assurance
@@ -88,8 +91,8 @@ rule and the Assurance gaps rule is listed once. For a report with no such secti
 re-running the verification assessment: never infer a status here.
 
 Date the report before reading it, from the codebase root, with `<report>` its path.
-`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
-day it was last committed and the files committed with it; `grafted` after the day marks the edge of
+`git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | awk 'NR<=30; END {print NR " lines in total"}'`
+prints the commit and day it was last committed and the files committed with it (the first 30 lines, then the total: above 30 the list of files is cut); `grafted` after the day marks the edge of
 a shallow clone, where the report may be older. `git diff --name-only <commit> -- .` and
 `git ls-files -o --exclude-standard` list what changed since, new files included. When git holds no
 commit of the report, or that diff lists the report itself (it was rewritten since), go by file
@@ -117,7 +120,7 @@ one cannot be read (no `gh` access, a system outside the repository), it is "not
 
 | Prerequisite | Repository evidence |
 |--------------|---------------------|
-| Executable specifications for critical behavior | Gherkin/BDD scenarios, contracts or schemas that run in CI (`spec-first-artifacts.md`) |
+| Executable specifications for critical behavior | Gherkin/BDD scenarios, tests whose name or tag carries the requirement ID, contracts or schemas that run in CI (`spec-first-artifacts.md`) |
 | Strong oracle on every critical path | Property, contract or reference checks on critical modules; a `verification-report.md` in the codebase with no weak or missing oracle and no material qualification gap on them. Each critical component (Criticality High in the report's Component Breakdown) also needs a matching qualification: a row of the Verification Effectiveness and Assurance table for that component, on the check that carries the strong oracle the Missing Oracles table lists for it, whose Enforcement is `gating` and whose Qualification is `qualified` or `partially qualified`. A row for another component, check or property does not count, and neither does a missing row (as when the check is absent, present but not live, or masked): without a match the prerequisite is missing, and the blocker names the component. It is not inspectable rather than missing while the Assurance not established rule fires, or while a row would match but for an Enforcement of `live (required checks not inspectable)` |
 | Staging or simulation environment | A deploy workflow to a pre-production environment; simulation or local stand-ins used by tests |
 | Telemetry that detects silent failures | Telemetry SDK (OpenTelemetry) plus alert rules or SLO definitions in the repository; domain-outcome metrics |

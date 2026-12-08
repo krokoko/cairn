@@ -6,7 +6,8 @@ them, how to check the requirements themselves, and whether specs stay alive aft
 ## Spec-driven toolkit layouts
 
 Requirement files do not have to be named `REQ-*.md`. Count these layouts as requirement files for
-the cap rule and read IDs in their native form:
+the cap rule and read IDs in their native form (the discovery block of `spec-first-artifacts.md`
+lists their files and the lines that hold an ID):
 
 | Signal in repo | Requirement anchor | ID / trace convention | Built-in spec check |
 |----------------|--------------------|-----------------------|---------------------|
@@ -31,6 +32,10 @@ themselves before crediting traceability:
 | Conflict and gap analysis | A recorded cross-requirement analysis before design (toolkit analysis step or review checklist) | Requirements that cannot hold together; missing failure, limit and concurrency cases |
 | Structural validation | `openspec validate --all --strict` or an equivalent schema check in CI | Requirement with no scenario or criterion |
 
+Take the numbers for the first three from the discovery block of `spec-first-artifacts.md`, which
+reads every requirement file it lists: EARS-shaped criteria against all `shall`/`must` statements,
+open questions and unmeasurable terms.
+
 ## Spec lifecycle
 
 Spec-driven workflows often stop once the task ships. Score what happens to the spec after merge:
@@ -44,18 +49,3 @@ Spec-driven workflows often stop once the task ships. Score what happens to the 
 Compare last-commit dates of spec files and the code they govern: a gap is a prompt to sample, not
 a verdict (a refactor changes code without changing behavior). Specs should state behavior and
 constraints; file-level implementation detail belongs in plans or tasks, where it can decay safely.
-
-## Discovery commands
-
-```bash
-# Spec-driven toolkit layouts (Kiro, Spec Kit, OpenSpec)
-find . \( -path '*/.kiro/specs/*' -o -path '*/specs/*/spec.md' -o -path '*/openspec/specs/*' \) \
-  -name '*.md' -not -path '*/node_modules/*' 2>/dev/null | head -20
-grep -rnE 'FR-[0-9]{3}|_Requirements: [0-9]|^### Requirement:' .kiro/specs specs openspec 2>/dev/null | head -15
-# EARS-shaped criteria vs all "shall"/"must" statements (ubiquitous requirements have no keyword)
-grep -rniE '\b(when|while|where|if)\b.*\b(shall|must)\b' docs/requirements .kiro/specs specs openspec 2>/dev/null | wc -l
-grep -rniE '\b(shall|must)\b' docs/requirements .kiro/specs specs openspec 2>/dev/null | wc -l
-# Unmeasurable terms and open questions in requirement files
-grep -rniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.|NEEDS CLARIFICATION|\bTBD\b|\?\?\?' \
-  docs/requirements .kiro/specs specs openspec 2>/dev/null | head -20
-```

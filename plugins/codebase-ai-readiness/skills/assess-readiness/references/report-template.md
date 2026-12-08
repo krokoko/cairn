@@ -28,12 +28,12 @@ Write `readiness-report.md` at the codebase root using this structure:
 | Typing strength | XX | ... |
 | Deterministic environment and deployment | XX | ... |
 | Architecture decisions | XX | ... |
-| Machine-readable intent | XX | Spec-first: REQ files [y/n], executable criteria [y/n], pure core [y/n], traceability gate [y/n]; cap rule applied [y/n]; requirement quality: constrained syntax [y/n], open questions N, unmeasurable terms N [file:line]; spec lifecycle [task-scoped / living / spec-as-source] ("n/a" for both without requirement files) |
+| Machine-readable intent | XX | Spec-first: REQ files [y/n; where they are when kept beside the code], executable criteria [y/n], requirement IDs cited by a test or scenario M of N [or "not checked"], pure core [y/n], traceability gate [y/n]; cap rule applied [y/n]; requirement quality: constrained syntax [y/n], open questions N, unmeasurable terms N [file:line]; spec lifecycle [task-scoped / living / spec-as-source] ("n/a" for both without requirement files) |
 | Progressive context disclosure | XX | ... |
 | Hidden state and magic | XX | ... |
 | Repository-scale reasoning | XX | ... |
 | Failure mode legibility | XX | ... |
-| Feedforward surfaces | XX | Instruction files: formats, lines and commits per always-loaded file, smells [file:line], cross-format conflicts, commands exercised [yes/no/not inspectable]; prohibitions: enforced N, unenforced N, advisory N (unenforced security rules named) |
+| Feedforward surfaces | XX | Instruction files: formats, lines and commits per always-loaded file, smells [file:line], cross-format conflicts, commands exercised [yes/no/not inspectable]; prohibitions: enforced N, unenforced N, advisory N (unenforced security rules named); prohibitions in project skills: enforced N, unenforced N, advisory N (unenforced security rules named; "n/a" without project skills) |
 | Compound engineering readiness | XX | ... |
 | Context engineering friendliness | XX | Source files under 300 lines: N%; over 500 lines: N; largest: path (N lines); ... |
 

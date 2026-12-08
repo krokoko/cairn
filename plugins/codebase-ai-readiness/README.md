@@ -50,6 +50,19 @@ Commit `readiness-report.md` by itself, as soon as it is written. `/generate-roa
 
 This plugin answers "where are we?"; the Software Verification plugin answers "what verification do we need?". When a `verification-report.md` exists, `/assess-readiness` reads its oracle findings and the rows of its Verification Effectiveness and Assurance table before recommending a level: a gating check on a Critical or High risk component that is unqualified or stale caps the level at L3; L5 is recommended only when that table rates the check that carries each critical component's strong oracle gating, and qualified or partially qualified; and the report's debt IDs (`VD-n`) are cited in blockers and roadmap. A report written before that section existed is read for oracles only: when the score maps to L4 or L5 the level is L4 at most and marked provisional, and qualification is listed as a blocker to confirm until `/assess-verification` is re-run. With no report the same holds until `/assess-verification` is run, and the level is also one below the score-mapped level unless property, contract or reference checks, or gating mutation testing, are found on critical modules. The two work well together but can be used independently.
 
+## Changes in 0.8.0
+
+No required heading or line changes. A `readiness-report.md` written by an earlier version meets two new checks of the report hook the next time it is written or edited: its score is the weighted sum of its fifteen row scores, and each row score is a whole number.
+
+- The skills no longer pre-approve shell commands (`allowed-tools: Read Glob Grep`). In Claude Code and GitHub Copilot, expect a permission prompt for a shell command your own settings do not allow, and for the write of the report. To run an assessment unattended, allow the commands in your settings or run it in a sandbox.
+- The report hook recomputes the score. It rejects a report whose score is not the weighted sum of the fifteen row scores, rounded to the nearest integer, a half up, and one whose row score is not a whole number (62.5). The finding gives the sum and lists the row scores it read.
+- Requirement checks read every requirement file (`REQ-*.md` anywhere, any `requirements/` directory, Kiro `requirements.md` and `bugfix.md`, `specs/*/spec.md`) and look for requirement IDs wherever tests live. Expect numbers where an earlier version printed nothing: EARS-shaped statements, open questions, unmeasurable terms, and how many requirement IDs a test or scenario cites.
+- Requirements kept beside the code (module or package documentation, a README beside the code) count as requirement files when the root README or an instruction file says where they are and what their IDs look like, and a test whose name or tag carries a requirement ID counts as an executable acceptance criterion beside a Gherkin/BDD scenario. Expect a higher Machine-readable intent score, and no spec-first cap, for a project that works this way.
+- Prohibitions written with emphasis (`Do **not** …`) or with a typographic apostrophe are found, so the three prohibition counts can be higher than before. Prohibitions kept in project skills are reported as a second set of counts, which changes no score.
+- Files are listed from git: ignored files and nested checkouts, such as agent worktrees under `.claude/worktrees/`, are no longer read, and a bypass flag in such a copy is no longer a blocker.
+- An exact-value oracle counts as strong only while its expectation is traced to a current requirement, and an oracle that a verification report records as `weak (agent-writable)` counts as weak wherever a rule reads the rating.
+- A list that a command cuts ends with its total, among them the files committed with a report when it is dated.
+
 ## Changes in 0.7.0
 
 No required heading or line changes: reports written by earlier versions need no migration. `readiness-roadmap.md` gains an optional **Source report** line.

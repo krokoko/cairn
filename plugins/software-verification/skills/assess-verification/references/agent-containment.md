@@ -18,8 +18,8 @@ first (it bounds damage, not correctness), an oracle second.
 
 | Boundary | Where to look | Strong signal |
 |----------|---------------|---------------|
-| OS sandbox | `.claude/settings.json`: `sandbox.enabled`, `sandbox.network.allowedDomains`, `sandbox.filesystem.denyRead`; `.codex/config.toml`: `sandbox_mode`, `sandbox_workspace_write.network_access`, or `default_permissions` with `[permissions.<name>]` profiles; `.cursor/sandbox.json` | Sandbox on, short network allowlist, `sandbox.allowUnsandboxedCommands` false; neither `sandbox_mode` nor `default_permissions` selects `danger-full-access` |
-| Container or microVM | `.devcontainer/`, egress or firewall script, image used by agent CI jobs | Disposable environment with an egress allowlist |
+| OS sandbox | `.claude/settings.json`: `sandbox.enabled`, `sandbox.network.allowedDomains`, `sandbox.filesystem.denyRead`, `sandbox.excludedCommands`, `sandbox.failIfUnavailable`; `.codex/config.toml`: `sandbox_mode`, `sandbox_workspace_write.network_access`, or `default_permissions` with `[permissions.<name>]` profiles; `.cursor/sandbox.json` | Sandbox on, short network allowlist, `sandbox.allowUnsandboxedCommands` false; neither `sandbox_mode` nor `default_permissions` selects `danger-full-access` |
+| Isolated runner (container or microVM) | `.devcontainer/`, egress or firewall script, image used by agent CI jobs | Disposable environment with an egress allowlist |
 | Permission rules | `permissions.deny` and `permissions.ask` in `.claude/settings.json`; `.cursor/cli.json`; `approval_policy` in `.codex/config.toml` and `prefix_rule(...)` entries in `.codex/rules/*.rules` | Deny rules (Codex: `decision = "forbidden"`) for secrets, destructive and bypass commands; no blanket allow |
 | Pre-tool hooks | `hooks.PreToolUse` in `.claude/settings.json`; `.cursor/hooks.json`; `.codex/hooks.json` or `[hooks]` in `.codex/config.toml`; plugin `hooks/hooks.json` | Hook denies the call (exit 2 or a deny decision) and fails closed (`"onFailure": "block"` in Claude Code, `"failClosed": true` in Cursor; Codex documents no fail-closed setting) |
 | Policy outside the model | `*.cedar` or `*.rego` evaluated on tool calls; agent gateway config | A policy engine decides; model output cannot override it |
@@ -32,7 +32,7 @@ User-level and managed settings are not in the working tree: mark them not inspe
 ```bash
 # agent workflows on events outsiders can trigger (add this repository's agents to the first pattern):
 # inspect actor gating, `permissions:` and secrets of each hit
-for f in .github/workflows/*.y*ml; do
+find .github/workflows -maxdepth 1 -name '*.y*ml' 2>/dev/null | while IFS= read -r f; do
   grep -qiE 'claude-code-action|codex-action|run-gemini-cli|claude -p|codex exec|cursor-agent|CURSOR_API_KEY' "$f" 2>/dev/null &&
     grep -HnE '(^|[[:space:],[])(issues|issue_comment|discussion|discussion_comment|pull_request_target|workflow_run)([[:space:]]*:|[],]|$)' "$f" |
       grep -vE ':[[:space:]]*(read|write|none)([[:space:]]|$)'
@@ -59,10 +59,14 @@ Flag prompts as **theater gates** when the human cannot realistically evaluate w
 
 | Level | State |
 |-------|-------|
-| 0 | Agent runs with the developer's full permissions, or permission checks are bypassed |
-| 1 | Per-action prompts, deny rules or pre-tool hooks only; no filesystem or network isolation |
-| 2 | Sandbox or disposable container isolating both filesystem and network; deny-by-default egress; scoped credentials |
+| 0 | No boundary: agent runs with the developer's credentials and open network, or permission checks are bypassed |
+| 1 | Permission prompts, deny rules or pre-tool hooks only; no filesystem or network isolation |
+| 2 | OS sandbox or isolated runner isolating both filesystem and network, deny-by-default network, scoped credentials |
 | 3 | Level 2 + tool-call policy outside the model, policy not editable by the agent, boundary tested (a known-bad action is denied) |
+
+Report the level the evidence supports after weakening signals: one that defeats the layer a level
+rests on (unsandboxed retry left on, shells or package managers excluded from the sandbox, wildcard
+egress) drops the level by one. Name the signal beside the level.
 
 ## Test the fence
 
@@ -85,6 +89,10 @@ With no such job, record "boundary unprobed" and rate the boundary level 2 at mo
 - A Claude Code `allowedDomains` list only pre-approves hosts: any other host prompts, or passes in
   `bypassPermissions` mode, unless `sandbox.network.strictAllowlist` or managed
   `allowManagedDomainsOnly` is set outside the repository. It is not deny-by-default egress on its own.
+- A package manager, `docker` or a shell listed in Claude Code's `sandbox.excludedCommands` runs outside
+  the sandbox with full access. With `sandbox.allowUnsandboxedCommands` left on, a blocked command can be
+  retried outside it; with `sandbox.failIfUnavailable` unset, commands run unsandboxed when the sandbox
+  cannot start.
 - A sandbox that wraps only shell commands leaves built-in file and web tools to the permission rules: check both.
 - Input and output filters screen content; they do not bound what a hijacked agent can do.
 - Sandboxes and policy engines can be escaped or misconfigured: containment is a cap, not a proof.

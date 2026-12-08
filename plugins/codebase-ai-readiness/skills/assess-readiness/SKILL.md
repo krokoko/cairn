@@ -6,7 +6,7 @@ description: |
   "autonomy maturity", "readiness score", "AI readiness assessment",
   "how ready is my codebase for AI agents"
   Optional argument: [path-to-codebase] (defaults to current directory)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Codebase AI Readiness Assessment
@@ -108,8 +108,8 @@ Load `references/spec-first-artifacts.md` for the spec-first checklist, scoring 
 - Contracts (pre/postconditions, invariants, assertions)
 - Property-based tests
 - Formal specifications and proofs (TLA+, Alloy, Dafny, Lean or Rocq projects, verifier annotations such as Kani harnesses)
-- Executable acceptance criteria (EARS-style requirements turned into Gherkin/BDD scenarios, or property tests linked to the criterion they check)
-- **Spec-first artifacts**: stable requirement IDs (`REQ-*.md`, `spec/requirements/`, or a spec-driven toolkit layout: `.kiro/specs/`, `specs/*/spec.md`, `openspec/specs/`), executable criterion per active requirement, pure core separated from IO/adapters, determinism ports where simulation applies
+- Executable acceptance criteria (EARS-style requirements turned into Gherkin/BDD scenarios, tests whose name or tag carries the requirement ID, or property tests linked to the criterion they check)
+- **Spec-first artifacts**: stable requirement IDs (`REQ-*.md`, `spec/requirements/`, a spec-driven toolkit layout such as `.kiro/specs/`, `specs/*/spec.md` or `openspec/specs/`, or requirements kept beside the code where the root README or an instruction file declares them), executable criterion per active requirement, pure core separated from IO/adapters, determinism ports where simulation applies
 - Requirement quality and lifecycle: criteria in a constrained syntax with no open questions; specs updated when the governed behavior changes — load `references/requirement-quality.md`
 - Requirement traceability — guards against intent drift. File-based signals (requirement dirs, tests tagging requirement IDs, a requirement-coverage report) are found with Glob/Grep; the PR→issue link signal lives in git history, so check it with `git log` (closing keywords like `Closes #123`, bare `#123`, or tracker keys). If git history is unavailable, mark the PR-link signal "not inspectable" rather than scoring it absent.
 - Regenerative readiness (components definable by specs/tests, rebuildable without loss)
@@ -184,7 +184,7 @@ Load `references/context-engineering.md` for detailed scoring signals.
 
 Load `references/scoring-rubric.md` for scoring criteria.
 
-Assign each category a score from 0-100:
+Assign each category a score from 0-100, a whole number:
 - 0-25: Absent or minimal
 - 26-50: Basic, inconsistent
 - 51-75: Good, mostly consistent
@@ -192,7 +192,9 @@ Assign each category a score from 0-100:
 
 ### Step 4: Calculate overall score
 
-Use the category weights from the scoring rubric to compute a weighted average (0-100).
+The overall score (0-100) is the weighted sum of the 15 category scores, rounded to the nearest
+integer, a half up: multiply each score by its weight in `references/scoring-rubric.md` and add the
+products. The Category Breakdown rows of the report carry the same 15 scores.
 
 ### Step 5: Determine autonomy level
 
@@ -284,6 +286,8 @@ file-write events, and it does not run in every client). Write the **Alignment n
 
 Then re-read the file and confirm: the seven H2 headings exactly as in the template, a
 `**Score: N/100**` line, a `**Level: L0-L5 …**` line, the `**Autonomy cap applied:**` and
-`**Containment:**` lines, all 15 category rows under their template names with a 0-100 score, and a
+`**Containment:**` lines, all 15 category rows under their template names with a 0-100 score, a
+score that is the weighted sum of those 15 row scores, rounded to the nearest integer, a half up
+(add them up again from the rows as written, with the weights of `references/scoring-rubric.md`), and a
 level that is above neither the level the score maps to nor a limit named on the cap line. Fix and
 rewrite if anything is missing or inconsistent.

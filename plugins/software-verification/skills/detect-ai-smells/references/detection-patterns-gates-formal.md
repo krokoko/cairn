@@ -52,8 +52,8 @@ grep -rn '(verified=' docs/requirements spec/requirements 2>/dev/null
 # Secret scanner config with neither rules nor inherited defaults (static check; recommend a known-secret canary in CI, do not plant one)
 test -f .gitleaks.toml && ! grep -qF '[[rules]]' .gitleaks.toml && ! grep -Eq 'useDefault[[:space:]]*=[[:space:]]*true' .gitleaks.toml && echo "vacuous: .gitleaks.toml"
 
-# Failure masks on CI steps (inspect each hit; a mask on a test, lint or scan step means the check is not a gate)
-grep -rnE 'continue-on-error: *true|allow_failure: *true|\|\| *true|--passWithNoTests|--soft-fail' .github/workflows .gitlab-ci.yml 2>/dev/null | head -40
+# Failure masks and test-skip flags on CI steps (inspect each hit; a mask on a test, lint or scan step, or a build that skips its tests, means the check is not a gate; first 40, then the total)
+grep -rnE 'continue-on-error: *true|allow_failure: *true|\|\| *true|--passWithNoTests|--soft-fail|-Dmaven\.test\.(failure\.ignore|skip)|-Dskip(Tests|ITs)|gradle.* -x test' .github/workflows .gitlab-ci.yml 2>/dev/null | awk 'NR<=40; END {print NR " lines in total"}'
 # Scanner steps run without a failing flag (inspect each hit)
 grep -rnE 'trivy (fs|image|config|repo)|semgrep scan|govulncheck -format' .github/workflows 2>/dev/null | grep -vE 'exit-code|--error'
 

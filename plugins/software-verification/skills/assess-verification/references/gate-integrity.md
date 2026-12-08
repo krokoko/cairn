@@ -27,7 +27,7 @@ expands to the checked-out branch, so a run from a feature branch or worktree re
 | Property | Present when | Where to look |
 |----------|--------------|---------------|
 | Binding | Required status checks protect the default branch | Rule `required_status_checks` from the probes above |
-| Binding: unmasked | No required step can pass whatever happened | No `continue-on-error: true`, `allow_failure: true`, `\|\| true`, `--passWithNoTests` or `--soft-fail` on test, lint or scan steps; no job-level `if:` on those jobs, and no `needs:` on a job that can fail without `always()` (a skipped job reports success) |
+| Binding: unmasked | No required step can pass whatever happened | No `continue-on-error: true`, `allow_failure: true`, `\|\| true`, `--passWithNoTests`, `--soft-fail` or `-Dmaven.test.failure.ignore` on test, lint or scan steps, and no build flag that skips the tests (`-DskipTests`, `-DskipITs`, `-Dmaven.test.skip`, Gradle `-x test`); no job-level `if:` on those jobs, and no `needs:` on a job that can fail without `always()` (a skipped job reports success) |
 | Current: strict base | A PR must be tested against the latest base | `strict_required_status_checks_policy: true` in the ruleset rule (classic protection: `required_status_checks.strict`) |
 | Current: merge queue | Each queued change is re-tested on top of those ahead of it | The `mergeQueue` probe returns a queue (or a ruleset rule `merge_queue`), plus `on: merge_group` in required workflows; GitLab merge trains (project setting); Mergify merge queue (`queue_rules` in `.mergify.yml`); Zuul dependent pipeline |
 | Repeatable: flakes surfaced | A pass-after-retry is reported as flaky, never as a plain pass | Flaky-test signals below |

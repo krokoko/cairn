@@ -19,7 +19,11 @@ jobs:
 
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
+          version: 2026.10.7 # without it the action installs the latest mise release
           cache: true
+
+      - name: Install zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh # the command tests run each shipped command in zsh too, the shell macOS gives an agent
 
       - name: Install tools
         run: mise install

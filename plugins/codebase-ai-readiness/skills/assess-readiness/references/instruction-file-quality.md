@@ -30,14 +30,15 @@ pruning, and agents tend to follow a stale instruction even when the code disagr
 Size and history are deterministic: report them as measured. The path check prints candidates: drop
 branch refs, MIME types, URL routes and `owner/repo` slugs, and confirm each remaining path before
 reporting it. The rest needs reading: cite file and line for each instance and mark it "candidate"
-when unsure.
+when unsure. Where git prints `fatal: not a git repository`, the block read no instruction file:
+record size, history and the path check as "not checked", and find the files by reading.
 
 ```bash
 # every instruction file in the tree, in any format listed in agent-surfaces.md (run the block as one command)
 ifiles() { git ls-files -co --exclude-standard "$@" -- AGENTS.md '*/AGENTS.md' CLAUDE.md '*/CLAUDE.md' GEMINI.md \
-  .cursorrules .github/copilot-instructions.md '.github/instructions/*' '.claude/rules/*' '.cursor/rules/*' '.kiro/steering/*'; }
+  .cursorrules .github/copilot-instructions.md '.github/instructions/*' '.claude/rules/*' '.cursor/rules/*' '.kiro/steering/*' ':!.claude/worktrees'; }
 # size and revision count per file
-ifiles | while IFS= read -r f; do
+ifiles -z | LC_ALL=C tr '\0' '\n' | while IFS= read -r f; do
   echo "$f lines=$(wc -l < "$f" | tr -d ' ') commits=$(git log --oneline --follow -- "$f" | wc -l | tr -d ' ')"
 done
 # rule files scoped by frontmatter: not always loaded, so they do not count for context bloat
@@ -45,11 +46,11 @@ done
   grep -rlE '^inclusion: *(fileMatch|manual|auto)' .kiro/steering
   grep -rLE '^applyTo: *.?\*\*(/\*)?.? *$' .github/instructions; } 2>/dev/null
 # paths named in backticks that no longer exist (candidates: checked from the root and from the file's directory)
-ifiles | while IFS= read -r f; do d=$(dirname "$f")
-  grep -oE '`[A-Za-z0-9_./-]+/[A-Za-z0-9_./-]*`' "$f" | tr -d '`' | sort -u |
+ifiles -z | LC_ALL=C tr '\0' '\n' | while IFS= read -r f; do d=$(dirname -- "$f")
+  grep -oE '`[A-Za-z0-9_./-]+/[A-Za-z0-9_./-]*`' -- "$f" | tr -d '`' | sort -u |
     while IFS= read -r p; do [ -e "$p" ] || [ -e "$d/$p" ] || echo "$f: missing $p"; done; done
 # style rules that a formatter or linter should own
-ifiles -z | xargs -0 grep -HnEi 'camelCase|PascalCase|snake_case|indent|line length|import order|semicolon' 2>/dev/null
+ifiles -z | xargs -0 grep -HnEi 'camelCase|PascalCase|snake_case|indent|line length|import order|semicolon' -- 2>/dev/null
 ```
 
 ## Scoring profiles

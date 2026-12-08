@@ -6,7 +6,7 @@ description: |
   "how is my testing", "verification strategy assessment",
   "what is my verification coverage", "audit my tests", "verification effectiveness", "do my checks work"
   Optional argument: [path-to-codebase] (defaults to current directory)
-allowed-tools: Read Bash Glob Grep
+allowed-tools: Read Glob Grep
 ---
 
 # Software Verification Assessment
@@ -22,7 +22,7 @@ status: **present** (artifact or config on disk), **live** (a CI job or hook run
 present but not live is a gap. Each group lists headline signals: load its reference for per-ecosystem signals and liveness evidence. The assessment is read-only apart from writing the report: run only commands that search or read (the `grep`, `find`, `git log`, `git diff`, `git ls-files` and `gh` commands the references give; with `gh`, GET requests and GraphQL queries only); do not run the project's build, tests, scanners or verifiers, and do not edit, stage, commit or push. One exception: the artifact read of `references/verification-effectiveness-signals.md` (Step 15) fetches a report artifact, within the limits stated there, to a temporary file outside the working tree, streams it through that reference's filter and removes the file in the same command; never unpack an artifact or fetch one outside those limits. Where a reference describes a boundary probe, a secret canary, a planted violation or a mutation of code or specs, look for a job that performs it; never perform it yourself. Report a credential by file and key name; never copy a token, password or connection string into the report.
 
 **Testing** (load `references/dynamic-testing-signals.md`):
-- Test files and config: `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.*`, `tests/`, `__tests__/`, `src/test/`; `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `vitest.config.*`
+- Test files and config: `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.*`, `test/`, `tests/`, `__tests__/`, `src/test/`; `jest.config.*`, `pytest.ini`, `pyproject.toml [tool.pytest]`, `vitest.config.*`
 - Property tests: imports of `hypothesis`, `fast-check`, `proptest`, `rapid`, `QuickCheck`; stateful (reference-model) use: `RuleBasedStateMachine`, `fc.commands`, `prop_state_machine!`, `StateMachineActions`
 - Fuzzing: `fuzz/fuzz_targets/` (cargo-fuzz), Go `func FuzzXxx(f *testing.F)` with `testdata/fuzz/`, libFuzzer (`-fsanitize=fuzzer`) or AFL++ (`afl-fuzz`) in build or CI config, `.clusterfuzzlite/`
 - Mutation testing and coverage gates: `mutmut`, `stryker.conf.*` / `stryker.config.*`, `cargo-mutants`, `pitest` plugin (is a break threshold set?); `codecov.yml` (project and `patch` status), `diff-cover` in CI
@@ -314,7 +314,7 @@ three RTM properties; do not invent your own scale.
 Search for these signals:
 
 - **Requirement anchors**: `docs/requirements/`, `docs/specs/`, `.kiro/specs/*/requirements.md`, `specs/*/spec.md`, `openspec/specs/`, EARS-style statements, structured issue templates
-- **Executable acceptance criteria**: Gherkin `.feature` files and BDD step definitions (Cucumber, Behave, godog, Reqnroll; SpecFlow packages are a legacy signal); property-based tests linked to the acceptance criterion they check
+- **Executable acceptance criteria**: Gherkin `.feature` files and BDD step definitions (Cucumber, Behave, godog, Reqnroll; SpecFlow packages are a legacy signal); tests whose name or tag carries the requirement ID; property-based tests linked to the acceptance criterion they check
 - **PR → issue links**: this lives in git history, not the working tree — use `git log` (e.g.
   `git log --oneline -50`) and, if available, `gh pr list`. A valid link is a closing keyword
   (`Closes #123`, `Fixes #123`), a bare `#123`/`Refs:`, or a tracker key (e.g. `PROJ-123`). Sample

@@ -85,4 +85,4 @@ path read outside that root, written relative to it (it begins with `../`).
 overall_score = sum(category_score[i] * weight[i]) for i in categories
 ```
 
-Round to nearest integer. Range: 0-100.
+Round to the nearest integer; a half rounds up (55.5 gives 56). Range: 0-100.

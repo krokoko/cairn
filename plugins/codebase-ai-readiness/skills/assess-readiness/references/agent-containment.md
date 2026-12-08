@@ -20,9 +20,9 @@ on its own, but unattended operation (L4+) without it is unbounded risk. Score i
 | Boundary stated and tested | The agent is told the boundary, and the boundary is exercised | Instruction file names allowed paths and hosts and what to do when blocked; a script or CI job attempts a denied read and a denied egress and expects failure |
 
 ```bash
-# flags and modes that switch containment off
+# flags and modes that switch containment off (agent worktrees kept under .claude/worktrees are copies of the repository: left out)
 grep -rnE -e '--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo|bypassPermissions|danger-full-access|insecure_none' \
-  .github .gitlab-ci.yml Makefile justfile mise.toml package.json scripts docs AGENTS.md CLAUDE.md .claude .codex .cursor .devcontainer 2>/dev/null
+  .github .gitlab-ci.yml Makefile justfile mise.toml package.json scripts docs AGENTS.md CLAUDE.md .claude .codex .cursor .devcontainer 2>/dev/null | grep -v '^\.claude/worktrees/'
 ```
 
 `"defaultMode": "bypassPermissions"` in `.claude/settings.json` or `.claude/settings.local.json` is
@@ -54,7 +54,8 @@ the working tree shows nothing, record "not inspectable" and ask — do not scor
 
 An instruction file is context, not configuration. A "never" written in prose is interpreted by
 the model; a permission rule, sandbox setting, hook or required check applies whatever the model
-decides. Sort every prohibition in the instruction files into one of three kinds:
+decides. Sort every prohibition in the instruction files and in the project skills into one of
+three kinds:
 
 | Kind | Example | Where the control must live |
 |------|---------|-----------------------------|
@@ -63,10 +64,22 @@ decides. Sort every prohibition in the instruction files into one of three kinds
 | Judgment | "Do not log customer data" | Review rubric; report it as advisory — nothing enforces it |
 
 1. Extract prohibitions from every instruction file, in any format listed in `agent-surfaces.md`:
-   `git ls-files -co --exclude-standard -z -- AGENTS.md '*/AGENTS.md' CLAUDE.md '*/CLAUDE.md' GEMINI.md .cursorrules .github/copilot-instructions.md '.github/instructions/*' '.claude/rules/*' '.cursor/rules/*' '.kiro/steering/*' | xargs -0 grep -HnEi "never|do not|don't|must not|forbid|prohibit" 2>/dev/null`
+   `git ls-files -co --exclude-standard -z -- AGENTS.md '*/AGENTS.md' CLAUDE.md '*/CLAUDE.md' GEMINI.md .cursorrules .github/copilot-instructions.md '.github/instructions/*' '.claude/rules/*' '.cursor/rules/*' '.kiro/steering/*' ':!.claude/worktrees' | xargs -0 grep -HnEi "never|(do|must)[*_]* +[*_]*not|don('|’)t|forbid|prohibit" -- 2>/dev/null | awk '{print} END {print NR " lines in total"}'`
+   Then from the project skills, with the same search over the Markdown files of the skill
+   directories in `agent-surfaces.md`:
+   `git ls-files -co --exclude-standard -z -- '.claude/skills/*.md' '.agents/skills/*.md' '.cursor/skills/*.md' '.github/skills/*.md' '.kiro/skills/*.md' | xargs -0 grep -HnEi "never|(do|must)[*_]* +[*_]*not|don('|’)t|forbid|prohibit" -- 2>/dev/null | awk '{print} END {print NR " lines in total"}'`
+   Leave out a skill installed or copied from a third party (a lock file, its frontmatter or the
+   commit that added it names the source); those are reviewed like dependencies under
+   `compound-engineering.md`. A skill with no recorded source counts as the project's.
+   Each search ends with the number of lines it printed (a set of large skills prints hundreds):
+   where the client shows fewer, read the rest before counting. Where git prints
+   `fatal: not a git repository`, neither search read a file: record both sets of counts as
+   "not checked", never as 0 or "n/a".
 2. Find the control for each: agent settings, hook configs, linter rules, CI jobs, CODEOWNERS and rulesets.
 3. Report three counts in the Feedforward surfaces notes — enforced; matchable or checkable but
-   unenforced; advisory — and name every unenforced security rule. A dependency rule written in
+   unenforced; advisory — once for the instruction files and once for the project skills, and name
+   every unenforced security rule. Decide the band lines of `feedforward-surfaces.md` on the
+   instruction files; report the skill counts without scoring them. A dependency rule written in
    prose must hold today: before crediting it, confirm that a required CI job runs the boundary
    check, or grep the imports yourself. Do not run the project's own tooling.
 

@@ -39,11 +39,11 @@ Load `maintainability-gate-signals.md` for per-ecosystem boundary, budget, dead-
 
 **Detection patterns:**
 ```bash
-# Size the exposure when no gate exists (this skill assesses gates, not files): cite counts, never paste matches; `src/` stands for the source root
-grep -rnE '[^a-zA-Z_][0-9]{2,}' src/ --include='*.ts' --include='*.py' --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
-grep -rnE ':(3000|5432|6379|8080|8443|27017)' src/ | head -20
-grep -rnE 'https?://[a-z]' src/ --include='*.ts' --include='*.py' --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
-grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | head -20
+# Size the exposure when no gate exists (this skill assesses gates, not files): cite the counts per file (ten files with most, each list under its `--` line), never paste matches; `src/` stands for the source root. The first and third commands read `*.ts` and `*.py` files only: for another language record those two counts as "not checked", never as zero
+echo '-- numbers of two digits or more (*.ts and *.py files)'; grep -rnE '[^a-zA-Z_][0-9]{2,}' src/ --include='*.ts' --include='*.py' --exclude-dir=test --exclude-dir=tests --exclude-dir=__tests__ | cut -d: -f1 | grep -vE '(^|/)test_[^/]*$|[._](test|spec)\.[^/]*$' | sort | uniq -c | sort -rn | head -10
+echo '-- well-known ports'; grep -rnE ':(3000|5432|6379|8080|8443|27017)' src/ | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+echo '-- URLs (*.ts and *.py files)'; grep -rnE 'https?://[a-z]' src/ --include='*.ts' --include='*.py' --exclude-dir=test --exclude-dir=tests --exclude-dir=__tests__ | cut -d: -f1 | grep -vE '(^|/)test_[^/]*$|[._](test|spec)\.[^/]*$' | sort | uniq -c | sort -rn | head -10
+echo '-- timeouts and retries'; grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
 ```
 
 ## AI008: Implicit Drift
@@ -61,11 +61,11 @@ grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | head -20
 
 **Pinning principle:** A real pin resolves to the same bytes over time. Check the pin, an update mechanism (Dependabot, Renovate, scheduled CI) AND a release-age cooldown on that update path.
 
-**Detection patterns:**
+**Detection patterns:** the two `git ls-files` commands read the Dockerfiles and requirements files git lists (tracked files, and untracked ones that are not ignored). Where git prints `fatal: not a git repository`, they read no file: record both checks as "not checked", never as "none found".
 ```bash
-grep -n 'FROM.*:latest\|FROM [^:]*$' Dockerfile*
+git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '(^|/)Dockerfile[^/]*$' | grep -vE '(^|/)(node_modules|vendor|\.claude/worktrees)/' | tr '\n' '\0' | xargs -0 -r grep -Hn 'FROM.*:latest\|FROM [^:]*$' --
 grep -n '"\^[0-9]\|"~[0-9]\|"\*"\|">=\|">[0-9]' package.json
-grep -nvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$' requirements*.txt
+git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '(^|/)requirements[^/]*\.txt$' | grep -vE '(^|/)(node_modules|vendor|\.claude/worktrees)/' | tr '\n' '\0' | xargs -0 -r grep -HnvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$' --
 grep -rn 'uses:.*@v[0-9]\|uses:.*@main\|uses:.*@master' .github/; ls .github/workflows/actions.lock 2>/dev/null
 # model ids to triage by vendor: OpenAI undated ids alias dated snapshots; Claude ids before the 4.6
 # generation need a date (-YYYYMMDD, @YYYYMMDD on Vertex, -YYYYMMDD-v1:0 on Bedrock), later dateless ids
@@ -80,7 +80,7 @@ grep -rnoiE '(gpt-|claude-|gemini-)[a-z0-9.@-]+' src/ | grep -vE -- '[-@][0-9]{8
 | Branch coverage (not just line) | `coverage.py --branch`, `c8`, JaCoCo branch | Error branches with no covering test |
 | Patch (changed-line) coverage | `diff-cover --fail-under`, Codecov `patch` status | Added lines no test executes (typically the new error branches) while the project total stays green |
 | Mutation testing | `stryker`, `mutmut`, `cargo-mutants` | Error/edge logic that no test pins down |
-| Error-path test presence | Custom lint / review heuristic; diff-coverage report filtered to added `raise`/`throw`/`except`/`catch` lines | Test files with no `assertRaises`/`expect().toThrow`/`pytest.raises`; new error handling that no test reaches |
+| Error-path test presence | Custom lint / review heuristic; diff-coverage report filtered to added `raise`/`throw`/`except`/`catch` lines | Test files with no error-path assertion (`assertRaises`/`expect().toThrow`/`pytest.raises`, JUnit `assertThrows`, a Go test that fails when `err == nil`); new error handling that no test reaches |
 | Boundary/property tests | `hypothesis`, `fast-check` | Untested empty/null/boundary inputs |
 | Case-design evidence | Parametrized or table-driven tests (`pytest.mark.parametrize`, `test.each`, `@ParameterizedTest`, `rstest`) | Modules with one example per function and no boundary, rule or invalid-transition rows |
 | Fault injection in tests | Toxiproxy, fail points (`failpoint`, `gofail`, `fail-rs`), Polly chaos strategies, Chaos Monkey for Spring Boot | Timeout, connection-reset and dependency-failure paths that no test makes happen |
@@ -98,12 +98,12 @@ pairs of parameter values when the full product is too large (techniques and too
 
 **Detection patterns:**
 ```bash
-# test files with no error-path assertion (Python, JS/TS, Ruby; wherever the tests live; first 20)
-git ls-files | grep -E '(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*_spec\.rb|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertRaises|pytest\.raises|toThrow|rejects|expect.*[Ee]rror|should.*raise' 2>/dev/null | head -20
-# source error branches per file, to cross-check against the coverage report (ten files with most)
-grep -rnE 'raise |throw |return null|return \[\]|except|catch' src/ --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
-# added error-handling lines on a feature branch, to cross-check against the diff-coverage report (prints nothing on the default branch)
-git diff "$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"... -U0 2>/dev/null | grep -E '^\+.*\b(raise|throw|except|catch)\b' | head -40
+# test files with no error-path assertion (Python, JS/TS, Ruby; Java, Kotlin, Go and other languages: `detection-patterns-agent-tests.md`; wherever the tests live; first 20, then the total)
+git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*_spec\.rb|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | grep -vE '(^|/)(node_modules|vendor|\.claude/worktrees)/' | tr '\n' '\0' | xargs -0 -r grep -HcE 'assertRaises|pytest\.raises|toThrow|rejects|expect.*[Ee]rror|should.*raise' -- 2>/dev/null | awk '/:0$/ && ++n <= 20 { sub(/:0$/, ""); print } END {print n + 0 " files in total, of " NR " read"}'
+# source error branches per file, test files left out, to cross-check against the coverage report (ten files with most; `src/` stands for the source root; the pattern holds the forms of Python, JS/TS, Java, Kotlin and C#: for Go, Rust and other languages the count is "not checked")
+grep -rnE 'raise |throw |return null|return \[\]|except|catch' src/ --exclude-dir=test --exclude-dir=tests --exclude-dir=__tests__ | cut -d: -f1 | grep -vE '(^|/)test_[^/]*$|[._](test|spec)\.[^/]*$|((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | sort | uniq -c | sort -rn | head -10
+# added error-handling lines on a feature branch, to cross-check against the diff-coverage report (first 40, then the total; the total is 0 on the default branch, when the base branch is not known, and in a shallow clone that lacks the merge base: there it is "not checked")
+git diff "$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"... -U0 2>/dev/null | grep -E '^\+.*\b(raise|throw|except|catch)\b' | grep -v '^+++ ' | awk 'NR<=40; END {print NR " lines in total"}'
 ```
 
 ## AI010: Vacuous Tests
@@ -124,10 +124,10 @@ success path).
 
 **Detection patterns:**
 ```bash
-# JS/TS test files with no assertion call (first 20)
-git ls-files | grep -E '\.(test|spec)\.[cm]?[jt]sx?$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | tr '\n' '\0' | xargs -0 -r grep -LE 'expect\(|assert|should\b' 2>/dev/null | head -20
-# Python test files with no assert statement (first 20)
-git ls-files | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assert |assertRaises|assertEqual|pytest\.raises' 2>/dev/null | head -20
+# JS/TS test files with no assertion call (first 20, then the total; Java, Kotlin, Go and other languages: `detection-patterns-agent-tests.md`)
+git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '\.(test|spec)\.[cm]?[jt]sx?$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | grep -vE '(^|/)(node_modules|vendor|\.claude/worktrees)/' | tr '\n' '\0' | xargs -0 -r grep -HcE 'expect\(|assert|should\b' -- 2>/dev/null | awk '/:0$/ && ++n <= 20 { sub(/:0$/, ""); print } END {print n + 0 " files in total, of " NR " read"}'
+# Python test files with no assert statement (first 20, then the total)
+git ls-files -z -co --exclude-standard | LC_ALL=C tr '\0' '\n' | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' | grep -vE '(^|/)(node_modules|vendor|\.claude/worktrees)/' | tr '\n' '\0' | xargs -0 -r grep -HcE 'assert |assertRaises|assertEqual|pytest\.raises' -- 2>/dev/null | awk '/:0$/ && ++n <= 20 { sub(/:0$/, ""); print } END {print n + 0 " files in total, of " NR " read"}'
 ```
 
 Load `detection-patterns-gates-formal.md` for AI011 (vacuous formal specs).
