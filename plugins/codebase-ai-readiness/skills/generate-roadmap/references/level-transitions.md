@@ -32,6 +32,10 @@ transition.
 - Linting or formatting enforced in CI
 - Agent changes arrive as reviewable pull requests (a PR template or a protected default branch exists)
 
+The assessment enforces the first two together: where it can read that no CI job runs the test
+suite before merge, the level is capped at L1 (Missing basics in
+`../../assess-readiness/references/autonomy-levels.md`).
+
 **Gating categories:** CI reliability, Testable boundaries
 
 ## L2 to L3: Reviewed -> Bounded iteration

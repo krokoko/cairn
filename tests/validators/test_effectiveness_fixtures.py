@@ -589,6 +589,42 @@ def test_consumers_share_the_contract() -> None:
         assert any(row[0] == name for row in rows), f"L5 prerequisite row the run-record rule names: {name!r}"
     record = "needs a record that each ran, not only its configuration: plan the first run or drill and keep its record where the assessment can read it"
     assert record in transitions, "level-transitions.md: L5 needs a record, kept where the assessment can read it"
+    # Missing basics: no level above L1 without a CI job that runs the test suite before merge. The rule caps only
+    # on what can be read, and each of its three cases is pinned by the words that decide it; what cannot be read
+    # is a blocker to confirm, written with no limit so that the hook reads no cap. The step that applies the rule,
+    # the report template and the minimum requirements it enforces say the same thing.
+    basics = next((row for _, header, rows in tables(AUTONOMY) if header[:1] == ["Rule"] for row in rows if row[0] == "Missing basics"), None)
+    assert basics, "autonomy-levels.md: the Missing basics rule"
+    basics_clauses = (
+        "No CI job runs the test suite before merge. Cap only on what can be read:",
+        "(a) the repository has no tests, or its CI configuration has no step that runs them;",
+        "(b) nothing runs that step before merge, by a declared trigger or the CI tool's default "
+        "(pull requests, merge requests, a merge queue, pushes to branches other than the default one);",
+        "(c) the repository holds no CI configuration and its merged pull requests, if it has any, carry no check of a CI system "
+        "(`gh pr list --state merged --limit 5 --json number,statusCheckRollup`; a deployment preview, a CLA or a scanner check is not one) "
+        "(CI reliability, Testable boundaries).",
+        'The rest is "not inspectable": no cap, a blocker to confirm, written on the cap line as "Missing basics to confirm" with no limit.',
+        "That is a part of CI kept elsewhere (a trigger set on the CI server, as with a `Jenkinsfile` that declares none for branches or pull requests;",
+        "the steps of a job that calls a workflow or includes a template from another repository;",
+        "the job behind a check of a CI system that the merged pull requests carry and no configuration in the repository produces: "
+        "read them before capping on a step or trigger that its configuration lacks) and,",
+        "with no CI configuration, pull requests that cannot be read",
+    )
+    for clause in basics_clauses:
+        assert clause in basics[1], f"Missing basics: {clause!r}"
+    assert basics[1:] == [" ".join(basics_clauses), "At most L1"], f"Missing basics: the cell holds these clauses and nothing else (an added case or exception changes the cap): {basics[1:]!r}"
+    applies = "- No CI job runs the test suite before merge (Missing basics, which caps only on what can be read): at most **L1**."
+    assert applies in fold(AUTONOMY.parents[1] / "SKILL.md"), "Step 5 applies Missing basics"
+    assert '"Missing basics to confirm: CI is kept outside the repository"' in fold(AUTONOMY.parent / "report-template.md"), "the template words the no-cap case"
+    for requirement in (
+        "**Minimum requirements:** - CI pipeline exists and runs on PRs - Test suite exists with at least basic coverage -",
+        "The assessment enforces the first two together: where it can read that no CI job runs the test suite before merge, "
+        "the level is capped at L1 (Missing basics in `../../assess-readiness/references/autonomy-levels.md`).",
+    ):
+        assert requirement in transitions.partition("## L1 to L2")[2].partition("## L2 to L3")[0], f"level-transitions.md, L1 to L2: {requirement!r}"
+    ci_config = next((row for _, header, rows in tables(AUTONOMY.parent / "category-definitions.md") if header[:1] == ["Signal"] for row in rows if row[0] == "CI config exists"), None)
+    assert ci_config, "category-definitions.md: the CI config exists row"
+    assert "or the file of another CI system" in ci_config[1], "a CI system the row does not name is not read as no CI"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:

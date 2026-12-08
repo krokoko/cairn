@@ -36,7 +36,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 ### CI reliability
 | Signal | Where to check |
 |--------|----------------|
-| CI config exists | `.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/` |
+| CI config exists | `.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/`, or the file of another CI system (`azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.buildkite/`) |
 | Multiple checks + coverage | Count jobs/steps; `codecov.yml`, coverage threshold in test config |
 | Required checks block merge | `gh api repos/{owner}/{repo}/rules/branches/<default>` (rulesets), then `gh api repos/{owner}/{repo}/branches/<default>` (classic protection), with `<default>` from `gh api repos/{owner}/{repo} --jq .default_branch` (do not pass `{branch}`: `gh` expands it to the checked-out branch); "not inspectable" without access — never "absent" |
 | Flakiness handling | Runner or job retries (`--reruns`, `jest.retryTimes`, `retries` in Playwright or nextest config, CI `retry:`), `flaky` markers, timeout overrides. Retries that hide flakes count against reliability; flake reporting plus a tracked quarantine list counts for it |

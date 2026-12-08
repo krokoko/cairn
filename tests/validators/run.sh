@@ -264,6 +264,18 @@ out=$(run_validator "$READINESS" "readiness-report.md" "${top/\*\*Autonomy cap a
 expect "readiness-report: L5 beside 'Provisional' fails" "$out" "Level L5 is above L4, the limit named on the Autonomy cap applied line"
 out=$(run_validator "$READINESS" "readiness-report.md" "${both/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Provisional: qualification of critical checks to confirm}")
 expect "readiness-report: L4 beside 'Provisional' validates" "$out" "validated successfully"
+# The Missing basics rule caps at L1, below every score band from 36 up
+basics="**Autonomy cap applied:** Capped at L1: no CI job runs the test suite before merge"
+rel="${READINESS_REPORT_OK/50\/100/60/100}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/$basics}")
+expect "readiness-report: L2 beside the Missing basics cap fails" "$out" "Level L2 is above L1, the limit named on the Autonomy cap applied line"
+low="${rel/L2 — Reviewed/L1 — Assisted}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${low/\*\*Autonomy cap applied:\*\* none/$basics}")
+expect "readiness-report: L1 beside the Missing basics cap validates" "$out" "validated successfully"
+# What the rule cannot read is a blocker to confirm: the wording the rule gives names no limit
+rel="${rel/L2 — Reviewed/L3 — Bounded iteration}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Missing basics to confirm: CI is kept outside the repository}")
+expect "readiness-report: 'Missing basics to confirm' is no cap" "$out" "validated successfully"
 # GREP_OPTIONS in the user's environment must not corrupt the numbers the hook reads (BSD grep honours it)
 out=$(GREP_OPTIONS='--color=always' run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/$named}" 2>/dev/null)
 expect "readiness-report: GREP_OPTIONS does not turn the cross-check off" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"

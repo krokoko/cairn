@@ -200,6 +200,7 @@ Load `references/autonomy-levels.md` and map the overall score to L0-L5. Then ap
 **Caps and prerequisites** table and name each one that fired in the report. Rules do not stack:
 recommend the lowest level any one rule allows.
 
+- No CI job runs the test suite before merge (Missing basics, which caps only on what can be read): at most **L1**.
 - **2.8 Machine-readable intent** below 51, or spec-first artifacts absent (no requirement files and
   no executable acceptance criteria per `references/spec-first-artifacts.md`): at most **L3**.
 - **2.3 Testable boundaries** below 51: at most **L3**.
