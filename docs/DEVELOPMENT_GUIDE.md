@@ -16,6 +16,8 @@ Install tools:
 mise install
 ```
 
+`mise.toml` gives every tool an exact version, and the CI workflow names the mise release it installs. To update a tool, change its version there and run `mise run build`.
+
 ## Repository tooling
 
 | Task | Command | What it checks |
