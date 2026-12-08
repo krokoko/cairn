@@ -103,7 +103,7 @@ Load `l2-to-l3-hinge.md` for the paired codebase + repo-enabler checklist.
 At L5 humans leave the code-review loop entirely, so the safety net is the oracle, not a reviewer.
 Treat these as pass/fail gates, not scored categories:
 
-- [ ] Codified, **executable** specifications for all critical behavior (not prose — runnable: BDD/Gherkin, contracts, schemas)
+- [ ] Codified, **executable** specifications for all critical behavior (not prose — runnable: BDD/Gherkin or tests whose name or tag carries the requirement ID, contracts, schemas)
 - [ ] A **strong oracle on every critical path** (machine-checkable and deterministic — see the verification plugin's oracle analysis; weak/brittle oracles do not count, and neither does a check with a material qualification gap; the verification report must rate the check that carries each critical component's strong oracle gating, and qualified or partially qualified)
 - [ ] A **reliable simulation/staging environment** that mirrors production closely enough to trust pre-merge validation
 - [ ] Telemetry rich enough to detect **silent failures** — wrong-but-not-crashing behavior — not just exceptions and downtime

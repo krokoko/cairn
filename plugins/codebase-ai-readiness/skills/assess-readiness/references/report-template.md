@@ -28,7 +28,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 | Typing strength | XX | ... |
 | Deterministic environment and deployment | XX | ... |
 | Architecture decisions | XX | ... |
-| Machine-readable intent | XX | Spec-first: REQ files [y/n], executable criteria [y/n], pure core [y/n], traceability gate [y/n]; cap rule applied [y/n]; requirement quality: constrained syntax [y/n], open questions N, unmeasurable terms N [file:line]; spec lifecycle [task-scoped / living / spec-as-source] ("n/a" for both without requirement files) |
+| Machine-readable intent | XX | Spec-first: REQ files [y/n; where they are when kept beside the code], executable criteria [y/n], requirement IDs cited by a test or scenario M of N, pure core [y/n], traceability gate [y/n]; cap rule applied [y/n]; requirement quality: constrained syntax [y/n], open questions N, unmeasurable terms N [file:line]; spec lifecycle [task-scoped / living / spec-as-source] ("n/a" for both without requirement files) |
 | Progressive context disclosure | XX | ... |
 | Hidden state and magic | XX | ... |
 | Repository-scale reasoning | XX | ... |
