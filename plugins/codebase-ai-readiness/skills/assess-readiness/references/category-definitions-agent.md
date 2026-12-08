@@ -11,6 +11,7 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 | Agent-targeted remediation | Lint/CI errors include fix instructions, not just failure names |
 | Structured logging | Structured (JSON or key-value) logger config, log levels, correlation IDs — not bare `print` |
 | Machine-readable check output | JUnit XML reporter flags (`--junitxml`, `jest-junit`), a SARIF upload step, `lcov.info` or `coverage.xml` artifacts stored per run |
+| Alerting and runbooks | For a deployed service (a workflow or IaC deploys this code to an environment; say in Notes that the codebase was read as a deployed service): alert rules versioned in the repository (Prometheus rule files, alarm or monitor resources in IaC), and runbooks in `docs/runbooks/` or linked from the README or the instruction file. N/A for libraries and CLIs. Alert rules often live in a hosted tool: with none in the working tree record "not inspectable", never absent; the runbooks are judged on their own, absent when none is in the repository or linked from it |
 
 ### Feedforward surfaces
 
@@ -18,7 +19,7 @@ Continues `category-definitions.md`. Agent workflow and failure-legibility categ
 |--------|----------------|
 | Instruction files with project rules | All formats in `agent-surfaces.md` — verified commands, non-inferable rules, smells found; score with `instruction-file-quality.md`, never by rule count |
 | Strict type checking | Strict mode as defined under "Typing strength" in `category-definitions.md` — escape hatch count |
-| Module boundary enforcement | eslint-plugin-boundaries, dependency-cruiser, Nx module boundaries, Import Linter, Tach, ArchUnit, ArchUnitNET, go-arch-lint, structural tests (madge finds cycles, deptry unused packages; neither enforces layers) |
+| Module boundary enforcement | `eslint-plugin-boundaries` or `@nx/enforce-module-boundaries` in ESLint config, dependency-cruiser (`.dependency-cruiser.*`), Import Linter (`.importlinter`), Tach (`tach.toml`), ArchUnit, ArchUnitNET, go-arch-lint (`.go-arch-lint.yml`), structural tests (madge finds cycles, deptry unused packages; neither enforces layers) |
 | Pre-commit hooks per-file | `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml` — what they run |
 | Non-bypassable hooks | Agent config denies `git commit --no-verify` etc. (the server-side required checks are scored under CI reliability) |
 | Agent containment policy | Sandbox, deny rules or deny-capable pre-tool hooks; isolated runner (`.devcontainer/` + egress firewall) — level 0-3 per `agent-containment.md` |

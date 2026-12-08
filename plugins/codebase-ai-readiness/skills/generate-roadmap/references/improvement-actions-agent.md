@@ -53,7 +53,7 @@ Continues `improvement-actions.md`. Actions for failure mode legibility, feedfor
 | Set a PR size budget for agent changes and warn in CI | Small | +5-10 | Large generated diffs are harder to review and merge less often; decompose instead |
 | Add an issue form with required acceptance criteria and validation steps for delegated tasks | Small | +5-10 | Many rejected agent changes trace to approach, requirement or CI problems a task description can prevent |
 | Document agent review checklist in CONTRIBUTING or the instruction file | Small | +10-15 | Reduces iteration cycles |
-| Document ops runbook links or add `docs/runbooks/` | Medium | +5-10 | Ops legibility for agent-assisted triage; L2→L3 enabler |
+| Document ops runbook links or add `docs/runbooks/` | Medium | +5-10 | Ops legibility for agent-assisted triage, scored under Failure mode legibility; link them from the README or the instruction file; L2→L3 enabler |
 | After each major agent correction, add one rule or regression test | Small | +15-25 | Closes feedback flywheel |
 | Set a first-pass acceptance target per task type, relative to the repository's human baseline | Small | — | Governance for L4 transition; a flat percentage ignores task mix |
 

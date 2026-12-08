@@ -655,6 +655,68 @@ def test_consumers_share_the_contract() -> None:
         assert phrase in transitions, f"level-transitions.md, what the minimum requirements are: {phrase!r}"
     template = fold(AR / "skills" / "generate-roadmap" / "references" / "roadmap-template.md")
     assert "the minimum requirement, cap or prerequisite it closes" in template, "a roadmap action names what it closes"
+    # The signal rows of both category tables, by name.
+    signals = {
+        row[0]: row[1]
+        for name in ("category-definitions.md", "category-definitions-agent.md")
+        for _, header, rows in tables(AUTONOMY.parent / name)
+        if header[:1] == ["Signal"]
+        for row in rows
+    }
+    # Each signal the roadmap has an action for is a signal the assessment reads.
+    actions = "".join(fold(AR / "skills" / "generate-roadmap" / "references" / name) for name in ("improvement-actions.md", "improvement-actions-agent.md"))
+    for signal, action in (
+        ("Documentation freshness", "| Fix or remove commands and paths in the docs that no longer exist |"),
+        ("Measured feedback time", "| Bring the pull-request test workflow under 10 minutes |"),
+        ("Dependencies pinned", "| Commit the lockfile and install from it in CI |"),
+        ("Alerting and runbooks", "| Document ops runbook links or add `docs/runbooks/` |"),
+    ):
+        assert signal in signals and action in actions, f"signal and roadmap action: {signal!r}, {action!r}"
+    # Each new or changed signal is pinned by the words that decide it. A run's `updatedAt` moves long after the
+    # run ended, so the run time is read from the jobs; alert rules kept in a hosted tool are not read as absent,
+    # in this plugin as in the verification plugin, and the runbooks are still judged.
+    for signal, clauses in {
+        "Documentation freshness": (
+            "Commands and paths named in the README, CONTRIBUTING and the `docs/` pages the README links still exist.",
+            "Paths: relative link targets and backticked paths (the path check of `instruction-file-quality.md` run on those files prints candidates "
+            "only for backticked paths that contain a `/`; find link targets and file names without one, "
+            "such as `Makefile` or `.env.example`, by reading the docs).",
+            "Commands: the manifest, Makefile or task file.",
+            "Count only what the doc presents as existing in this repository: not a placeholder, a build output, a path in the reader's own project "
+            "or one the reader is told to create, nor a path relative to a subfolder the doc describes.",
+            "A doc that names a missing command or path counts against the category; instruction files are checked under Feedforward surfaces",
+        ),
+        "Measured feedback time": (
+            "Median wall-clock time of the last 5 successful runs of each workflow that runs tests before merge (the slowest decides)",
+            "`gh run list --workflow <name> --event pull_request --status success --limit 5 --json databaseId`",
+            '(`--event push` where branch pushes trigger it; no such run: "not inspectable")',
+            "`gh run view <id> --json startedAt,jobs`",
+            "take the time from the run's `startedAt` to the latest `completedAt` among its jobs (not the run's `updatedAt`",
+            'Under 10 minutes counts for reliability; "not inspectable" without access — never "absent"',
+        ),
+        "Dependencies pinned": (
+            "Committed lockfile (",
+            "or the ecosystem's equivalent; a `requirements.txt` only when compiled or frozen (pip-compile, `uv pip compile`, `pip freeze`), with `==` on every requirement)",
+            "and a CI install from it that cannot change it (`npm ci`, `uv sync --locked`, `cargo build --locked`, Yarn 1 `--frozen-lockfile`; "
+            "pnpm and current Yarn refuse in CI by default, Go always)",
+            "N/A with no package dependencies, or where the tool has no lockfile (Maven)",
+        ),
+        "Alerting and runbooks": (
+            "For a deployed service (a workflow or IaC deploys this code to an environment; say in Notes that the codebase was read as a deployed service)",
+            "alert rules versioned in the repository (Prometheus rule files, alarm or monitor resources in IaC), "
+            "and runbooks in `docs/runbooks/` or linked from the README or the instruction file. N/A for libraries and CLIs.",
+            'with none in the working tree record "not inspectable", never absent; '
+            "the runbooks are judged on their own, absent when none is in the repository or linked from it",
+        ),
+        "Maintainability budgets": (
+            "Counts in full only when a complexity or dead-code check can fail the build; a size limit or a duplication threshold alone counts in part",
+        ),
+    }.items():
+        for clause in clauses:
+            assert clause in signals[signal], f"{signal}: {clause!r}"
+    assert 'if none are in the working tree, record "not inspectable", never absent' in fold(REFS / "operational-signals.md"), "the verification plugin's rule"
+    triage = 'and a type, area or priority label on most open issues (`gh issue list --state open --limit 30 --json number,labels`; "not inspectable" without access, N/A with no open issue)'
+    assert triage in fold(AUTONOMY.parent / "collaboration-metrics.md"), "triage labels are read from the open issues"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:

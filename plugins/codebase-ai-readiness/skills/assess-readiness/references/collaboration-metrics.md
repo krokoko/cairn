@@ -23,7 +23,7 @@ work is improving over time—not only whether the repo is technically checkable
 | Accountable human owner | PR template or policy names the person answerable for an agent-authored change |
 | Bounded change size | Documented PR size limit, or a size check or warning in CI; PR size distribution (`gh pr list --json additions,deletions,changedFiles`) |
 | Issue forms for delegated tasks | `.github/ISSUE_TEMPLATE/` YAML forms with required fields for the problem, the acceptance criteria and how to validate (commands or tests to run) |
-| Triage before delegation | Priority or readiness labels on issues handed to agents; duplicates and low-priority issues are not delegated |
+| Triage before delegation | Priority or readiness labels on issues handed to agents, and a type, area or priority label on most open issues (`gh issue list --state open --limit 30 --json number,labels`; "not inspectable" without access, N/A with no open issue); duplicates and low-priority issues are not delegated |
 | Labels for agent-assisted work | Issue/PR label configs |
 | AI contribution policy | `CONTRIBUTING.md` or the instruction file states which tools are permitted, how agent work is disclosed, and that the committer is accountable for every line |
 | Documented review rubric for agents | Instruction file, `CONTRIBUTING.md`, review skill or checklist |

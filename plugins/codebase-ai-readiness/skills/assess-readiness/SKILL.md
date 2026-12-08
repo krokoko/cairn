@@ -33,7 +33,7 @@ Use Glob and Grep to understand the project. Treat the optional `[path-to-codeba
 - Find workflow artifacts: requirements/specs (`docs/requirements/`, `docs/specs/`, `requirements/`, `specs/`, `.kiro/specs/`, `openspec/`), design (`docs/design/`, `design/`), review learnings (`docs/reviews/`, `docs/learnings/`) — load `references/workflow-artifacts.md`
 - Find config documentation (`.env.example`, `config.schema.json`)
 - Find ownership files (`CODEOWNERS`, `OWNERS`)
-- Find module boundary enforcement (`eslint-plugin-boundaries` or `@nx/enforce-module-boundaries` in ESLint config, `.dependency-cruiser.*`, `.importlinter`, `tach.toml`, ArchUnit, `.go-arch-lint.yml`, structural tests)
+- Find module boundary enforcement (boundary-linter configs, structural tests)
 - Find templates and generators (`plop`, `hygen`, cookiecutter, `.template` files)
 - Find agent containment config (sandbox and permission keys, pre-tool hooks, bypass flags in CI, scripts and docs) — load `references/agent-containment.md`
 - Find agent environment setup (`.github/workflows/copilot-setup-steps.yml`, `.cursor/environment.json`) and task intake (`.github/ISSUE_TEMPLATE/` issue forms)

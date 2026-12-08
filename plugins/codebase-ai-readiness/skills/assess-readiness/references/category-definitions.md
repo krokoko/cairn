@@ -14,7 +14,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 | Architectural isolation | WASM, sandboxed containers, process separation, stable/experimental split |
 | Mechanically-enforced boundaries | Custom linters, structural tests, or dependency-direction checks in CI |
 | No circular dependencies | `madge --circular`, dependency-cruiser `no-circular` rule, import-cycle lint in CI |
-| Maintainability budgets | Complexity or size limits in linter config, duplication threshold (`.jscpd.json`), dead-code check (Knip, vulture) wired into CI; baseline or suppressions file committed |
+| Maintainability budgets | Complexity or size limits in linter config, duplication threshold (`.jscpd.json`), dead-code check (Knip, vulture) wired into CI; baseline or suppressions file committed. Counts in full only when a complexity or dead-code check can fail the build; a size limit or a duplication threshold alone counts in part |
 
 ### Documentation
 | Signal | Where to check |
@@ -22,6 +22,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 | README with setup instructions | Root README.md |
 | API docs | `docs/api/`, docstrings |
 | Changelog | `CHANGELOG.md`, conventional commits config |
+| Documentation freshness | Commands and paths named in the README, CONTRIBUTING and the `docs/` pages the README links still exist. Paths: relative link targets and backticked paths (the path check of `instruction-file-quality.md` run on those files prints candidates only for backticked paths that contain a `/`; find link targets and file names without one, such as `Makefile` or `.env.example`, by reading the docs). Commands: the manifest, Makefile or task file. Count only what the doc presents as existing in this repository: not a placeholder, a build output, a path in the reader's own project or one the reader is told to create, nor a path relative to a subfolder the doc describes. A doc that names a missing command or path counts against the category; instruction files are checked under Feedforward surfaces |
 
 ### Testable boundaries
 | Signal | Where to check |
@@ -43,6 +44,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 | Unmasked failures | No `continue-on-error: true`, `allow_failure: true` or `\|\| true` on test, lint or scan steps |
 | Merge-result testing | Merge queue (`on: merge_group` in required workflows, ruleset rule `merge_queue`) or branches required up to date before merge; GitLab merge trains are a project setting — mark not inspectable |
 | Shift-left checks | `.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, watch mode configs |
+| Measured feedback time | Median wall-clock time of the last 5 successful runs of each workflow that runs tests before merge (the slowest decides): list them with `gh run list --workflow <name> --event pull_request --status success --limit 5 --json databaseId` (`--event push` where branch pushes trigger it; no such run: "not inspectable"), then read each with `gh run view <id> --json startedAt,jobs` and take the time from the run's `startedAt` to the latest `completedAt` among its jobs (not the run's `updatedAt`, which can move months later). Under 10 minutes counts for reliability; "not inspectable" without access — never "absent" |
 | Test impact analysis | pytest-testmon, Jest `--changedSince` in CI, CloudBees Smart Tests (formerly Launchable) — run only affected tests (essential at agent test volume). Jest `--onlyChanged` sees only uncommitted files: credit it in a local script or pre-commit hook, not in a CI job, where it runs no tests on a clean checkout |
 
 ### Typing strength
@@ -60,6 +62,7 @@ Load `category-definitions-agent.md` for failure mode legibility, feedforward su
 |--------|----------------|
 | Container / reproducible env | `Dockerfile`, `compose.yaml` (legacy `docker-compose.yml`), `.devcontainer/`, `flake.nix`, `mise.toml` |
 | Env template | `.env.example`, `.env.template` |
+| Dependencies pinned | Committed lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `go.sum`, `Gemfile.lock` or the ecosystem's equivalent; a `requirements.txt` only when compiled or frozen (pip-compile, `uv pip compile`, `pip freeze`), with `==` on every requirement) and a CI install from it that cannot change it (`npm ci`, `uv sync --locked`, `cargo build --locked`, Yarn 1 `--frozen-lockfile`; pnpm and current Yarn refuse in CI by default, Go always); N/A with no package dependencies, or where the tool has no lockfile (Maven) |
 | Local data and dependency stand-ins | Seed scripts or fixtures; where the code calls external services: emulator or stub services in compose files or CI `services:` (LocalStack, DynamoDB local, Azurite, WireMock), `emulators` block in `firebase.json`, sandbox or test-mode keys named in `.env.example` — integration tests run without live credentials |
 | Setup script | `Makefile`, `just`, `mise run setup`, documented one-liner |
 | Agent environment setup | `.github/workflows/copilot-setup-steps.yml`, `.cursor/environment.json`, `.devcontainer/` — an unattended agent can install, build and run the tests |
