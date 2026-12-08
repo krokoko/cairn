@@ -108,8 +108,8 @@ Load `references/spec-first-artifacts.md` for the spec-first checklist, scoring 
 - Contracts (pre/postconditions, invariants, assertions)
 - Property-based tests
 - Formal specifications and proofs (TLA+, Alloy, Dafny, Lean or Rocq projects, verifier annotations such as Kani harnesses)
-- Executable acceptance criteria (EARS-style requirements turned into Gherkin/BDD scenarios, or property tests linked to the criterion they check)
-- **Spec-first artifacts**: stable requirement IDs (`REQ-*.md`, `spec/requirements/`, or a spec-driven toolkit layout: `.kiro/specs/`, `specs/*/spec.md`, `openspec/specs/`), executable criterion per active requirement, pure core separated from IO/adapters, determinism ports where simulation applies
+- Executable acceptance criteria (EARS-style requirements turned into Gherkin/BDD scenarios, tests whose name or tag carries the requirement ID, or property tests linked to the criterion they check)
+- **Spec-first artifacts**: stable requirement IDs (`REQ-*.md`, `spec/requirements/`, a spec-driven toolkit layout such as `.kiro/specs/`, `specs/*/spec.md` or `openspec/specs/`, or requirements kept beside the code where the root README or an instruction file declares them), executable criterion per active requirement, pure core separated from IO/adapters, determinism ports where simulation applies
 - Requirement quality and lifecycle: criteria in a constrained syntax with no open questions; specs updated when the governed behavior changes — load `references/requirement-quality.md`
 - Requirement traceability — guards against intent drift. File-based signals (requirement dirs, tests tagging requirement IDs, a requirement-coverage report) are found with Glob/Grep; the PR→issue link signal lives in git history, so check it with `git log` (closing keywords like `Closes #123`, bare `#123`, or tracker keys). If git history is unavailable, mark the PR-link signal "not inspectable" rather than scoring it absent.
 - Regenerative readiness (components definable by specs/tests, rebuildable without loss)

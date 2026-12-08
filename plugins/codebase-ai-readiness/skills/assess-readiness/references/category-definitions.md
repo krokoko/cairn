@@ -85,12 +85,12 @@ Load `spec-first-artifacts.md` for spec-first scoring bands and the cap rule.
 
 | Signal | Where to check |
 |--------|----------------|
-| Stable requirement IDs | `docs/requirements/`, `spec/requirements/`, `REQ-*.md` with frontmatter; spec-driven layouts `.kiro/specs/`, `specs/*/spec.md` (`FR-###`), `openspec/specs/` |
+| Stable requirement IDs | `docs/requirements/`, `spec/requirements/`, `REQ-*.md` with frontmatter; spec-driven layouts `.kiro/specs/`, `specs/*/spec.md` (`FR-###`), `openspec/specs/`; module or package documentation or a README beside the code, where the root README or an instruction file declares it |
 | Requirement quality checked | Criteria use a constrained syntax (EARS keywords + `shall`); no open `[NEEDS CLARIFICATION]` or `TBD`; specs updated when behavior changes — see `requirement-quality.md` |
 | API + data schemas | `openapi.*`, `asyncapi.*`, `*.graphql`, `*.proto`, `*.schema.json`, TypeSpec `*.tsp`, Smithy `*.smithy`, Zod/Pydantic |
 | Contracts / property tests | Assertions, invariants, Hypothesis, fast-check |
 | Formal specs and proofs | `*.tla`, `*.als` (Alloy), `*.qnt` (Quint), `*.dfy` (Dafny), Lean `lakefile.*`, Rocq `_CoqProject` / `_RocqProject`, Rust `#[kani::proof]` / `verus!`, Ada `SPARK_Mode` |
-| Executable acceptance criteria | Gherkin `.feature` files; BDD step defs; scenario tagged per REQ; property tests linked to the criterion they check |
+| Executable acceptance criteria | Gherkin `.feature` files; BDD step defs; scenario tagged per REQ; tests whose name or tag carries the requirement ID; property tests linked to the criterion they check |
 | Pure verified core | Domain logic in IO-free module/crate; adapters in outer layer |
 | Determinism ports | Injected Clock/Rng/Id; no ambient `now()`/thread RNG in domain |
 | Requirement traceability | PRs link issues (`Closes #`); tests tag requirement IDs; requirement-coverage report |

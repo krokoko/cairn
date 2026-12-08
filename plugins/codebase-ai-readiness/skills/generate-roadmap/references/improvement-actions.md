@@ -83,7 +83,7 @@ Load `improvement-actions-agent.md` for failure mode legibility, feedforward sur
 | Add OpenAPI or protobuf for APIs | Medium | +15-25 | Machine-checkable API contracts |
 | Add JSON Schema for config files | Small | +10-15 | Validates configuration |
 | Add property-based tests + assertion contracts | Medium | +15-20 | Machine-checkable invariants and pre/postconditions |
-| Write acceptance criteria as Gherkin/BDD scenarios | Medium | +10-20 | EARS → executable specs; Cucumber/Behave run them as tests |
+| Write acceptance criteria as Gherkin/BDD scenarios, or as tests whose name or tag carries the requirement ID | Medium | +10-20 | EARS → executable specs; Cucumber/Behave run scenarios as tests; where tests already carry requirement IDs, extend them to the IDs no test cites instead of adding a BDD tool |
 | Check requirements before implementation | Small | +5-10 | EARS syntax, no open questions, no unmeasurable terms; a contradictory spec yields confident, wrong code |
 | Add requirement-coverage check linking criteria to tests | Medium | +10-20 | Catches intent drift; tag tests with requirement IDs, fail on uncovered criterion |
 | Make key modules regenerative (specs+tests define behavior fully) | Large | +10-20 | Components rebuildable from contracts alone; L5 enabler |

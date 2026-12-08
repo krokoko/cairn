@@ -12,11 +12,13 @@ import shutil
 import sys
 from typing import Iterable
 
-from shipped import READINESS, after, block, blocks, line, main, run, shell, tree
+from shipped import READINESS, after, block, blocks, line, main, run, shell, span, tree
 
 SKILL = READINESS / "assess-readiness" / "SKILL.md"
 SPEC = READINESS / "assess-readiness" / "references" / "spec-first-artifacts.md"
 QUALITY = READINESS / "assess-readiness" / "references" / "requirement-quality.md"
+CATEGORIES = READINESS / "assess-readiness" / "references" / "category-definitions.md"
+ACTIONS = READINESS / "generate-roadmap" / "references" / "improvement-actions.md"
 
 # One requirement file in each place the checkout example keeps them, five tagged tests in the places Step 1 of
 # the skill looks for tests, one tagged scenario, and files that no requirement command may read.
@@ -29,13 +31,15 @@ REQUIREMENT_FILES = {
     "tests/requirements/REQ-003.md": "---\nid: REQ-003\n---\nThe system shall log every refund.\n",
 }
 TAGGED = {
-    "tests/test_checkout.py": "# @REQ-001\n",
+    "tests/test_checkout.py": "# @REQ-001, also REQ-001\n",
     "src/test/java/com/acme/checkout/CheckoutTest.java": "// REQ-001\n",
     "__tests__/checkout.test.ts": "// REQ-001\n",
     "src/checkout/checkout.test.ts": "// REQ-001\n",
     "internal/checkout/checkout_test.go": "// REQ-002\n",
     "features/checkout.feature": "@REQ-001\nFeature: Checkout\n",
 }
+# ponytail: the binary files here and in BESIDE only bite where grep reports a binary match on standard output
+# (BSD grep, GNU grep before 3.5); a newer GNU grep reports it on standard error, where no test looks.
 NOT_READ = {
     "README.md": "When in doubt, the reader must ask. Answers are fast, etc. TBD. See REQ-001.\n",
     "src/checkout/checkout.ts": "// REQ-001\n",
@@ -48,10 +52,45 @@ NOT_READ = {
 }
 CHECKOUT = {**REQUIREMENT_FILES, **TAGGED, **NOT_READ}
 
+# Requirements kept beside the code, in a layout the root README declares: two in package documentation, two in a
+# README beside the code, one test for the first of each pair, and IDs elsewhere that only look like those four.
+BESIDE = {
+    "README.md": (
+        "Requirements are kept in the package documentation under src/main/java (R<n>.<n>) and in services/billing/README.md (BILL-<n>).\n"
+        "R9.9 and BILL-99 show the form: they are not requirements.\n"
+    ),
+    "src/main/java/com/acme/checkout/package-info.java": (
+        "/**\n * R1.1 When a shopper submits an empty cart, the checkout shall reject the order.\n"
+        " * R1.10 When a shopper pays, the checkout shall send a receipt.\n */\npackage com.acme.checkout;\n"
+    ),
+    "src/test/java/com/acme/checkout/CheckoutTest.java": '@DisplayName("R1.1 rejects an empty cart")\nclass CheckoutTest {}\n',
+    "services/billing/README.md": (
+        "BILL-1: When an invoice is paid, the service shall mark it settled.\nBILL-2: When an invoice is void, the service shall refuse payment.\n"
+    ),
+    "services/billing/billing.test.ts": "test('BILL-1 marks a paid invoice settled', () => {});\n",
+    "src/test/java/com/acme/checkout/ReceiptTest.java": '@DisplayName("R1.100 prints a receipt")\nclass ReceiptTest {}\n',
+    "services/billing/refunds.test.ts": "test('BILL-10 refunds a settled invoice', () => {});\n// XR1.1 and ERROR1.10 are log codes\n",
+    "src/main/java/com/acme/checkout/logo.bin": "R5.5\x00\x01\n",
+    "docs/notes.md": "R7.7 is an idea, not a requirement.\n",
+}
+BESIDE_IDS, BESIDE_LOCATION = r"R[0-9]+\.[0-9]+|BILL-[0-9]+", "src/main/java services/billing/README.md"
 
-def command(marker: str) -> str:
-    """The command under the comment that holds the marker, after the lines that define the two file lists."""
-    return after(SPEC, "Run the block as one command") + "\n" + after(SPEC, marker)
+
+def command(marker: str, ids: str | None = None, location: str | None = None) -> str:
+    """The command under the comment that holds the marker, after the lines that define the two file lists and ids.
+
+    With ids and a location the command is filled in for a layout declared beside the code, the way the reference
+    tells its reader to: ids set to the declared form, and the form it gives written in place of reqfiles.
+    """
+    setup, body = after(SPEC, "Run the block as one command"), after(SPEC, marker)
+    if ids is not None:
+        setup, changed = re.subn(r"(?m)^ids='[^']*'$", lambda _: f"ids='{ids}'", setup)
+        assert changed == 1, f"one line of the block sets ids: {changed}"
+    if location is not None:
+        form = span(SPEC, "find <location>")
+        assert body.count("reqfiles") == 1, "the command reads the requirement files in one place"
+        body = body.replace("reqfiles", form.replace("<location>", location))
+    return setup + "\n" + body
 
 
 def paths(lines: Iterable[str]) -> list[str]:
@@ -63,6 +102,12 @@ def listing(lines: list[str]) -> tuple[list[str], str]:
     """A list as the commands print it: the sample, and the last line, which gives the total and says what it counts."""
     assert lines and re.fullmatch(r"\d+ .+ in total", lines[-1]), f"the last line gives the total: {lines[-1:]}"
     return lines[:-1], lines[-1]
+
+
+def links(lines: list[str]) -> tuple[dict[str, int], str]:
+    """What the link command prints: the number of test files for each requirement ID, then its last line."""
+    assert lines, "the link command prints its totals even where it finds no ID"
+    return {text.rsplit(" ", 1)[0]: int(text.rsplit(" ", 1)[1]) for text in lines[:-1]}, lines[-1]
 
 
 def test_one_list_holds_every_requirement_file() -> None:
@@ -152,16 +197,72 @@ def test_tag_search_covers_the_test_patterns_of_step_1() -> None:
     assert found == sorted(files), f"a file for each test pattern of Step 1 {patterns}: {found}"
 
 
+def test_link_command_counts_the_test_files_that_cite_each_id() -> None:
+    with tree(CHECKOUT) as root:
+        cited, total = links(run(command("Each requirement ID"), root))
+    # REQ-001: four tests and the scenario, the test that names it twice counted once. A source file, the README,
+    # a binary fixture and the requirement file kept under tests/ are not tests that cite an ID.
+    assert cited == {"REQ-001": 5, "REQ-002": 1, "REQ-003": 0}, f"test and scenario files per requirement ID: {cited}"
+    assert total == "3 requirement IDs in total, 2 cited by a test or scenario", total
+    many = {f"docs/requirements/r{number}.md": f"REQ-{number:03d}\n" for number in range(1, 26)}
+    many.update({f"tests/t{number}_test.py": f"# REQ-{number:03d}\n" for number in range(1, 8)})
+    with tree(many) as root:
+        cited, total = links(run(command("Each requirement ID"), root))
+    assert len(cited) == 20 and total == "25 requirement IDs in total, 7 cited by a test or scenario", f"25 IDs, 20 of them shown: {len(cited)} shown, {total!r}"
+
+
+def test_link_command_follows_a_declared_layout() -> None:
+    with tree(BESIDE) as root:
+        undeclared = links(run(command("Each requirement ID"), root))
+        cited, total = links(run(command("Each requirement ID", BESIDE_IDS, BESIDE_LOCATION), root))
+        tagged, _ = listing(run(command("Requirement tags in tests", BESIDE_IDS), root))
+    assert undeclared == ({}, "0 requirement IDs in total, 0 cited by a test or scenario"), f"as written, the command reads the default layout only: {undeclared}"
+    # Whole IDs: the tests for R1.100 and BILL-10, and the codes XR1.1 and ERROR1.10, cite none of the four.
+    # The IDs in the root README and in docs/ are outside the declared location; the binary file in it holds none.
+    assert cited == {"R1.1": 1, "R1.10": 0, "BILL-1": 1, "BILL-2": 0}, f"test files per declared requirement ID: {cited}"
+    assert total == "4 requirement IDs in total, 2 cited by a test or scenario", total
+    files = paths({text.split(":", 1)[0] for text in tagged})
+    assert files == sorted(name for name in BESIDE if "Test.java" in name or ".test." in name), f"the tag search follows ids and prints tests only: {files}"
+
+
+def test_every_place_accepts_a_test_that_carries_the_requirement_id() -> None:
+    # Whether such a test counts must not depend on which sentence the reader gives more weight.
+    places = {
+        SPEC: ("| **Executable acceptance criteria** |", "| **51–75** |"),
+        CATEGORIES: ("| Executable acceptance criteria |",),
+        SKILL: ("- Executable acceptance criteria (",),
+        ACTIONS: ("| Write acceptance criteria as ",),
+    }
+    for path, starts in places.items():
+        for start in starts:
+            assert "whose name or tag carries" in line(path, start), f"{path.name}, {start!r}: a test whose name or tag carries the requirement ID counts beside a scenario"
+    # Requirements kept beside the code count only where they are declared, and every list of places says so.
+    text = " ".join(SPEC.read_text(encoding="utf-8").split())
+    for sentence in (
+        "count as requirement files on one condition: the root README or an instruction file says where they are kept and what their IDs look like.",
+        "Do not count a layout that is not declared there: never infer one from ID-shaped strings in code, comments or test names.",
+        "count as requirement files, and so do requirements kept beside the code in a declared layout.",
+    ):
+        assert sentence in text, f"spec-first-artifacts.md: {sentence!r}"
+    for path, start in ((SPEC, "| **Stable requirement IDs** |"), (CATEGORIES, "| Stable requirement IDs |"), (SKILL, "- **Spec-first artifacts**:")):
+        found = line(path, start)
+        assert "beside the code" in found and "declare" in found, f"{path.name}, {start!r}: requirements beside the code, where declared"
+
+
 def test_discovery_block_runs_as_one_command() -> None:
     body = block(SPEC, "reqfiles()")
-    for files in (CHECKOUT, {"README.md": "An empty project.\n"}):
+    cases = (
+        (CHECKOUT, "3 requirement IDs in total, 2 cited by a test or scenario"),
+        ({"README.md": "An empty project.\n"}, "0 requirement IDs in total, 0 cited by a test or scenario"),
+    )
+    for files, last in cases:
         with tree(files) as root:
             for name in ("bash", "zsh"):
                 if not shutil.which(name):
                     continue
                 done = shell(name, body, root)
                 assert done.returncode == 0 and not done.stderr, f"{name} on {len(files)} files: exit {done.returncode}, stderr {done.stderr.strip()!r}"
-            assert run(body, root), "the block prints its counts even where nothing is found"
+            assert run(body, root)[-1] == last, f"as written the block reads the default layout, down to its last command: {last!r}"
 
 
 if __name__ == "__main__":
