@@ -56,8 +56,13 @@ grep -rnE 'minimumReleaseAge|config:best-practices' renovate.json renovate.jsonc
 grep -nE 'min(imum)?-release-age' .npmrc; grep -n 'exclude-newer' pyproject.toml uv.toml; grep -n 'npmMinimalAgeGate' .yarnrc.yml
 grep -rnE 'uploaded-prior-to|UPLOADED_PRIOR_TO' .github 2>/dev/null; grep -Hn 'min-publish-age' .cargo/config.toml 2>/dev/null; grep -Hn 'min-release-age' poetry.toml 2>/dev/null
 # no hit is not a gap where a default applies: Dependabot (3 days), pnpm 11+ and Yarn 4.15+ (1 day; read the version from `packageManager` in package.json)
-# installers piped to a shell, then tool runners with no version; inspect each hit (a tool installed from the lockfile is pinned)
-p='(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z)?sh([[:space:]]|$)'; grep -rnE "$p" .github 2>/dev/null; grep -HnE "$p" Dockerfile* 2>/dev/null
+# installers run straight from a download; inspect each hit. First line of p: curl or wget piped to an interpreter, with sudo,
+# flags or VAR=value in between. Second line: a shell or eval that runs what curl or wget prints (command or process
+# substitution). Not matched: an installer whose pipe is on the next line
+p='(curl|wget)[^|]*\|[[:space:]]*((sudo|-[^[:space:]]*|[[:alnum:]_]+=[^[:space:]]*)[[:space:]]+)*((ba|z|da|pw)?sh|python[0-9.]*|node|ruby|perl)([[:space:]]|$)'
+p="$p"'|(^|[^[:alnum:]_.-])((ba|z|da|pw)?sh([[:space:]]+-[[:alpha:]]+)?|eval)[[:space:]]+"?[$<]\((curl|wget)'
+grep -rnE "$p" .github 2>/dev/null; grep -HnE "$p" Dockerfile* 2>/dev/null
+# tool runners with no version; inspect each hit (a tool installed from the lockfile is pinned)
 grep -rnE '\b(npx|uvx|bunx|pnpx|pipx run|pnpm dlx|yarn dlx)[[:space:]]' .github 2>/dev/null | grep -vE '@[0-9]|==[0-9]'
 # unpinned agent tool servers: -o prints only the launcher or the package spec, never the rest of the
 # line (args, env and headers in these files can hold tokens). An exact @version or a digest is a pin.
