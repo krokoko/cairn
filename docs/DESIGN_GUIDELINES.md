@@ -79,6 +79,8 @@ allowed-tools: Read Bash Glob Grep
 ---
 ```
 
+Write `description` as a block scalar (`description: |`, then the text on indented lines), as the template does: on the key line, a YAML parser rejects a description that holds a colon followed by a space and cuts one short at a space followed by `#`. The linter also rejects any other value that a YAML parser would not read as the text written, and says how to write it.
+
 Required fields: `name`, `description`. Only fields from the [Agent Skills specification](https://agentskills.io/specification) are allowed (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`). The Agent Skills reference validator (`skills-ref`) and Anthropic's skill packaging tools reject unknown keys, and Agent Plugins clients must skip non-conformant skills, so client-specific keys such as `argument-hint` or `user-invocable` are rejected by the linter. Describe arguments in the description instead.
 
 ### Markdown body

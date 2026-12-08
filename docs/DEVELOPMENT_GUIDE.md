@@ -37,7 +37,7 @@ Custom markdownlint rules in `tools/`:
 
 - `markdownlint-skill-length.cjs` — SKILL.md hard max 400 lines / 6500 words (fails build); 350-line / 5500-word advisory printed to stderr without failing
 - `markdownlint-reference-length.cjs` — references max 150 lines
-- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format, length and directory match, description length, `compatibility` length
+- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format, length and directory match, description as a block scalar and its length, `compatibility` length, and no value that a YAML parser would reject, cut short or read as another type (the rule uses no YAML library and accepts only the forms it can read; `tests/validators/test_frontmatter_lint.cjs` tests it)
 - `markdownlint-no-external-urls.cjs` — no external URLs in skills or references (the landscape link in `toolchain-catalog.md` is allowlisted)
 
 ## Creating a new plugin
