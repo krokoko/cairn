@@ -25,8 +25,9 @@ Search for `readiness-report.md` in the codebase root; if it is not there, Glob 
 
 Date the report before planning from it (`references/roadmap-template.md` gives the commands). When
 files it scored changed since (source, tests, CI, instruction or requirement files under the
-codebase root), its score and level describe an earlier state: say so on the roadmap's
-**Source report** line and put re-running `/assess-readiness` first on the critical path.
+codebase root, or outside it where the report names them), its score and level describe an earlier
+state: say so on the roadmap's **Source report** line and put re-running `/assess-readiness` first
+on the critical path.
 
 If no report exists, inform the user: "No readiness report found. Run `/assess-readiness` first to generate a baseline assessment." Then stop: do not build a roadmap without a baseline.
 

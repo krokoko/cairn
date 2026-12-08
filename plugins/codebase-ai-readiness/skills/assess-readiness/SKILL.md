@@ -19,7 +19,7 @@ Produce an autonomy maturity map for the target codebase. The output is a `readi
 
 Use Glob and Grep to understand the project. Treat the optional `[path-to-codebase]` argument as the root for discovery and for the report (default: current directory). The assessment is read-only apart from writing the report: run only commands that search or read (the `grep`, `find`, `git log`, `git diff`, `git ls-files` and `gh` GET commands the references give); do not run the project's build, tests, scanners or verifiers, and do not edit, stage, commit or push. Where a reference describes a boundary probe, a secret canary, a planted violation or a mutation of code or specs, look for a job that performs it; never perform it yourself. Report a credential by file and key name; never copy a token, password or connection string into the report.
 
-- Identify language(s) and framework(s) from package manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `*.csproj`)
+- Identify language(s) and framework(s) from package manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `*.csproj`); several units with their own manifest, or a root below the repository root: see Monorepos in `references/scoring-rubric.md`
 - Find CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/`)
 - Find pre-commit hooks (`.pre-commit-config.yaml`, `.husky/`, `lefthook.yml`, a versioned hooks directory set by `core.hooksPath` such as `.githooks/`)
 - Find tests (`test/`, `tests/`, `__tests__/`, `src/test/`, `*_test.*`, `*.test.*`, `*_spec.*`, `*.spec.*`, `test_*.py`)

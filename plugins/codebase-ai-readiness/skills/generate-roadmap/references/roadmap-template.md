@@ -20,7 +20,9 @@ and `git ls-files -o --exclude-standard` list what changed since, new files incl
 no commit of the report, or that diff lists the report itself (it was rewritten since), go by file
 time instead: `git ls-files -z -co --exclude-standard | tr '\0' '\n' | while IFS= read -r f; do if [ "$f" -nt <report> ]; then printf '%s\n' "$f"; fi; done`
 lists the files written after it. Where the codebase is not a git repository,
-`find . -newer <report> -type f` lists them.
+`find . -newer <report> -type f` lists them. Where the report names paths outside the codebase
+root (they begin with `../`), add each to the diff and to the two `git ls-files` listings
+(`-- . <path>` in the diff, `. <path>` in the listings): the report scored them too.
 
 ```markdown
 # AI Readiness Roadmap

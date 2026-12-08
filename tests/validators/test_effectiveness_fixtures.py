@@ -663,6 +663,48 @@ def test_consumers_share_the_contract() -> None:
         if header[:1] == ["Signal"]
         for row in rows
     }
+    # A monorepo is counted per unit: the rule, the signals it counts per unit, and what a codebase below the
+    # repository root reads outside its own root.
+    rubric = fold(AUTONOMY.parent / "scoring-rubric.md")
+    pointer = "several units with their own manifest, or a root below the repository root: see Monorepos in `references/scoring-rubric.md`"
+    assert "## Monorepos" in rubric and pointer in assess, "Step 1 points at the monorepo rule"
+    for phrase in (
+        "A repository that holds two or more units is a monorepo.",
+        "A unit is a directory with its own manifest that holds source code of the product: a workspace member, "
+        "an entry of `apps/*`, `services/*` or `packages/*`, the root itself when it holds such code.",
+        "Libraries count, with or without a build step.",
+        "Leave out examples, documentation sites, generated or vendored packages, test-only packages and packages that hold only shared configuration.",
+        "Name the units counted and what was left out, or the globs that list them, in the Structure and modularity Notes cell.",
+        "A root configuration that covers a unit counts for it, and so do tests kept outside it (a sibling test project, a root `tests/` tree).",
+        "A unit a signal does not apply to is left out of its count (Env template in a library that reads no environment variable, "
+        "Type checker configured in a compiled language such as Go, Rust, Java or C#, Strict mode in Go or Rust);",
+        "for a Java or C# unit read Null safety in place of Strict mode.",
+        "Check every other signal once.",
+        'Write the count and the units that fail in the Notes cell ("Tests exist: 11/12 units, not `apps/legacy-admin`"); '
+        "the signal counts in proportion to that share.",
+        "A unit that fails Tests exist or one of the two typing signals does not set the repo-wide level: "
+        "name it under Blockers as a surface that sits below it (`autonomy-levels.md`).",
+        "The Missing basics rule there fires only when no unit's tests run in CI before merge. "
+        "When only some units' tests run there, name the others under Blockers in the same way.",
+        "When the codebase assessed is itself a unit of a larger repository (its root is below the repository root), "
+        "configuration above that root which covers it counts in the same way: read it there",
+        "read it there (for example CI workflows, the workspace lockfile, a base type configuration, "
+        "pre-commit hooks, `CODEOWNERS`, pull request and issue templates, instruction files).",
+        "So do its tests kept outside that root (a sibling test project, a root `tests/` tree).",
+        "Name in the Notes cells each path read outside that root, written relative to it (it begins with `../`).",
+    ):
+        assert phrase in rubric, f"scoring-rubric.md, Monorepos: {phrase!r}"
+    outside = (
+        "Where the report names paths outside the codebase root (they begin with `../`), add each to the diff and to the two "
+        "`git ls-files` listings (`-- . <path>` in the diff, `. <path>` in the listings): the report scored them too."
+    )
+    assert outside in fold(AR / "skills" / "generate-roadmap" / "references" / "roadmap-template.md"), "the roadmap dates what the report read outside the codebase root"
+    assert "under the codebase root, or outside it where the report names them)" in roadmap_skill, "generate-roadmap/SKILL.md: files the report scored outside the codebase root"
+    per_unit = re.search(r"the signals that live in a unit: (.+?) \(`category-definitions\.md`\)", rubric)
+    per_unit_names = ["Tests exist", "Type checker configured", "Strict mode", "Env template", "Dependencies pinned", "Setup script"]
+    assert per_unit and per_unit.group(1).split(", ") == per_unit_names, f"the monorepo rule lists the signals checked per unit, the ones the README names: {per_unit and per_unit.group(1)!r}"
+    for name in per_unit.group(1).split(", ") + ["Null safety (Java, C#)"]:
+        assert name in signals, f"a signal the monorepo rule names is a row of the category tables: {name!r}"
     # Each signal the roadmap has an action for is a signal the assessment reads.
     actions = "".join(fold(AR / "skills" / "generate-roadmap" / "references" / name) for name in ("improvement-actions.md", "improvement-actions-agent.md"))
     for signal, action in (
