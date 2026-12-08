@@ -9,7 +9,7 @@ pipeline enforces, rather than a spreadsheet maintained by hand. Load
 | Current level | Recommended next step | Tools / mechanism |
 |---------------|----------------------|-------------------|
 | 0 (intent in chat only) | Capture requirements as files with stable IDs | `docs/requirements/`, EARS statements, issue templates; check them (EARS syntax, no open questions) before linking tests |
-| 1 (PR↔issue only) | Make acceptance criteria executable | Gherkin + Cucumber/Behave/Reqnroll with scenarios tagged by requirement ID; or one property-based test per EARS criterion, tagged with the criterion ID (not every criterion maps to a property) |
+| 1 (PR↔issue only) | Make acceptance criteria executable | Gherkin + Cucumber/Behave/Reqnroll with scenarios tagged by requirement ID; or one property-based test per EARS criterion, tagged with the criterion ID (not every criterion maps to a property); where tests already carry requirement IDs, extend them to the criteria no test cites instead of adding a BDD tool |
 | 2 (executable criteria) | Generate a requirement-coverage report in CI | Map criterion IDs → tests; fail build on uncovered criterion. Use the trace tool already in the repo, or adopt one (OpenFastTrace for tags in code comments, in the file types its tag importer recognizes: most mainstream languages, not Ruby; Sphinx-Needs where docs are built with Sphinx), before writing a custom script |
 | 3 (living RTM) | Enforce bidirectional check at the gate | Block merge on untraced code or uncovered requirement |
 

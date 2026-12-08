@@ -314,7 +314,7 @@ three RTM properties; do not invent your own scale.
 Search for these signals:
 
 - **Requirement anchors**: `docs/requirements/`, `docs/specs/`, `.kiro/specs/*/requirements.md`, `specs/*/spec.md`, `openspec/specs/`, EARS-style statements, structured issue templates
-- **Executable acceptance criteria**: Gherkin `.feature` files and BDD step definitions (Cucumber, Behave, godog, Reqnroll; SpecFlow packages are a legacy signal); property-based tests linked to the acceptance criterion they check
+- **Executable acceptance criteria**: Gherkin `.feature` files and BDD step definitions (Cucumber, Behave, godog, Reqnroll; SpecFlow packages are a legacy signal); tests whose name or tag carries the requirement ID; property-based tests linked to the acceptance criterion they check
 - **PR → issue links**: this lives in git history, not the working tree — use `git log` (e.g.
   `git log --oneline -50`) and, if available, `gh pr list`. A valid link is a closing keyword
   (`Closes #123`, `Fixes #123`), a bare `#123`/`Refs:`, or a tracker key (e.g. `PROJ-123`). Sample

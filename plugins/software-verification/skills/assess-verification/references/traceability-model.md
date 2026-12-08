@@ -57,7 +57,7 @@ Search for evidence that the trace exists and is maintained:
 |-------|-------|
 | 0 | No link from requirements to code or tests; intent lives only in chat/PR descriptions |
 | 1 | PRs reference issues, but no criterion → test mapping; trace is manual and partial |
-| 2 | Acceptance criteria exist as executable specs (Gherkin/BDD scenarios, or property tests each linked to its criterion); tests link to criteria by convention |
+| 2 | Acceptance criteria exist as executable specs (Gherkin/BDD scenarios, tests whose name or tag carries the requirement ID, or property tests each linked to its criterion); tests link to criteria by convention |
 | 3 | Living RTM the pipeline can check: every criterion maps to a test, every change to a requirement |
 
 ## Trace tooling (detect before recommending a custom script)
