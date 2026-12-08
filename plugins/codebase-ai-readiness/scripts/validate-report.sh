@@ -79,7 +79,7 @@ section_body() {
       inside = (index(line, want) == 1)
       next
     }
-    inside { print }
+    inside { gsub(/\302\240/, " "); print } # a non-breaking space is a space: GNU grep keeps it out of [[:space:]]
   ' "$FILE_PATH"
 }
 
@@ -97,18 +97,17 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   # Overall score: a "Score: N/100" line with N from 0 to 100 (emphasis placement is free)
   score=""
   if has_h2 "Overall Score"; then
-    body=$(section_body "Overall Score")
-    if ! grep -qE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' <<< "$body"; then
+    score=$(section_body "Overall Score" | grep -aoE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[*[:space:]]*/[*[:space:]]*100([^0123456789]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
+    if [ -z "$score" ]; then
       ERRORS="${ERRORS}Overall Score must contain a line such as '**Score: 62/100**'. "
     fi
-    score=$(section_body "Overall Score" | grep -aoE 'Score[*]*:[*[:space:]]*(100|[0-9]{1,2})[[:space:]]*/[[:space:]]*100([^0-9]|$)' | head -1 | grep -oE '[0-9]+' | head -1 || true)
   fi
 
   # Autonomy level: a "Level: L0-L5" line anywhere in the section, plus the cap and containment
   # lines that generate-roadmap reads back
   if has_h2 "Recommended Autonomy Level"; then
     body=$(section_body "Recommended Autonomy Level")
-    if ! grep -qE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' <<< "$body"; then
+    if ! grep -qE 'Level[*]*:[*[:space:]]*L[0-5]([^0123456789]|$)' <<< "$body"; then
       ERRORS="${ERRORS}Autonomy level must be L0-L5 on a 'Level:' line. "
     fi
     for label in "Autonomy cap applied" "Containment"; do
@@ -127,7 +126,7 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
   # The finding is held in level_error until the score has been compared with the category rows.
   level_error=""
   if has_h2 "Overall Score" && has_h2 "Recommended Autonomy Level"; then
-    level=$(section_body "Recommended Autonomy Level" | grep -aoE 'Level[*]*:[*[:space:]]*L[0-5]([^0-9]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
+    level=$(section_body "Recommended Autonomy Level" | grep -aoE 'Level[*]*:[*[:space:]]*L[0-5]([^0123456789]|$)' | head -1 | grep -oE 'L[0-5]' | grep -oE '[0-5]' || true)
     captext=$(section_body "Recommended Autonomy Level" | LC_ALL=C awk '/Containment[*]*:/ { on = 0 } /Autonomy cap applied[*]*:/ { on = 1 } on' || true)
     limit=$(LC_ALL=C grep -aoE '([Cc]apped at|[Aa]t most) [*]*L[0-5]|L[0-5][*]*, not [*]*L[0-5]' <<< "$captext" | LC_ALL=C awk '{ sub(/, not .*/, ""); print }' | grep -oE 'L[0-5]' | grep -oE '[0-5]' | sort -n | head -1 || true)
     if [ -n "$score" ] && [ -n "$level" ]; then
@@ -159,6 +158,7 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
     missing=""
     unscored=""
     weighted=""
+    seen=""
     for entry in "Structure and modularity=10" "Documentation=6" "Testable boundaries=13" "CI reliability=10" \
       "Typing strength=7" "Deterministic environment and deployment=7" "Architecture decisions=4" \
       "Machine-readable intent=10" "Progressive context disclosure=4" "Hidden state and magic=4" \
@@ -168,7 +168,7 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
       row="^\|[[:space:]*]*([0-9.]+[[:space:]]+)?${category}[[:space:]*]*\|"
       if ! grep -qiE "$row" <<< "$body"; then
         missing="${missing}${category}; "
-      elif ! cell=$(grep -m 1 -aoiE "${row}[^|0-9/]*(100|[0-9]{1,2})([^0-9.,]|[.,]([^0-9]|\$)|\$)" <<< "$body"); then
+      elif ! cell=$(grep -m 1 -aoiE "${row}[^|0123456789/]*(100|[0-9]{1,2})([^0123456789.,]|[.,]([^0123456789]|\$)|\$)" <<< "$body"); then
         # generate-roadmap compares each category score with a floor: a template placeholder,
         # a blank or a number above 100 gives it nothing to compare. A marker before the number
         # ("~62", "**62**") is allowed; the score sits in the cell after the name. A decimal
@@ -178,10 +178,18 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
         # The weight, then the row from its start to the character after its score (the first
         # scored row when a category is listed twice): the score is the last number of that line.
         weighted="${weighted}${entry#*=} ${cell}"$'\n'
+        # The same number beside its name, for the finding below to show what was read
+        digits=${cell%"${cell##*[0123456789]}"}
+        seen="${seen}${category} ${digits##*[!0123456789]}; "
       fi
     done
     if [ -n "$missing" ]; then
-      ERRORS="${ERRORS}Category Breakdown must list all 15 categories by name; missing: ${missing}"
+      ERRORS="${ERRORS}Category Breakdown must list all 15 categories by name, each alone in the first cell of a table row that starts with '|', as in '| Documentation | 62 | notes |' (bold, or its number before it as in '2.2 Documentation', is read; a link, a suffix or a column before the name is not); missing: ${missing}"
+    fi
+    if [ -n "$missing" ] || [ -n "$unscored" ]; then
+      # No sum to hold the score against: the level finding waits for the rows, as it waits below
+      # behind a score that does not match them.
+      level_error=""
     fi
     if [ -n "$unscored" ]; then
       ERRORS="${ERRORS}Every Category Breakdown row needs a score from 0 to 100, a whole number, in the cell after its name, as in '| Documentation | 62 | notes |'; not scored: ${unscored}"
@@ -199,7 +207,7 @@ if [[ "$FILENAME" == "readiness-report.md" ]]; then
           if (stated + 0 != rounded) printf "%.2f %d", hundredths / 100, rounded
         }' <<< "$weighted" || true)
       if [ -n "$sum" ]; then
-        ERRORS="${ERRORS}Score ${score}/100 does not match the Category Breakdown: the 15 row scores (the first number in the cell after each name), weighted as in scoring-rubric.md, add up to ${sum% *}, which rounds to ${sum#* }. Write Score: ${sum#* }/100, or correct the row score that is wrong; then check the level against the corrected score. "
+        ERRORS="${ERRORS}Score ${score}/100 does not match the Category Breakdown: the 15 row scores (the first number in the cell after each name), weighted as in scoring-rubric.md, add up to ${sum% *}, which rounds to ${sum#* }. Read as row scores: ${seen}if one of these is not the score of its row (a weight, an earlier score, a row of another table), put the score first in the cell after the name, in the first row that names the category. Otherwise: Write Score: ${sum#* }/100, or correct the row score that is wrong; then check the level against the corrected score. "
         # The level was compared with a score that is about to change: that finding is dropped.
         # ponytail: so is one against a limit named on the cap line, which does not depend on the
         # score. It comes back on the next write, once the score matches the rows.

@@ -144,6 +144,7 @@ expect "readiness-report: Title-Case heading validates" "$out" "validated succes
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/Score pending}")
 expect "readiness-report: missing score fails" "$out" "Overall Score must contain"
 expect_absent "readiness-report: a missing score is not also a level above the score" "$out" "is above"
+expect_absent "readiness-report: a missing score is not compared with the rows" "$out" "does not match the Category Breakdown"
 
 # All 15 categories are required, by name
 out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| Typing strength |/| Types |}")
@@ -231,6 +232,36 @@ expect_absent "readiness-report: a wrong score is the only consistency finding" 
 # The comparison needs the Score line and the rows, not the level section
 out=$(run_validator "$READINESS" "readiness-report.md" "$(grep -v '^## Recommended Autonomy Level' <<< "${READINESS_REPORT_OK/50\/100/95/100}")")
 expect "readiness-report: the score is compared with the rows when the level section is missing" "$out" "add up to 50.00, which rounds to 50"
+# Without the Overall Score section the hook names it and still reads the rows (it does not stop on a score it never read)
+out=$(run_validator "$READINESS" "readiness-report.md" "$(grep -vE '^## Overall Score|^\*\*Score' <<< "$READINESS_REPORT_OK")")
+expect "readiness-report: a missing Overall Score section is named" "$out" "Missing required section: '## Overall Score'"
+# The letter case of a category name is not significant, for its row and for its score
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/| CI reliability |/| CI Reliability |}")
+expect "readiness-report: a category name in another letter case validates" "$out" "validated successfully"
+# A category listed twice is added up once, with the score of its first row
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/$CATEGORY_ROWS/$CATEGORY_ROWS$'\n'| Documentation | 100 | listed again |}")
+expect "readiness-report: a category listed twice is added up once, with its first score" "$out" "validated successfully"
+# A number that stands before the score in the cell after the name is the one added up (here a
+# weight column): the finding shows what was read and says where the score goes before it names a score
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK//| 50 | ok |/| 10% | 50 | ok |}")
+expect "readiness-report: the sum error shows the row scores it read" "$out" "Read as row scores: Structure and modularity 10; Documentation 10; "
+expect "readiness-report: the sum error says where the score goes before it names a score to write" "$out" "in the first row that names the category. Otherwise: Write Score: 10/100"
+# With a row not scored there is no sum: the level waits, as it does behind a score that does not match
+# (rows of 95 under Score 50 and L5: "recommend L2 or lower" would lower a level those rows allow)
+above="${wrong/L2 — Reviewed/L5 — End-to-end autonomous}"
+out=$(run_validator "$READINESS" "readiness-report.md" "${above/| Documentation | 95 |/| Documentation | XX |}")
+expect "readiness-report: a row not scored under a wrong score and a level above it fails on the row" "$out" "not scored: Documentation"
+expect_absent "readiness-report: the level is not held against a score the rows could not confirm" "$out" "is above"
+# A footnote mark after a score is no digit in any locale (in a negated range glibc reads ¹ as one of 0-9)
+marked="${READINESS_REPORT_OK/50\/100\*\*/50/100¹**}"
+printf '%s\n' "${marked/| Documentation | 50 |/| Documentation | 50¹ |}" >"$TMP/readiness-report.md"
+out=$(printf '{"tool_input":{"file_path":"%s"}}' "$TMP/readiness-report.md" | LC_ALL=en_US.UTF-8 bash "$READINESS" 2>/dev/null)
+expect "readiness-report: a footnote mark after the score and after a row score validates" "$out" "validated successfully"
+# A non-breaking space is a space wherever the hook reads one: after a pipe, after "Score:", inside a category name
+nbsp=$'\302\240'
+spaced="${READINESS_REPORT_OK/Score: 50/Score:${nbsp}50}"; spaced="${spaced/| CI reliability | 50 |/|${nbsp}CI${nbsp}reliability${nbsp}|${nbsp}50${nbsp}|}"
+out=$(run_validator "$READINESS" "readiness-report.md" "$spaced")
+expect "readiness-report: non-breaking spaces validate" "$out" "validated successfully"
 # The sum keeps its decimal point where the locale writes a comma (BSD awk follows the locale).
 # ponytail: a system without this locale runs the case in the C locale, where it cannot fail.
 printf '%s\n' "${READINESS_REPORT_OK/50\/100/95/100}" >"$TMP/readiness-report.md"
@@ -248,6 +279,8 @@ expect_absent "readiness-report: success has no additionalContext" "$out" "addit
 
 # Emphasis placement on the score, level, cap and containment lines is not significant; the
 # score is out of 100
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/**Score:** **50**/**100**}")
+expect "readiness-report: a score line with the number alone in bold validates" "$out" "validated successfully"
 styled="${READINESS_REPORT_OK/\*\*Score: 50\/100\*\*/**Score**: 50/100}"
 styled="${styled/\*\*Level: L2 — Reviewed\*\*/**Level**: **L2** — Reviewed}"
 styled="${styled/\*\*Autonomy cap applied:\*\*/**Autonomy cap applied**:}"
