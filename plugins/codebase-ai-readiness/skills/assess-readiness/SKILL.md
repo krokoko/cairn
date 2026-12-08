@@ -192,8 +192,8 @@ Assign each category a score from 0-100, a whole number:
 
 ### Step 4: Calculate overall score
 
-The overall score is the weighted sum of the 15 category scores, rounded to the nearest integer, a
-half up (0-100): multiply each score by its weight in `references/scoring-rubric.md` and add the
+The overall score (0-100) is the weighted sum of the 15 category scores, rounded to the nearest
+integer, a half up: multiply each score by its weight in `references/scoring-rubric.md` and add the
 products. The Category Breakdown rows of the report carry the same 15 scores.
 
 ### Step 5: Determine autonomy level

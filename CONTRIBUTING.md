@@ -34,7 +34,7 @@ Key constraints:
 - [ ] `mise run build` passes locally
 - [ ] New skills documented in plugin `README.md` and root `README.md` if user-facing
 - [ ] Report-producing skills have hook validation and a report template reference
-- [ ] A shell command added to a reference, or changed there, has a test that runs it (`tests/validators/test_*_commands.py`)
+- [ ] A shell command added to a reference, or changed there, that decides a score, a cap or a count has a test that runs it (`tests/validators/test_*_commands.py`)
 - [ ] New tools and factual claims list a primary-source URL in the PR description
 - [ ] Versions match across marketplace entries and `plugin.json` / `.claude-plugin/plugin.json` / `.codex-plugin/plugin.json`
 - [ ] A version bump says in the PR description what users will notice. At merge, those lines open the GitHub release, tagged with the merge date and titled with each plugin's version: `gh release create <YYYY-MM-DD> --title "codebase-ai-readiness <version>, software-verification <version>" --generate-notes --notes "<those lines>"`

@@ -9,7 +9,7 @@ This guide explains how to create, validate, and test plugins for the Cairn mark
 - Python 3.11+ for reference integrity checks
 - Bash for hook scripts
 - `unzip` for the validator tests (without it the artifact read test is skipped, or fails on CI)
-- git for the tests that run shipped commands: they build repositories in a temporary directory. Where zsh is installed they run each command in zsh too
+- git for the tests that run shipped commands: they build repositories in a temporary directory. Where zsh is installed they run each command in zsh too; on CI zsh must be there, and the workflow installs it
 
 Install tools:
 
@@ -38,7 +38,7 @@ Custom markdownlint rules in `tools/`:
 
 - `markdownlint-skill-length.cjs` — SKILL.md hard max 400 lines / 6500 words (fails build); 350-line / 5500-word advisory printed to stderr without failing
 - `markdownlint-reference-length.cjs` — references max 150 lines
-- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format, length and directory match, description as a block scalar and its length, `compatibility` length, and no value that a YAML parser would reject, cut short or read as another type (the rule uses no YAML library and accepts only the forms it can read; `tests/validators/test_frontmatter_lint.cjs` tests it)
+- `markdownlint-frontmatter.cjs` — SKILL frontmatter: allowed keys (read from the schema), name format, length and directory match, description as a block scalar and its length, `compatibility` length, `allowed-tools` as one line with no `Bash` that names no command, and no value that a YAML parser would reject, cut short or read as another type (the rule uses no YAML library and accepts only the forms it can read; `tests/validators/test_frontmatter_lint.cjs` tests it)
 - `markdownlint-no-external-urls.cjs` — no external URLs in skills or references (the landscape link in `toolchain-catalog.md` is allowlisted)
 
 ## Creating a new plugin
@@ -65,7 +65,7 @@ Create `plugins/my-plugin/skills/my-skill/SKILL.md` with YAML frontmatter and a 
 
 Create `plugins/my-plugin/skills/my-skill/references/*.md`. Keep each file under 150 lines. Link them from `SKILL.md` (or from another linked reference) so `tools/validate-references.py` can reach them; an unlinked reference fails `mise run validate:refs`.
 
-A shell command in a reference is the only copy of that command, so test it there. `tests/validators/shipped.py` reads a command from its reference (a fenced block, the lines under a comment, one line or a code span) and runs it on files the test writes to a temporary directory, in bash with `failglob` and in zsh where it is installed. Add the test to the `test_*_commands.py` module of its topic, or to a new `tests/validators/test_*.py`: `run.sh` runs every such module. `test_shipped_commands.py` runs every fenced shell block of the skills in an empty repository; a block that holds a `<placeholder>` or calls `gh` is listed there with its reason.
+A shell command in a reference is the only copy of that command, so a test reads it from the reference. `tests/validators/shipped.py` reads a command from its reference (a fenced block, the lines under a comment, one line or a code span) and runs it on files the test writes to a temporary directory, in bash with `failglob` and in zsh where it is installed. Add the test to the `test_*_commands.py` module of its topic, or to a new `tests/validators/test_*.py`: `run.sh` runs every such module. `test_shipped_commands.py` runs every fenced shell block of the skills in an empty repository; a block that holds a `<placeholder>` or calls `gh` is listed there with its reason.
 
 ### 5. Add hooks (optional)
 

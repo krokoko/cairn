@@ -75,7 +75,7 @@ def test_skill_and_rubric_state_the_rule_the_hook_checks() -> None:
     assert "Assign each category a score from 0-100, a whole number:" in skill, "Step 3 asks for whole numbers: the hook adds up nothing else"
     step4 = skill.partition("### Step 4: Calculate overall score")[2].partition("### Step 5:")[0]
     computes = (
-        "The overall score is the weighted sum of the 15 category scores, rounded to the nearest integer, a half up (0-100): "
+        "The overall score (0-100) is the weighted sum of the 15 category scores, rounded to the nearest integer, a half up: "
         "multiply each score by its weight in `references/scoring-rubric.md` and add the products. "
         "The Category Breakdown rows of the report carry the same 15 scores."
     )
