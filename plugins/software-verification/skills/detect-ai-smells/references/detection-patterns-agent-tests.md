@@ -58,19 +58,19 @@ The AI009 and AI010 test-file commands of `detection-patterns-gates.md`, for Jav
 
 ```bash
 # Java and Kotlin test files with no error-path assertion (the default file names of Maven Surefire and Failsafe; first 20, then the total)
-git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertThrows|assertThatThrownBy|assertFails|assert.*(Exception|[Ee]rror)|catchThrowable|@Test\(.*expected|ExpectedException|shouldThrow[A-Za-z]*[ <]|fail\(' 2>/dev/null | awk 'NR<=20; END {print NR " in total"}'
+git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertThrows|assertThatThrownBy|assertFails|assert.*(Exception|[Ee]rror)|catchThrowable|@Test\(.*expected|ExpectedException|shouldThrow[A-Za-z]*[ <]|fail\(' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 # Java and Kotlin test files with no assertion call (first 20, then the total)
-git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Aa]ssert|(^|[^.[:alnum:]_]|Mockito\.)(v|coV)erify[A-Za-z]*[ ({]|StepVerifier|\b(expect|andExpect)[A-Za-z]*\(|@Test\(.*expected|fail\(|\.then\(\)|\.should\(|should[A-Z][A-Za-z]*[ <]|kotest\.(matchers|assertions)' 2>/dev/null | awk 'NR<=20; END {print NR " in total"}'
+git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Aa]ssert|(^|[^.[:alnum:]_]|Mockito\.)(v|coV)erify[A-Za-z]*[ ({]|StepVerifier|\b(expect|andExpect)[A-Za-z]*\(|@Test\(.*expected|fail\(|\.then\(\)|\.should\(|should[A-Z][A-Za-z]*[ <]|kotest\.(matchers|assertions)' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 # Go test files with no error-path assertion (first 20, then the total)
-git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Ee]rr == nil|(want|expect|expected|should)Err|Err[A-Z]|errors\.(Is|As)\(|(assert|require)\.(Error|EqualError|Panics)|recover\(\)' 2>/dev/null | awk 'NR<=20; END {print NR " in total"}'
+git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Ee]rr == nil|(want|expect|expected|should)Err|Err[A-Z]|errors\.(Is|As)\(|(assert|require)\.(Error|EqualError|Panics)|recover\(\)' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 # Go test files with no assertion call (first 20, then the total)
-git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '\b(t|b|f|tb)\.(Error|Fatal|Fail)|[Aa]ssert|testify|Expect\(|EXPECT\(|// (O|Unordered o)utput:' 2>/dev/null | awk 'NR<=20; END {print NR " in total"}'
+git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '\b(t|b|f|tb)\.(Error|Fatal|Fail)|[Aa]ssert|testify|Expect\(|EXPECT\(|// (O|Unordered o)utput:' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 ```
 
 Each test-file command, here and in `detection-patterns-gates.md`, reads only the files its selector
 matches; its comment names the languages. When no command of a check (error-path assertion, assertion
 call) selects the language of the tests (Rust tests kept inline in source files, .NET, C and C++, any
-other), its lists are empty and their totals are 0: record that check as "not checked", never as zero.
+other), its lists are empty and each ends with `0 files in total`: record that check as "not checked", never as zero.
 
 Hits are review prompts, not verdicts.
 

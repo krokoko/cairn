@@ -21,7 +21,7 @@ LEFT_OUT = {
     "detect-ai-smells/references/git-history-signals.md#5": "a placeholder for a pull request number, and calls gh",
 }
 # What no block may print on stderr. Every git call in the blocks that run either works on one commit or silences its
-# own error and says in its comment that it prints nothing then (the default branch is unknown), so a git error here
+# own error and says in its comment what it prints then (the default branch is unknown), so a git error here
 # is a fault of the command, not of the fixture. A missing file or directory is no fault: grep says so and goes on.
 FAULTS = {
     "command not found": "the shell runs a word that is no command",

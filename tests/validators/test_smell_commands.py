@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from shipped import VERIFICATION, after, line, main, run, tree
+from shipped import VERIFICATION, after, git, line, main, run, tree
 
 SMELLS = VERIFICATION / "detect-ai-smells"
 GATES = SMELLS / "references" / "detection-patterns-gates.md"
@@ -139,12 +139,12 @@ MASKS = {
 UNMASKED = ("      - run: mvn -B verify", "      - run: ./gradlew build", "      - run: pytest -x tests/", "      - run: npm test")
 
 
-def sample(command: str, root: Path) -> tuple[list[str], int]:
-    """The lines a command prints before its last one, and the total that last line gives."""
+def sample(command: str, root: Path, counted: str = "files") -> tuple[list[str], int]:
+    """The lines a command prints before its last one, and the total that last line gives; the line names what it counts."""
     printed = run(command, root)
     assert printed, "the command prints no total"
     number, _, label = printed[-1].partition(" ")
-    assert number.isdigit() and label == "in total", f"the last line is not a total: {printed[-1]!r}"
+    assert number.isdigit() and label == f"{counted} in total", f"the last line is not a total of {counted}: {printed[-1]!r}"
     return printed[:-1], int(number)
 
 
@@ -262,7 +262,7 @@ def test_failure_mask_search_reports_skipped_and_ignored_tests() -> None:
         ".gitlab-ci.yml": "\n".join(["lint:", "  script: make lint", *gitlab]) + "\n",
     }
     with tree(files) as root:
-        hits, total = sample(after(FORMAL, "Failure masks"), root)
+        hits, total = sample(after(FORMAL, "Failure masks"), root, "lines")
     reported = sorted(text.split(":", 2)[2] for text in hits)
     assert reported == sorted(MASKS.values()), reported
     assert total == len(MASKS), total
@@ -274,11 +274,11 @@ def test_failure_mask_search_reports_skipped_and_ignored_tests() -> None:
 def test_a_cut_list_of_failure_masks_ends_with_the_total() -> None:
     steps = [f"      - run: npm run check{number} || true" for number in range(45)]
     with tree({".github/workflows/ci.yml": "\n".join(["jobs:", "  build:", "    steps:", *steps]) + "\n"}) as root:
-        hits, total = sample(after(FORMAL, "Failure masks"), root)
+        hits, total = sample(after(FORMAL, "Failure masks"), root, "lines")
     assert (len(hits), total) == (40, 45), (len(hits), total)
 
 
-def test_a_cut_list_of_test_files_ends_with_the_total() -> None:
+def test_a_cut_list_of_test_files_or_added_lines_ends_with_the_total() -> None:
     # 25 test files that assert nothing for each selector: every list stops at 20.
     files: dict[str, str] = {}
     for number in range(25):
@@ -291,6 +291,20 @@ def test_a_cut_list_of_test_files_ends_with_the_total() -> None:
     sizes = {marker: (len(lines), total) for marker, (lines, total) in found.items()}
     both = NO_ERROR_PATH["Python, JS/TS, Ruby"][1]  # this command selects the Python and the TypeScript files
     assert sizes == {marker: (20, 50 if marker == both else 25) for marker in found}, sizes
+    # 45 lines that raise, added on a feature branch: the list stops at 40. With nothing to compare, the total is 0.
+    # ponytail: origin/main is a ref written by hand and origin/HEAD is never set, so a default branch of another name is not run.
+    command = after(GATES, "added error-handling lines on a feature branch")
+    added = [f"        raise ValueError('check {number}')" for number in range(45)]
+    with tree({"src/checks.py": "def check(value):\n    return value\n"}, commit=True) as root:
+        unknown = sample(command, root, "lines")  # no origin/main: the base branch is not known
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        default = sample(command, root, "lines")  # on the default branch: nothing was added
+        git(root, "checkout", "-q", "-b", "feature")
+        (root / "src" / "checks.py").write_text("def check(value):\n    if not value:\n" + "\n".join(added) + "\n    return value\n", encoding="utf-8")
+        git(root, "commit", "-q", "-am", "feature")
+        rows, total = sample(command, root, "lines")
+    assert (unknown, default) == (([], 0), ([], 0)), f"no line and a total of 0 where there is nothing to compare: {unknown}, {default}"
+    assert (rows, total) == ([f"+{text}" for text in added[:40]], 45), f"the first 40 of the 45 added lines, in order: {len(rows)} shown, {total} in total"
 
 
 def test_port_and_timeout_counts_are_per_file_and_not_cut() -> None:
@@ -312,7 +326,7 @@ def test_a_language_no_command_selects_is_recorded_as_not_checked() -> None:
     with tree(files, commit=True) as root:
         found = {marker: listed(after(path, marker), root) for path, marker in [*NO_ASSERTION.values(), *NO_ERROR_PATH.values()]}
     assert not any(found.values()), f"a command selects Rust, .NET or C++ tests, so the reference must stop calling them not checked: {found}"
-    assert '"not checked"' in AGENT_TESTS.read_text(encoding="utf-8"), "the reference does not say what an empty list means for such a language"
+    assert '"not checked"' in line(AGENT_TESTS, "`0 files in total`"), "the reference does not say what a total of 0 means for such a language"
     for smell in ("For AI009 (Happy-Path-Only Coverage):", "For AI010 (Vacuous Tests):"):
         assert '"not checked"' in line(SMELLS / "SKILL.md", smell), f"the grade rule that starts with {smell!r} does not say what to record"
 
