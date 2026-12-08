@@ -106,11 +106,11 @@ const tests = {
     fails(skill(`description: "${text}"`), BLOCK_SCALAR);
     fails(skill(`description: '${text}'`), BLOCK_SCALAR);
     fails(skill("description:", `  ${text}`), BLOCK_SCALAR);
-    for (const header of ["|", ">", "|-", ">+", "|2", ">2-", "|+2"]) {
+    for (const header of ["|", ">", "|-", ">+"]) {
       passes(skill(`description: ${header}`, `  ${text}`));
     }
-    // A header that a parser rejects starts no block scalar.
-    for (const header of ["|0", "|+-", "|10"]) {
+    // An indentation digit is not read, and a header that a parser rejects starts no block scalar.
+    for (const header of ["|2", ">2-", "|+2", "|0", "|+-", "|10"]) {
       fails(skill(`description: ${header}`, `  ${text}`), BLOCK_SCALAR);
     }
   },
@@ -129,7 +129,9 @@ const tests = {
     const cases = files.map((file) => [file, frontMatterOf(fs.readFileSync(file, "utf8"))]);
 
     const guidelines = fs.readFileSync(path.join(REPO_ROOT, "docs", "DESIGN_GUIDELINES.md"), "utf8");
-    const section = guidelines.split("\n### YAML frontmatter\n")[1].split("\n### ")[0];
+    const parts = guidelines.split("\n### YAML frontmatter\n");
+    check(parts.length === 2, 'docs/DESIGN_GUIDELINES.md has no "### YAML frontmatter" section: the template is read from it');
+    const section = parts[1].split("\n### ")[0];
     const template = frontMatterOf(section.match(/```yaml\n([\s\S]*?)```/)[1]);
     const directory = template.find((line) => line.startsWith("name: ")).slice("name: ".length);
     cases.push([`plugins/sample/skills/${directory}/SKILL.md`, template]);
@@ -161,7 +163,7 @@ const tests = {
   },
 
   test_plain_value_that_starts_with_an_indicator_fails() {
-    for (const value of ["@scope/tool", "*", "[x]", "{x}", "&anchor text", "!tag", "- item", "? key", ": x", "%x", "`x`", "#x", ",x"]) {
+    for (const value of ["@scope/tool", "*", "{x}", "&anchor text", "!tag", "- item", "? key", ": x", "%x", "`x`", "#x", ",x", "]x", "}x", "| text", "> text"]) {
       fails(skill(`allowed-tools: ${value}`), /"allowed-tools" starts with ".*in quotes/);
     }
     passes(skill("allowed-tools: '@scope/tool'"));
@@ -171,7 +173,10 @@ const tests = {
 
   // A parser reads these as a number, a date, a boolean or null: the schema asks for a string.
   test_plain_value_read_as_another_type_fails() {
-    for (const value of ["1.0", "2", "1_000", "1e3", "0x1F", "12:30", "2026-12-08", "true", "No", "on", "null", "~"]) {
+    const numbers = ["1.0", "2", "1_000", "1,000", "1e3", "0x1F", "0b11", "0o17", "12:30", "+1", ".5"];
+    const dates = ["2026-12-08", "2026-1-8", "2026-12-08 10:00:00", "2026-12-08T10:00:00Z", "2026-12-08t10:00:00z"];
+    const words = ["true", "false", "yes", "No", "on", "off", "y", "N", "null", "~", "=", "<<", ".inf", "+.inf", ".NaN"];
+    for (const value of [...numbers, ...dates, ...words]) {
       fails(skill("metadata:", `  version: ${value}`), /"metadata\.version" is read by a YAML parser as a number, a date, a boolean or null.* in quotes/);
     }
     fails(skill("metadata:", "  on: weekdays"), /metadata key "on"/);
@@ -249,12 +254,10 @@ const tests = {
     fails(skill("description: |", `    ${text}`, "  A second line that starts before the first one."), uneven);
     fails(skill("description: |", `\t${text}`), uneven);
     fails(skill("description: |", `  ${text}`, "  \tA line with a tab in its indentation."), uneven);
-    fails(skill("description: |4", `  ${text}`), uneven);
     fails(skill("description: |", "      ", `  ${text}`), uneven);
     // A line that holds a tab alone is not blank: a parser stops at the tab.
     fails(skill("description: |", "\t", `  ${text}`), uneven);
     passes(skill("description: |", `  ${text}`, "", "    A deeper line.", "  # not a comment"));
-    passes(skill("description: |4", `    ${text}`));
   },
 
   test_metadata_must_hold_indented_entries() {
@@ -267,13 +270,11 @@ const tests = {
   },
 
   test_name_is_read_as_a_parser_reads_it() {
-    // A block scalar ends with a line break unless its header has "-": that name matches no directory.
-    check(
-      JSON.stringify(contexts(skill("name: |", "  sample-skill"))) === '["Invalid name format","Name/directory mismatch"]' &&
-        errorsOf(skill("name: |", "  sample-skill"))[0].includes('"sample-skill\\n"'),
-      `name in a block scalar reports ${JSON.stringify(errorsOf(skill("name: |", "  sample-skill")))}`
-    );
-    passes(skill("name: |-", "  sample-skill"));
+    // A block scalar adds a line break, keeps a blank line above the name and the spaces after it: parsers read
+    // "sample-skill\n", "\nsample-skill" and "sample-skill  ". The name is read on the key line only.
+    for (const lines of [["name: |", "  sample-skill"], ["name: |-", "  sample-skill"], ["name: |-", "", "  sample-skill"], ["name: >-", "  sample-skill  "]]) {
+      fails(skill(...lines), /Name in a block scalar: Write the name on the key line/);
+    }
     passes(skill('name: "sample-skill"'));
     // Only spaces are dropped at the end of a value: a no-break space stays in the name.
     check(
@@ -285,9 +286,50 @@ const tests = {
     fails(skill("name:"), /"name" has no value/);
   },
 
-  // The checks the rule had before still report, each once.
+  test_name_format_and_length() {
+    for (const name of ["Sample-Skill", "sample_skill", "sample--skill", "sample-skill-", "1sample"]) {
+      fails(skill(`name: ${name}`), /Invalid name format: /, `plugins/sample/skills/${name}/SKILL.md`);
+    }
+    const long = "a".repeat(65);
+    fails(skill(`name: ${long}`), /Name too long: .*current: 65\)/, `plugins/sample/skills/${long}/SKILL.md`);
+    passes(skill(`name: ${long.slice(1)}`), `plugins/sample/skills/${long.slice(1)}/SKILL.md`);
+    // Spaces at the end of a value are not part of it.
+    passes(skill("name: sample-skill   "));
+  },
+
+  test_description_limits_count_one_character_per_line_break() {
+    fails(skill("description: |-", `  ${"x".repeat(19)}`), /Description too short: .*current: 19\)/);
+    // The minimum counts one character per line break, however deep the next line is indented.
+    fails(skill("description: |-", ...Array(10).fill("    x")), /Description too short: .*current: 19\)/);
+    passes(skill("description: |-", `  ${"x".repeat(20)}`));
+    passes(skill("description: |-", `  ${"x".repeat(1024)}`));
+    fails(skill("description: |-", `  ${"x".repeat(1000)}`, `  ${"x".repeat(24)}`), /Description too long: .*current: 1025\)/);
+    // Under "|" a parser keeps the blank line and the deeper indentation: 500 + 2 + 522 + 1 and 1018 + 1 + 8 + 1.
+    fails(skill("description: |", `  ${"x".repeat(500)}`, "", `  ${"x".repeat(522)}`), /Description too long: .*current: 1025\)/);
+    fails(skill("description: |", `  ${"x".repeat(1018)}`, "      xxxx"), /Description too long: .*current: 1028\)/);
+    passes(skill("description: >-", `  ${"x".repeat(500)}`, `  ${"x".repeat(523)}`));
+    fails(["---", NAME, "description: |", "---"], /Missing description: /);
+  },
+
+  test_more_characters_and_metadata_shapes() {
+    for (const [char, code] of [["\x7f", "007F"], ["\u0080", "0080"], ["\ufffe", "FFFE"], ["\ud800", "D800"]]) {
+      fails(skill(`license: MIT${char}`), new RegExp(`Invalid character: .*<U\\+${code}>`));
+    }
+    fails(skill("metadata: x", "  author: example"), /Invalid metadata: "metadata" must hold/);
+    passes(skill("metadata:", "  a.b: c"));
+    passes(skill("description: |", "  Checks whether the build is green.", "      ", "  Use when asked about the build."));
+  },
+
+  test_allowed_tools_written_as_a_list_fails() {
+    const how = /Tools written as a list: Write "allowed-tools" as one line of tool names separated by spaces/;
+    fails(skill("allowed-tools: [Read, Glob, Grep]"), how);
+    fails(skill("allowed-tools:", "  - Read", "  - Grep"), how);
+    // A list in another key keeps the message of its form.
+    fails(skill("license: [MIT]"), /"license" starts with "\[".*in quotes/);
+  },
+
   test_allowed_tools_does_not_pre_approve_the_whole_shell() {
-    for (const value of ["Read Bash Glob Grep", "Bash", "Read, Bash, Grep", "Read Bash(*)", "Bash(:*) Read", '"Read Bash"']) {
+    for (const value of ["Read Bash Glob Grep", "Bash", "Read, Bash, Grep", "Read,Bash", "Read Bash(*)", "Bash(:*) Read", "Bash()", "Bash( * )", '"Read Bash"']) {
       fails(skill(`allowed-tools: ${value}`), /Shell pre-approved: .*Leave Bash out/);
     }
     // A named command is not the whole shell, and a tool whose name only starts with Bash is another tool.
@@ -296,6 +338,7 @@ const tests = {
     passes(skill("allowed-tools: Read BashOutput"));
   },
 
+  // The checks the rule had before still report, each once.
   test_earlier_checks_still_report() {
     fails(skill("argument-hint: [path]"), /Unknown property: Unknown frontmatter property: "argument-hint"/);
     fails(skill("Version: 2"), /Unknown property: Unknown frontmatter property: "Version"/);

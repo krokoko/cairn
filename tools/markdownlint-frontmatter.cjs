@@ -42,14 +42,17 @@ const ALLOWED_PROPERTIES = loadAllowedProperties();
 
 // "key: value": spaces after the colon, no tab; the value may be absent.
 const ENTRY = "([A-Za-z][\\w.-]*):(?: +([^\\t]*))?$";
-// Header of a block scalar: | or >, then an indentation digit and a chomping sign in either order.
-const BLOCK = /^[|>](?:([1-9])[+-]?|[+-]([1-9])?)?$/;
+// Header of a block scalar: | or >, then an optional chomping sign. An indentation digit is not read:
+// no skill needs one and parsers disagree on it.
+const BLOCK = /^[|>][+-]?$/;
 // One quoted string up to the end of the line, with no backslash inside double quotes.
 const QUOTED = /^(?:'((?:[^']|'')*)'|"([^"\\]*)")$/;
 // Unquoted text that some parser reads as null, a boolean, a number or a date (YAML 1.1 or 1.2).
 // A number is matched after "," and "_" are taken out: the parsers that allow them drop them.
-// ponytail: the patterns are wider than what any one parser reads this way, so a few texts that
-// every parser keeps as text ("0x", "y") are refused too; in quotes they pass.
+// ponytail: the patterns are wider than what the common parsers read this way, so a few texts that
+// every parser keeps as text ("0x", "y") are refused too; in quotes they pass. Not covered: a sign
+// after 0o or 0b ("0o-7"), a doubled sign ("+-8") and a bare exponent ("e1"), each read as a number
+// by one less common parser.
 const WORD = /^(?:~|=|<<|null|true|false|yes|no|on|off|y|n|[-+]?\.(?:inf|nan))$/i;
 const NUMBER = /^[-+]?(?=.*[0-9])(?:0x[0-9a-f]*|0b[01]*|0o[0-7]*|(?:[0-9]+(?::[0-9]+)*\.?[0-9]*|\.[0-9]*)(?:e[-+]?[0-9]+)?)$/i;
 const DATE = /^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:(?:t| +)[0-9]{1,2}:[0-9]{1,2}.*)?$/i;
@@ -100,7 +103,7 @@ function plainProblem(text) {
     return 'holds ": " or ends with ":", where a YAML parser reads a nested key.';
   }
   if (text.includes(" #")) {
-    return 'holds " #", where a YAML parser starts a comment and drops the rest.';
+    return 'holds " #", where a YAML parser starts a comment and drops the rest. Move a comment to its own line. To keep the text in the value:';
   }
   if (isOtherType(text)) {
     return "is read by a YAML parser as a number, a date, a boolean or null, not as text.";
@@ -108,9 +111,9 @@ function plainProblem(text) {
   return "";
 }
 
-// The text a parser reads for an entry whose key is indented by `indent`: { value }, or { error }
+// The text a parser reads for an entry: { value }, or { error }
 // with what is wrong and how to write the value when the entry is in no form this rule reads.
-function readScalar({ rest, below }, indent) {
+function readScalar({ rest, below }) {
   const header = rest.match(BLOCK);
   const first = below.findIndex((line) => !isBlank(line));
   if (header) {
@@ -118,19 +121,20 @@ function readScalar({ rest, below }, indent) {
     const uneven = below.some((line, index) =>
       isBlank(line) ? index < first && line.length > textIndent.length : !line.startsWith(textIndent) || /^ *\t/.test(line)
     );
-    if (uneven || (first !== -1 && textIndent.length < indent.length + Number(header[1] || header[2] || 1))) {
+    if (uneven) {
       return {
         error:
           "is a block scalar whose text a YAML parser cannot read. Indent every line of the text with " +
-          'spaces, at least as far as its first line, and as far as the digit after "|" or ">" says when there is one.',
+          "spaces, at least as far as its first line, and leave no spaces on an empty line above the text.",
       };
     }
-    // ponytail: the text is measured after each run of line breaks and indentation is replaced
-    // by one space, plus the line break a parser adds at the end unless the header has "-". A
-    // parser counts differently where the text has blank or deeper lines, or where "+" keeps
-    // blank lines at the end. Read the text line by line if a limit ever needs the exact count.
+    // The value is the text with each run of line breaks and indentation replaced by one space, plus the
+    // line break a parser adds at the end unless the header has "-": a parser never reads fewer characters.
+    // `longest` counts every line as written after the indentation of the first one, which is what a parser
+    // reads under "|" and never less than what it reads under ">": a maximum is checked against it.
     const text = below.join("\n").replace(/\s*\n\s*/g, " ").trim();
-    return { value: text && !rest.includes("-") ? `${text}\n` : text };
+    const longest = below.map((line) => line.slice(textIndent.length)).join("\n").length + (rest.includes("-") ? 0 : 1);
+    return { value: text && !rest.includes("-") ? `${text}\n` : text, longest };
   }
   if (first !== -1) {
     return {
@@ -179,12 +183,13 @@ module.exports = {
     }
 
     const lines = frontMatterLines.filter((line) => line !== "---");
-    const fail = (context, detail) => onError({ lineNumber: 2, detail, context });
+    const fail = (context, detail) => onError({ lineNumber: 1, detail, context });
 
-    const unreadable = lines.join("\n").match(UNREADABLE);
-    if (unreadable) {
-      const code = unreadable[0].codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
-      fail("Invalid character", `Frontmatter holds the character U+${code}, which a YAML parser rejects or reads as a line break. Remove it.`);
+    const unreadable = lines.find((line) => UNREADABLE.test(line));
+    if (unreadable !== undefined) {
+      const code = unreadable.match(UNREADABLE)[0].codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+      const shown = JSON.stringify(unreadable.replace(UNREADABLE, `<U+${code}>`));
+      fail("Invalid character", `Frontmatter line ${shown} holds the character U+${code} where <U+${code}> stands: a YAML parser rejects it or reads it as a line break. Remove it.`);
     }
 
     // The entries at one indentation; the lines a parser would not read as entries are reported.
@@ -203,12 +208,15 @@ module.exports = {
       return entries;
     };
     // The text of an entry, or null when its form was reported.
-    const textOf = (entry, indent, label) => {
-      const { value, error } = readScalar(entry, indent);
+    // The most characters a parser reads for a block scalar, by label; other values have one reading.
+    const longest = new Map();
+    const textOf = (entry, label) => {
+      const { value, error, longest: most } = readScalar(entry);
       if (error) {
         fail("Invalid value", `"${label}" ${error}`);
         return null;
       }
+      longest.set(label, most === undefined ? value.length : most);
       return value;
     };
 
@@ -219,7 +227,7 @@ module.exports = {
       values.set(key, null);
       if (!ALLOWED_PROPERTIES.has(key)) {
         onError({
-          lineNumber: 2,
+          lineNumber: 1,
           detail: `Unknown frontmatter property: "${key}"`,
           context: "Unknown property",
         });
@@ -234,7 +242,7 @@ module.exports = {
           if (isOtherType(child.key)) {
             fail("Invalid metadata", `The metadata key "${child.key}" is read by a YAML parser as a boolean or null, not as text. Rename it.`);
           }
-          textOf(child, indent, `metadata.${child.key}`);
+          textOf(child, `metadata.${child.key}`);
         }
       } else if (key === "description" && !BLOCK.test(entry.rest)) {
         fail(
@@ -242,29 +250,34 @@ module.exports = {
           'Write the description as a block scalar: "description: |" on the key line and the text on indented lines ' +
             'below it. On the key line, a YAML parser rejects a description that holds ": " and cuts one short at " #".'
         );
+      } else if (key === "name" && BLOCK.test(entry.rest)) {
+        // The name is compared letter for letter, and a block scalar adds line breaks and keeps spaces.
+        fail("Name in a block scalar", 'Write the name on the key line ("name: my-skill"), not in a block scalar.');
+      } else if (key === "allowed-tools" && (entry.rest.startsWith("[") || entry.below.some((line) => /^ *- /.test(line)))) {
+        fail("Tools written as a list", 'Write "allowed-tools" as one line of tool names separated by spaces ("allowed-tools: Read Glob Grep"), not as a YAML list.');
       } else {
-        values.set(key, textOf(entry, "", key));
+        values.set(key, textOf(entry, key));
       }
     }
 
     const name = values.get("name");
     if (name === undefined) {
       onError({
-        lineNumber: 2,
+        lineNumber: 1,
         detail: 'Frontmatter must include "name" field',
         context: "Missing name",
       });
     } else if (name !== null) {
       if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
         onError({
-          lineNumber: 2,
+          lineNumber: 1,
           detail: `Skill name must start with a lowercase letter and use only a-z, 0-9 and single hyphens, with no leading, trailing or doubled hyphen: ${JSON.stringify(name)}`,
           context: "Invalid name format",
         });
       }
       if (name.length > 64) {
         onError({
-          lineNumber: 2,
+          lineNumber: 1,
           detail: `Skill name exceeds 64 characters (current: ${name.length})`,
           context: "Name too long",
         });
@@ -272,7 +285,7 @@ module.exports = {
       const dirName = path.basename(path.dirname(params.name));
       if (name !== dirName) {
         onError({
-          lineNumber: 2,
+          lineNumber: 1,
           detail: `Skill name ${JSON.stringify(name)} must match directory "${dirName}"`,
           context: "Name/directory mismatch",
         });
@@ -284,29 +297,29 @@ module.exports = {
       // Its form was reported above.
     } else if (!description) {
       onError({
-        lineNumber: 2,
+        lineNumber: 1,
         detail: 'Frontmatter must include "description" field',
         context: "Missing description",
       });
     } else if (description.length < 20) {
       onError({
-        lineNumber: 2,
+        lineNumber: 1,
         detail: `Description must be at least 20 characters (current: ${description.length})`,
         context: "Description too short",
       });
-    } else if (description.length > 1024) {
+    } else if (longest.get("description") > 1024) {
       onError({
-        lineNumber: 2,
-        detail: `Description exceeds 1024 characters (current: ${description.length})`,
+        lineNumber: 1,
+        detail: `Description exceeds 1024 characters (current: ${longest.get("description")})`,
         context: "Description too long",
       });
     }
 
     const compatibility = values.get("compatibility");
-    if (typeof compatibility === "string" && (compatibility.length < 1 || compatibility.length > 500)) {
+    if (typeof compatibility === "string" && (compatibility.length < 1 || longest.get("compatibility") > 500)) {
       onError({
-        lineNumber: 2,
-        detail: `"compatibility" must be 1-500 characters when present (current: ${compatibility.length})`,
+        lineNumber: 1,
+        detail: `"compatibility" must be 1-500 characters when present (current: ${compatibility.length < 1 ? 0 : longest.get("compatibility")})`,
         context: "Invalid compatibility",
       });
     }
