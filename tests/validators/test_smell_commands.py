@@ -305,6 +305,30 @@ def test_a_cut_list_of_test_files_or_added_lines_ends_with_the_total() -> None:
         rows, total = sample(command, root, "lines")
     assert (unknown, default) == (([], 0), ([], 0)), f"no line and a total of 0 where there is nothing to compare: {unknown}, {default}"
     assert (rows, total) == ([f"+{text}" for text in added[:40]], 45), f"the first 40 of the 45 added lines, in order: {len(rows)} shown, {total} in total"
+    # A file added under a path that holds one of the words is a diff header ("+++ b/src/catch/..."), not an added line.
+    with tree({"README.md": "# Fixture\n"}, commit=True) as root:
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(root, "checkout", "-q", "-b", "feature")
+        (root / "src" / "catch").mkdir(parents=True)
+        (root / "src" / "catch" / "handler.py").write_text("def handle(event):\n    return event\n", encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "feature")
+        header = sample(command, root, "lines")
+    assert header == ([], 0), f"the header of a new file is counted as an added error-handling line: {header}"
+
+
+def test_test_files_with_hard_names_are_listed() -> None:
+    """git quotes a path that holds a non-ASCII letter or a double quote unless it is asked with -z, and grep takes a
+    path that starts with a dash for an option: either way the file dropped out of the list with nothing said."""
+    empty = {"Python": "def test_it():\n    print(1)\n", "Go": "package pkg\n"}
+    names = {"Python": ("tests/café/test_menu.py", "-x/test_dash.py", 'tests/say "hi"/test_quote.py'), "Go": ("pkg/café/menu_test.go", "-x/dash_test.go")}
+    with tree({name: empty[language] for language, group in names.items() for name in group}, commit=True) as root:
+        found = {language: listed(after(*NO_ASSERTION[language]), root) for language in names}
+        error_path = listed(after(*NO_ERROR_PATH["Go"]), root)
+        prints = run(after(AGENT_TESTS, "Python test files where value prints outnumber assertions"), root)
+    assert found == {language: sorted(group) for language, group in names.items()}, f"each file is listed under its own name: {found}"
+    assert error_path == sorted(names["Go"]), error_path
+    assert sorted(prints) == sorted(f"{name} prints=1 asserts=0" for name in names["Python"]), f"the loop reads the same files: {prints}"
 
 
 def test_port_and_timeout_counts_are_per_file_and_not_cut() -> None:

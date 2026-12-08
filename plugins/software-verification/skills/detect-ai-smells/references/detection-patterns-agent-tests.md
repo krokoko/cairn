@@ -39,13 +39,13 @@ change that needs human review. An LLM reviewer alone is not a sufficient gate f
 
 ```bash
 # Python test files where value prints outnumber assertions
-git ls-files | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' | while read -r f; do
-  a=$(grep -cE '^[[:space:]]*assert |self\.assert|pytest\.raises' "$f")
-  p=$(grep -cE '^[[:space:]]*print\(' "$f")
+git ls-files -z | tr '\0' '\n' | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' | while IFS= read -r f; do
+  a=$(grep -cE '^[[:space:]]*assert |self\.assert|pytest\.raises' -- "$f")
+  p=$(grep -cE '^[[:space:]]*print\(' -- "$f")
   [ "$p" -gt "$a" ] && echo "$f prints=$p asserts=$a"
 done
 # Scratch reproduction scripts committed outside the test tree
-git ls-files | grep -E '(^|/)(repro|reproduce|debug|scratch)[_-][^/]*\.(py|js|ts)$'
+git ls-files -z | tr '\0' '\n' | grep -E '(^|/)(repro|reproduce|debug|scratch)[_-][^/]*\.(py|js|ts)$'
 # Property tests starved of inputs (defaults: Hypothesis 100, fast-check 100, proptest 256)
 grep -rnE 'max_examples *= *[0-9]{1,2}\b|numRuns: *[0-9]{1,2}\b|cases: *[0-9]{1,2}\b|with_cases\([0-9]{1,2}\)|PROPTEST_CASES[=:] *[0-9]{1,2}\b' test/ tests/ __tests__/ src/ .github/ 2>/dev/null
 # Generator health checks, failure persistence or shrinking switched off
@@ -58,19 +58,20 @@ The AI009 and AI010 test-file commands of `detection-patterns-gates.md`, for Jav
 
 ```bash
 # Java and Kotlin test files with no error-path assertion (the default file names of Maven Surefire and Failsafe; first 20, then the total)
-git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertThrows|assertThatThrownBy|assertFails|assert.*(Exception|[Ee]rror)|catchThrowable|@Test\(.*expected|ExpectedException|shouldThrow[A-Za-z]*[ <]|fail\(' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
+git ls-files -z | tr '\0' '\n' | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertThrows|assertThatThrownBy|assertFails|assert.*(Exception|[Ee]rror)|catchThrowable|@Test\(.*expected|ExpectedException|shouldThrow[A-Za-z]*[ <]|fail\(' -- 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 # Java and Kotlin test files with no assertion call (first 20, then the total)
-git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Aa]ssert|(^|[^.[:alnum:]_]|Mockito\.)(v|coV)erify[A-Za-z]*[ ({]|StepVerifier|\b(expect|andExpect)[A-Za-z]*\(|@Test\(.*expected|fail\(|\.then\(\)|\.should\(|should[A-Z][A-Za-z]*[ <]|kotest\.(matchers|assertions)' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
+git ls-files -z | tr '\0' '\n' | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Aa]ssert|(^|[^.[:alnum:]_]|Mockito\.)(v|coV)erify[A-Za-z]*[ ({]|StepVerifier|\b(expect|andExpect)[A-Za-z]*\(|@Test\(.*expected|fail\(|\.then\(\)|\.should\(|should[A-Z][A-Za-z]*[ <]|kotest\.(matchers|assertions)' -- 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 # Go test files with no error-path assertion (first 20, then the total)
-git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Ee]rr == nil|(want|expect|expected|should)Err|Err[A-Z]|errors\.(Is|As)\(|(assert|require)\.(Error|EqualError|Panics)|recover\(\)' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
+git ls-files -z | tr '\0' '\n' | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Ee]rr == nil|(want|expect|expected|should)Err|Err[A-Z]|errors\.(Is|As)\(|(assert|require)\.(Error|EqualError|Panics)|recover\(\)' -- 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 # Go test files with no assertion call (first 20, then the total)
-git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '\b(t|b|f|tb)\.(Error|Fatal|Fail)|[Aa]ssert|testify|Expect\(|EXPECT\(|// (O|Unordered o)utput:' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
+git ls-files -z | tr '\0' '\n' | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '\b(t|b|f|tb)\.(Error|Fatal|Fail)|[Aa]ssert|testify|Expect\(|EXPECT\(|// (O|Unordered o)utput:' -- 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
 ```
 
 Each test-file command, here and in `detection-patterns-gates.md`, reads only the files its selector
 matches; its comment names the languages. When no command of a check (error-path assertion, assertion
 call) selects the language of the tests (Rust tests kept inline in source files, .NET, C and C++, any
 other), its lists are empty and each ends with `0 files in total`: record that check as "not checked", never as zero.
+The lists come from git: where it prints `fatal: not a git repository`, every list is empty too, and both checks are "not checked".
 
 Hits are review prompts, not verdicts.
 

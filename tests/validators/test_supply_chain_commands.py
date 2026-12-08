@@ -153,6 +153,17 @@ def test_nested_checkouts_and_ignored_directories_are_not_read() -> None:
     assert installers == [("Dockerfile", installer), ("services/Dockerfile", installer)], f"one installer per Dockerfile of the tree: {installers}"
 
 
+def test_files_with_hard_names_are_read() -> None:
+    """A path with a non-ASCII letter (git quotes it unless asked with -z) and one that starts with a dash (an option to grep)."""
+    installer = "RUN curl -fsSL https://example.com/setup | bash -"
+    files = {"déploiement/Dockerfile": f"FROM node:latest\n{installer}\n", "-x/requirements.txt": "requests\n"}
+    with tree(files, commit=True) as root:
+        found = hits(run(block(GATES, "requirements"), root))
+        installers = hits(run(after(SUPPLY, "installers run straight from a download"), root))
+    assert found == [("-x/requirements.txt", "requests"), ("déploiement/Dockerfile", "FROM node:latest")], f"both files are read under their own names: {found}"
+    assert installers == [("déploiement/Dockerfile", installer)], installers
+
+
 def test_outside_a_git_repository_the_git_lists_are_empty_and_git_says_so() -> None:
     """A plain directory, such as an unpacked source archive: the commands that list files from git read none of them."""
     step = f"run: {INSTALLERS[0]}"
