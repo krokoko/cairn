@@ -139,14 +139,27 @@ MASKS = {
 UNMASKED = ("      - run: mvn -B verify", "      - run: ./gradlew build", "      - run: pytest -x tests/", "      - run: npm test")
 
 
+def sample(command: str, root: Path) -> tuple[list[str], int]:
+    """The lines a command prints before its last one, and the total that last line gives."""
+    printed = run(command, root)
+    assert printed, "the command prints no total"
+    number, _, label = printed[-1].partition(" ")
+    assert number.isdigit() and label == "in total", f"the last line is not a total: {printed[-1]!r}"
+    return printed[:-1], int(number)
+
+
 def listed(command: str, root: Path) -> list[str]:
-    """The files a command lists, sorted."""
-    return sorted(run(command, root))
+    """The files a command lists, sorted. The list is not cut, so the total is the number of files."""
+    files, total = sample(command, root)
+    assert total == len(files), f"{total} in total under a list of {len(files)} files"
+    return sorted(files)
 
 
 def per_file(command: str, root: Path) -> dict[str, int]:
     """The `uniq -c` lines of a command as path -> count: the padding of the count differs between systems."""
-    return {path: int(count) for count, path in (text.split(None, 1) for text in run(command, root))}
+    pairs = [text.split(None, 1) for text in run(command, root)]
+    assert all(len(pair) == 2 and pair[0].isdigit() for pair in pairs), f"not a count and a path on each line: {pairs[:2]}"
+    return {path: int(count) for count, path in pairs}
 
 
 def exposure(fragment: str) -> str:
@@ -249,11 +262,45 @@ def test_failure_mask_search_reports_skipped_and_ignored_tests() -> None:
         ".gitlab-ci.yml": "\n".join(["lint:", "  script: make lint", *gitlab]) + "\n",
     }
     with tree(files) as root:
-        reported = sorted(text.split(":", 2)[2] for text in run(after(FORMAL, "Failure masks"), root))
+        hits, total = sample(after(FORMAL, "Failure masks"), root)
+    reported = sorted(text.split(":", 2)[2] for text in hits)
     assert reported == sorted(MASKS.values()), reported
+    assert total == len(MASKS), total
     row = line(ASSESS / "references" / "gate-integrity.md", "| Binding: unmasked |")
     missing = [flag for flag in MASKS if f"`{flag}`" not in row]
     assert not missing, f"the Binding: unmasked row does not name {missing}"
+
+
+def test_a_cut_list_of_failure_masks_ends_with_the_total() -> None:
+    steps = [f"      - run: npm run check{number} || true" for number in range(45)]
+    with tree({".github/workflows/ci.yml": "\n".join(["jobs:", "  build:", "    steps:", *steps]) + "\n"}) as root:
+        hits, total = sample(after(FORMAL, "Failure masks"), root)
+    assert (len(hits), total) == (40, 45), (len(hits), total)
+
+
+def test_a_cut_list_of_test_files_ends_with_the_total() -> None:
+    # 25 test files that assert nothing for each selector: every list stops at 20.
+    files: dict[str, str] = {}
+    for number in range(25):
+        files[f"tests/test_{number}.py"] = "def test_it():\n    print(1)\n"
+        files[f"web/case{number}.test.ts"] = "test('case', () => {\n  console.log(1);\n});\n"
+        files[f"src/test/java/Case{number}Test.java"] = "class Case { }\n"
+        files[f"pkg/case{number}_test.go"] = "package pkg\n"
+    with tree(files, commit=True) as root:
+        found = {marker: sample(after(path, marker), root) for path, marker in [*NO_ASSERTION.values(), *NO_ERROR_PATH.values()]}
+    sizes = {marker: (len(lines), total) for marker, (lines, total) in found.items()}
+    both = NO_ERROR_PATH["Python, JS/TS, Ruby"][1]  # this command selects the Python and the TypeScript files
+    assert sizes == {marker: (20, 50 if marker == both else 25) for marker in found}, sizes
+
+
+def test_port_and_timeout_counts_are_per_file_and_not_cut() -> None:
+    files = {
+        "src/ports.ts": "".join(f"export const service{number} = 'localhost:8080/{number}';\n" for number in range(30)),
+        "src/retry.ts": "".join(f"export const timeout{number} = 30000;\n" for number in range(30)),
+    }
+    with tree(files) as root:
+        found = {fragment: per_file(exposure(fragment), root) for fragment in ("8080", "timeout")}
+    assert found == {"8080": {"src/ports.ts": 30}, "timeout": {"src/retry.ts": 30}}, found
 
 
 def test_a_language_no_command_selects_is_recorded_as_not_checked() -> None:
