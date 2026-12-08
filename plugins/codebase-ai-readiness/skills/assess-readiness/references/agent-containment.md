@@ -20,8 +20,8 @@ on its own, but unattended operation (L4+) without it is unbounded risk. Score i
 | Boundary stated and tested | The agent is told the boundary, and the boundary is exercised | Instruction file names allowed paths and hosts and what to do when blocked; a script or CI job attempts a denied read and a denied egress and expects failure |
 
 ```bash
-# flags and modes that switch containment off
-grep -rnE -e '--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo|bypassPermissions|danger-full-access|insecure_none' \
+# flags and modes that switch containment off (agent worktrees kept under .claude/worktrees are copies of the repository: left out)
+grep -rnE --exclude-dir=worktrees -e '--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo|bypassPermissions|danger-full-access|insecure_none' \
   .github .gitlab-ci.yml Makefile justfile mise.toml package.json scripts docs AGENTS.md CLAUDE.md .claude .codex .cursor .devcontainer 2>/dev/null
 ```
 
