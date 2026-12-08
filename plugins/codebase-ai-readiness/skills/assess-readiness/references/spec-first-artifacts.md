@@ -38,16 +38,33 @@ as requirement files.
 ## Discovery commands
 
 ```bash
+# Run the block as one command. reqfiles lists the requirement files of the default and spec-driven
+# layouts. testfiles lists the files that match the test patterns of Step 1 of the skill and the Gherkin
+# scenarios, without Markdown, so never a requirement file. Each takes the find action to apply.
+reqfiles() { find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f \
+  \( -name 'REQ-*.md' -o -path '*/requirements/*.md' -o -path '*/.kiro/specs/*/requirements.md' \
+     -o -path '*/.kiro/specs/*/bugfix.md' -o -path '*/specs/*/spec.md' \) "$@" 2>/dev/null; }
+testfiles() { find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f \
+  \( -path '*/test/*' -o -path '*/tests/*' -o -path '*/__tests__/*' -o -name '*_test.*' -o -name '*.test.*' \
+     -o -name '*_spec.*' -o -name '*.spec.*' -o -name 'test_*.py' -o -name '*.feature' \) \
+  ! -name '*.md' "$@" 2>/dev/null; }
+
 # Requirement files with stable IDs
-find . -path './vendor' -prune -o -path './node_modules' -prune -o \
-  \( -name 'REQ-*.md' -o -path '*/requirements/*.md' \
-     -o -path '*/.kiro/specs/*/requirements.md' -o -path '*/specs/*/spec.md' \) -print 2>/dev/null | head -20
+reqfiles -print | head -20
+
+# Requirement quality (requirement-quality.md), read from those files.
+# EARS-shaped criteria vs all "shall"/"must" statements (ubiquitous requirements have no keyword)
+reqfiles -exec grep -iE '\b(when|while|where|if)\b.*\b(shall|must)\b' {} + | wc -l
+reqfiles -exec grep -iE '\b(shall|must)\b' {} + | wc -l
+# Unmeasurable terms and open questions in requirement files
+reqfiles -exec grep -HniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.|NEEDS CLARIFICATION|\bTBD\b|\?\?\?' {} + |
+  head -20
 
 # Executable acceptance (Gherkin)
 find . \( -name '*.feature' \) -not -path '*/node_modules/*' 2>/dev/null | head -20
 
-# Requirement tags in tests
-grep -rn '@REQ-\|REQ-[0-9]\|traceability:' test/ tests/ spec/ 2>/dev/null | head -15
+# Requirement tags in tests and scenarios
+testfiles -exec grep -IHnE '@REQ-|REQ-[0-9]|traceability:' {} + | head -15
 
 # IO-free core heuristic (language-dependent)
 # Rust: crates/core or domain/ without tokio/sqlx in same crate
