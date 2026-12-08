@@ -8,15 +8,16 @@
 # input, a missing or failing python3, a json.py in the working directory),
 # the content checks of the Verification Effectiveness and Assurance section,
 # the judgment fixtures in tests/validators/fixtures (through
-# test_effectiveness_fixtures.py)
+# test_effectiveness_fixtures.py), the other test_* modules beside this script,
 # plus a two-way template-drift guard: every section a validator requires must
 # exist as an H2 in the matching report template, and every H2 in a template
 # must be required by its validator. The drift guard is what catches a
 # validator falling out of sync with its template (the class of bug these
 # tests were added for).
 #
-# Deps: bash, python3 (same as the validators themselves), and unzip for the
-# artifact read test (skipped without it, except on CI). Exit 0 = all pass.
+# Deps: bash, python3 (same as the validators themselves), git, node for the
+# test_*.cjs modules, and unzip for the artifact read test (skipped without it,
+# except on CI). Exit 0 = all pass.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -672,11 +673,14 @@ overclaims=$(grep -rlE 'Highest confidence|no breaking window at all|each phase 
 expect "skills and references: no corrected overclaim is back" "overclaims=[$overclaims]" "overclaims=[]"
 
 # ---------------------------------------------------------------------------
-# Python test modules: reference path resolution (validate-references.py) and the
-# verification-effectiveness fixtures. Each prints one PASS or FAIL line per test.
+# Test modules: every test_*.py (python3) and test_*.cjs (node) beside this script, so a new
+# module needs no entry here. Each prints one PASS or FAIL line per test.
 # ---------------------------------------------------------------------------
-for module in test_validate_references.py test_effectiveness_fixtures.py; do
-  MOD_OUT="$(python3 "$REPO_ROOT/tests/validators/$module")"
+for path in "$REPO_ROOT"/tests/validators/test_*.py "$REPO_ROOT"/tests/validators/test_*.cjs; do
+  [[ -e "$path" ]] || continue # a pattern that matches no file stays as written
+  module=${path##*/}
+  case "$module" in *.py) runner=python3 ;; *) runner=node ;; esac
+  MOD_OUT="$("$runner" "$path")"
   MOD_EXIT=$?
   printf '%s\n' "$MOD_OUT"
   MOD_FAILS=0
