@@ -69,8 +69,8 @@ CI job flips the asserted property or removes a guard, and the harness must repo
 ```bash
 # Kani harness files with no symbolic input (file-level heuristic — inspect manually)
 grep -rlF '#[kani::proof' --include='*.rs' --exclude-dir=.git --exclude-dir=target --exclude-dir=vendor . 2>/dev/null | xargs -r grep -LE 'kani::([a-z_]+::)*any'
-# Bounds, assumptions and disabled unwinding checks to review (first 40, then the total)
-grep -rnE 'kani::(unwind|assume)\(|__CPROVER_assume\(|no-(unwinding-(checks|assertions)|default-checks|standard-checks)' --exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules --exclude-dir=vendor . 2>/dev/null | awk 'NR<=40; END {print NR " matches in total"}'
+# Bounds, assumptions and disabled unwinding checks to review (first 40, then the total; agent worktrees kept under .claude/worktrees are copies of the repository: left out)
+grep -rnE 'kani::(unwind|assume)\(|__CPROVER_assume\(|no-(unwinding-(checks|assertions)|default-checks|standard-checks)' --exclude-dir=.git --exclude-dir=worktrees --exclude-dir=target --exclude-dir=node_modules --exclude-dir=vendor . 2>/dev/null | awk 'NR<=40; END {print NR " matches in total"}'
 ```
 
 ## Claim statement

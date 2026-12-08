@@ -28,6 +28,10 @@ FAULTS = {
     "syntax error": "bash or awk cannot parse the command",
     "parse error": "zsh cannot parse the command",
     "fatal:": "a git command fails in a repository with one commit and no remote",
+    "usage:": "a program rejects its options and prints how to call it",
+    "Usage:": "a program rejects its options and prints how to call it",
+    "invalid option": "a program rejects an option",
+    "illegal option": "a program rejects an option",
 }
 SIGNALS = VERIFICATION / "assess-verification" / "references" / "verification-effectiveness-signals.md"
 PROOFS = VERIFICATION / "detect-ai-smells" / "references" / "detection-patterns-gates-proofs.md"
@@ -46,7 +50,17 @@ def shipped_blocks() -> list[tuple[str, str]]:
 
 def test_shell_blocks_parse() -> None:
     found = shipped_blocks()
-    assert len(found) >= 25, f"the skills ship more shell blocks than the {len(found)} found: the fence pattern no longer matches them"
+    # Every fence that names what its block holds names a shell, which the tests read, or a format that holds no command.
+    opened = [
+        info.strip()
+        for skills in (READINESS, VERIFICATION)
+        for path in sorted(skills.rglob("*.md"))
+        for info in re.findall(r"(?m)^```([^`\n]+)$", path.read_text(encoding="utf-8"))
+    ]
+    unread = sorted(set(opened) - {"bash", "sh", "shell", "markdown", "toml", "yaml"})
+    assert not unread, f"a fenced block is neither a shell block nor a data block, so no test reads it: {unread}"
+    fences = sum(info in ("bash", "sh", "shell") for info in opened)
+    assert found and len(found) == fences, f"{fences} fences open a shell block and the fence pattern finds {len(found)}"
     for name, body in found:
         if PLACEHOLDER.search(body):
             continue
@@ -87,6 +101,7 @@ def test_blocks_run_in_an_empty_repository() -> None:
         "a line that lost its continuation": "grep -rn TODO src 2>/dev/null\n  --include='*.py'",
         "an if that is not closed": "if true; then echo yes",
         "a branch the repository does not have": "git diff --stat origin/main...",
+        "an option the program does not know": "git ls-files -Z | wc -l",
     }
     for what, script in controls.items():
         assert faults(script), f"control: {what} goes unseen in {script!r}"
@@ -116,7 +131,9 @@ def test_cut_lists_end_with_their_total() -> None:
             command = command.replace(job_log, "cat job.log")
         for total in (shown + 5, 2):  # more matches than the list shows, then fewer
             numbers = list(range(1, total + 1))
-            with tree({path: "".join(f"{before}{match.format(n=n)}\n" for n in numbers)}) as root:
+            content = "".join(f"{before}{match.format(n=n)}\n" for n in numbers)
+            # The copy stands for an agent worktree, a second checkout below the root: its lines are not counted.
+            with tree({path: content, f".claude/worktrees/task-1/{path}": content}) as root:
                 printed = run(command, root)
             kept = numbers[-shown:] if last else numbers[:shown]
             assert printed[-1:] == [f"{total} matches in total"], f"{name}: the last line states the {total} matches: {printed[-1:]}"

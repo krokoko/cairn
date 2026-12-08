@@ -7,6 +7,7 @@ file that asserts nothing, one that asserts on the success path only and one tha
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ SMELLS = VERIFICATION / "detect-ai-smells"
 GATES = SMELLS / "references" / "detection-patterns-gates.md"
 AGENT_TESTS = SMELLS / "references" / "detection-patterns-agent-tests.md"
 FORMAL = SMELLS / "references" / "detection-patterns-gates-formal.md"
+TEMPLATE = SMELLS / "references" / "ai-smells-gates-report-template.md"
 ASSESS = VERIFICATION / "assess-verification"
 
 # The commands that list test files, by the languages their comment names: reference and comment.
@@ -88,6 +90,10 @@ JVM_SUCCESS_ASSERTIONS = {
     "src/test/kotlin/MatcherTest.kt": "total shouldBe 3",
     "src/test/kotlin/DotMatcherTest.kt": "import io.kotest.matchers.shouldBe\ntotal.shouldBe(3)",
     "src/test/kotlin/CoroutineMockTest.kt": "coVerify { repository.save(order) }",
+    "src/test/java/QualifiedMockTest.java": "Mockito.verify(repository).save(order);",
+    "src/test/java/FluxTest.java": "StepVerifier.create(flux).verifyComplete();",
+    "src/test/java/WebClientTest.java": 'client.get().uri("/orders").exchange().expectStatus().isOk();',
+    "src/test/java/BddMockTest.java": "then(repository).should().save(order);",
 }
 JVM_ERROR_ASSERTIONS = {
     "src/test/java/ThrowsTest.java": "assertThrows(IllegalArgumentException.class, () -> new Order(0));",
@@ -95,6 +101,12 @@ JVM_ERROR_ASSERTIONS = {
     "src/test/java/ThrownByTest.java": "assertThatThrownBy(() -> new Order(0))",
     "src/test/kotlin/FailsWithTest.kt": "assertFailsWith<IllegalArgumentException> { Order(0) }",
     "src/test/kotlin/ShouldThrowTest.kt": "shouldThrow<IllegalArgumentException> { Order(0) }",
+    "src/test/java/ThrowableTest.java": "assertThrows(Throwable.class, () -> new Order(0));",
+    "src/test/kotlin/FailsTest.kt": "assertFails { Order(0) }",
+    "src/test/java/MessageTest.java": 'assertEquals("quantity must be positive", error.getMessage());',
+    "src/test/java/CatchTest.java": "assertThat(catchThrowable(() -> new Order(0))).isNotNull();",
+    "src/test/java/RuleTest.java": "@Rule public ExpectedException thrown = ExpectedException.none();\nthrown.expect(Throwable.class);",
+    "src/test/java/FailTest.java": 'try { new Order(0); fail("accepted"); } catch (RuntimeException expected) { }',
 }
 # No assertion: a test method named after what it should do, and calls of the code under test whose names look like one.
 JVM_NO_ASSERTION = {
@@ -109,15 +121,41 @@ GO_SUCCESS_ASSERTIONS = {
     "pkg/c_test.go": '\t"github.com/stretchr/testify/suite"',
     "pkg/d_test.go": "\tstore.EXPECT().Save(order)",
     "pkg/example_test.go": "\t// Output: 3",
+    "pkg/gomega_test.go": "\tExpect(got).To(Equal(3))",
+    "pkg/bench_test.go": '\tb.Fatalf("setup: %v", cause)',
+    "pkg/fuzz_test.go": '\tf.Fail()',
+    "pkg/helper_test.go": '\ttb.Fatalf("setup: %v", cause)',
 }
 GO_ERROR_ASSERTIONS = {
     "pkg/e_test.go": '\tif err == nil {\n\t\tt.Fatal("no error")\n\t}',
     "pkg/f_test.go": '\tif (err != nil) != tc.wantErr {\n\t\tt.Fatalf("err = %v", err)\n\t}',
     "pkg/g_test.go": '\tif !errors.Is(err, ErrEmptyName) {\n\t\tt.Fatalf("err = %v", err)\n\t}',
     "pkg/h_test.go": '\t"github.com/stretchr/testify/require"\n\trequire.Error(t, err)',
+    "pkg/j_test.go": '\tdefer func() {\n\t\tif recover() == nil {\n\t\t\tt.Fatal("no panic")\n\t\t}\n\t}()',
+    "pkg/k_test.go": '\tif got != ErrEmptyName {\n\t\tt.Fatalf("got %v", got)\n\t}',
+    "pkg/l_test.go": '\tvar target *ParseFailure\n\tif !errors.As(got, &target) {\n\t\tt.Fatal(got)\n\t}',
+    "pkg/m_test.go": '\tassert.Panics(t, func() { Add(nil, "") })',
 }
 # An error built in a helper is not an assertion.
 GO_NO_ASSERTION = {"pkg/i_test.go": '\treturn fmt.Errorf("boom")'}
+
+# The same for the Python, JS/TS and Ruby commands of detection-patterns-gates.md.
+SCRIPT_SUCCESS_ASSERTIONS = {
+    "tests/test_equal.py": "        self.assertEqual(total, 3)",
+    "tests/plain_test.py": "    assert total == 3",
+    "web/sum.spec.ts": "  assert.strictEqual(total, 3);",
+    "web/__tests__/sum.js": "  total.should.equal(3);",
+    "web/sum.test.mjs": "  expect(total).toBe(3);",
+}
+SCRIPT_ERROR_ASSERTIONS = {
+    "tests/test_raises.py": "        with self.assertRaises(ValueError):",
+    "tests/test_pytest_raises.py": "    with pytest.raises(ValueError):",
+    "web/throws.test.ts": "  expect(() => add()).toThrow();",
+    "web/rejects.test.ts": "  await expect(load()).rejects.toBeDefined();",
+    "web/error.test.tsx": "  expect(result).toBeInstanceOf(TypeError);",
+    "spec/order_spec.rb": "    lambda { Order.new(0) }.should raise_exception",
+}
+SCRIPT_NO_ASSERTION = {"tests/test_print.py": "    print(total)", "web/log.test.ts": "  console.log(total);", "spec/print_spec.rb": "    puts total"}
 
 # The default test file names of Maven Surefire and Failsafe, and names that only look like them.
 MAVEN_TEST_NAMES = ("TestOrder", "OrderTest", "OrderTests", "OrderTestCase", "ITOrder", "OrderIT", "OrderITCase")
@@ -138,14 +176,17 @@ MASKS = {
 }
 UNMASKED = ("      - run: mvn -B verify", "      - run: ./gradlew build", "      - run: pytest -x tests/", "      - run: npm test")
 
+# The last line of a list, by what it counts. A list of test files also says how many files its command read.
+TOTAL = {"files": r"(\d+) files in total, of \d+ read", "lines": r"(\d+) lines in total"}
+
 
 def sample(command: str, root: Path, counted: str = "files") -> tuple[list[str], int]:
     """The lines a command prints before its last one, and the total that last line gives; the line names what it counts."""
     printed = run(command, root)
     assert printed, "the command prints no total"
-    number, _, label = printed[-1].partition(" ")
-    assert number.isdigit() and label == f"{counted} in total", f"the last line is not a total of {counted}: {printed[-1]!r}"
-    return printed[:-1], int(number)
+    total = re.fullmatch(TOTAL[counted], printed[-1])
+    assert total, f"the last line is not a total of {counted}: {printed[-1]!r}"
+    return printed[:-1], int(total[1])
 
 
 def listed(command: str, root: Path) -> list[str]:
@@ -157,7 +198,7 @@ def listed(command: str, root: Path) -> list[str]:
 
 def per_file(command: str, root: Path) -> dict[str, int]:
     """The `uniq -c` lines of a command as path -> count: the padding of the count differs between systems."""
-    pairs = [text.split(None, 1) for text in run(command, root)]
+    pairs = [text.split(None, 1) for text in run(command, root) if not text.startswith("-- ")]  # the line that names an AI007 list
     assert all(len(pair) == 2 and pair[0].isdigit() for pair in pairs), f"not a count and a path on each line: {pairs[:2]}"
     return {path: int(count) for count, path in pairs}
 
@@ -207,6 +248,18 @@ def test_assertion_forms_of_java_kotlin_and_go_are_recognised() -> None:
     }, found
 
 
+def test_assertion_forms_of_python_js_ts_and_ruby_are_recognised() -> None:
+    files = {**SCRIPT_SUCCESS_ASSERTIONS, **SCRIPT_ERROR_ASSERTIONS, **SCRIPT_NO_ASSERTION}
+    with tree({name: text + "\n" for name, text in files.items()}, commit=True) as root:
+        found = {name: listed(after(*NO_ASSERTION[name]), root) for name in ("JS/TS", "Python")}
+        found["no error path"] = listed(after(*NO_ERROR_PATH["Python, JS/TS, Ruby"]), root)
+    assert found == {
+        "JS/TS": ["web/log.test.ts"],
+        "Python": ["tests/test_print.py"],
+        "no error path": sorted({**SCRIPT_SUCCESS_ASSERTIONS, **SCRIPT_NO_ASSERTION}),
+    }, found
+
+
 def test_default_maven_test_names_are_tests_and_not_source() -> None:
     def paths(names: tuple[str, ...]) -> list[str]:
         return sorted(f"src/acme/{name}.{extension}" for name in names for extension in ("java", "kt"))
@@ -224,13 +277,19 @@ def test_error_branch_count_leaves_test_files_out() -> None:
     files = {
         **PROJECT,
         "src/latest.py": "def newest(items):\n    if not items:\n        raise ValueError('no items')\n    return items[-1]\n",
+        # The other forms of an error branch: a catch, a null and an empty list in one file, an except in another.
+        "src/cart.ts": "export function find(id) {\n  try {\n    return load(id);\n  } catch (error) {\n    return null;\n  }\n}\nexport function all() {\n  return [];\n}\n",
+        "src/safe.py": "def safe(items):\n    try:\n        return newest(items)\n    except ValueError:\n        return 0\n",
+        # A test named the way pytest finds it, beside the source.
+        "src/test_latest.py": "def test_newest():\n    try:\n        newest([])\n    except ValueError:\n        pass\n",
         # Not test names: only their directory says they are tests.
         "src/__tests__/setup.ts": "export function boom(): never {\n  throw new Error('boom');\n}\n",
         "src/tests/helpers.py": "def boom():\n    raise ValueError('boom')\n",
+        "src/test/java/com/acme/Fixtures.java": "class Fixtures {\n    static void boom() {\n        throw new IllegalStateException();\n    }\n}\n",
     }
     with tree(files) as root:
         source = per_file(command, root)
-    assert source == {"src/main/java/com/acme/Order.java": 1, "src/latest.py": 1}, source
+    assert source == {"src/main/java/com/acme/Order.java": 1, "src/latest.py": 1, "src/cart.ts": 3, "src/safe.py": 1}, source
     # Control: `src/` stands for the source root, so an agent may write a longer path there. Only a directory
     # below the source root is a test directory, not one above it.
     assert " src/ " in command, command
@@ -246,12 +305,38 @@ def test_magic_value_counts_leave_test_files_out() -> None:
         "src/config.ts": typescript,
         "src/config.test.ts": typescript,
         "src/config_test.py": python,
+        "src/test_config.py": python,
         "src/__tests__/config.ts": typescript,
         "src/tests/data.py": python,
+        "src/test/data.py": python,
     }
     with tree(files) as root:
         found = {fragment: per_file(exposure(fragment), root) for fragment in ("[0-9]{2,}' src/", "https?://")}
     assert found == {"[0-9]{2,}' src/": {"src/config.ts": 1}, "https?://": {"src/config.ts": 1}}, found
+
+
+def test_hard_coding_lists_stand_under_their_names() -> None:
+    """The four lists of the block have rows of one shape: run as one command, each stands under the line that names it."""
+    with tree({"src/config.ts": "export const retries = 12;\nexport const api = 'https://api.example.com';\n"}) as root:
+        printed = run(after(GATES, "Size the exposure"), root)
+    names = [index for index, text in enumerate(printed) if text.startswith("-- ")]
+    assert names == [0, 2, 3, 5], f"four lists, each under the line that names it, an empty list too: {printed}"
+    assert [printed[index].split() for index in (1, 4)] == [["1", "src/config.ts"]] * 2, f"the number and the URL, each in its list: {printed}"
+
+
+def test_source_counts_say_which_languages_they_read() -> None:
+    files = {
+        "src/Order.java": 'class Order {\n    static final int LIMIT = 250;\n    static final String API = "https://api.example.com";\n}\n',
+        "src/order.go": "package order\n\nconst limit = 250\n\nfunc Check(n int) error {\n\tif n <= 0 {\n\t\treturn ErrEmpty\n\t}\n\treturn nil\n}\n",
+        "src/order.rs": "pub fn check(n: i32) -> Result<(), Error> {\n    if n <= 0 {\n        return Err(Error::Empty);\n    }\n    Ok(())\n}\n",
+    }
+    with tree(files) as root:
+        values = {fragment: per_file(exposure(fragment), root) for fragment in ("[0-9]{2,}' src/", "https?://")}
+        branches = per_file(after(GATES, "source error branches per file"), root)
+    assert not any(values.values()), f"the number and URL counts read Java or Go: their comment must stop calling other languages not checked: {values}"
+    assert not branches, f"the error-branch count holds a form of Go or Rust: its comment must stop calling them not checked: {branches}"
+    for marker in ("# Size the exposure", "# source error branches per file"):
+        assert '"not checked"' in line(GATES, marker), f"the comment {marker!r} does not say what to record for a language the command does not read"
 
 
 def test_failure_mask_search_reports_skipped_and_ignored_tests() -> None:
@@ -292,7 +377,6 @@ def test_a_cut_list_of_test_files_or_added_lines_ends_with_the_total() -> None:
     both = NO_ERROR_PATH["Python, JS/TS, Ruby"][1]  # this command selects the Python and the TypeScript files
     assert sizes == {marker: (20, 50 if marker == both else 25) for marker in found}, sizes
     # 45 lines that raise, added on a feature branch: the list stops at 40. With nothing to compare, the total is 0.
-    # ponytail: origin/main is a ref written by hand and origin/HEAD is never set, so a default branch of another name is not run.
     command = after(GATES, "added error-handling lines on a feature branch")
     added = [f"        raise ValueError('check {number}')" for number in range(45)]
     with tree({"src/checks.py": "def check(value):\n    return value\n"}, commit=True) as root:
@@ -301,10 +385,31 @@ def test_a_cut_list_of_test_files_or_added_lines_ends_with_the_total() -> None:
         default = sample(command, root, "lines")  # on the default branch: nothing was added
         git(root, "checkout", "-q", "-b", "feature")
         (root / "src" / "checks.py").write_text("def check(value):\n    if not value:\n" + "\n".join(added) + "\n    return value\n", encoding="utf-8")
-        git(root, "commit", "-q", "-am", "feature")
+        # The other words, in a file git lists after the first one: a throw, a catch and an except.
+        (root / "src" / "checks.ts").write_text("try {\n  throw new Error('check');\n} catch (error) {\n}\n# except ValueError:\n", encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "feature")
         rows, total = sample(command, root, "lines")
     assert (unknown, default) == (([], 0), ([], 0)), f"no line and a total of 0 where there is nothing to compare: {unknown}, {default}"
-    assert (rows, total) == ([f"+{text}" for text in added[:40]], 45), f"the first 40 of the 45 added lines, in order: {len(rows)} shown, {total} in total"
+    assert (rows, total) == ([f"+{text}" for text in added[:40]], 48), f"the first 40 of the 48 added lines, in order: {len(rows)} shown, {total} in total"
+    # A default branch of another name: origin/HEAD says which one it is.
+    with tree({"src/checks.py": "def check(value):\n    return value\n"}, commit=True) as root, tree({}) as clones:
+        git(root, "update-ref", "refs/remotes/origin/trunk", "HEAD")
+        git(root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+        git(root, "checkout", "-q", "-b", "feature")
+        (root / "src" / "checks.py").write_text("def check(value):\n    if not value:\n        raise ValueError('empty')\n    return value\n", encoding="utf-8")
+        git(root, "commit", "-q", "-am", "feature")
+        trunk = sample(command, root, "lines")
+        # Two clones of that repository, on its feature branch. The shallow one holds the tip of each branch and not
+        # the commit they share: git cannot compare them, and the total is 0 for a branch that adds a line.
+        git(root, "checkout", "-q", "main")
+        git(clones, "clone", "-q", "--branch", "feature", root.as_uri(), "full")
+        git(clones, "clone", "-q", "--branch", "feature", "--depth", "1", "--no-single-branch", root.as_uri(), "shallow")
+        full, shallow = (sample(command, clones / name, "lines") for name in ("full", "shallow"))
+    assert trunk == (["+        raise ValueError('empty')"], 1), f"the line added since origin/trunk, the branch origin/HEAD names: {trunk}"
+    assert (full, shallow) == (trunk, ([], 0)), f"the added line in the full clone, a total of 0 in the shallow one: {full}, {shallow}"
+    said = line(GATES, "# added error-handling lines on a feature branch")
+    assert "shallow clone" in said and '"not checked"' in said, "the comment does not say that a total of 0 in a shallow clone is not a count"
     # A file added under a path that holds one of the words is a diff header ("+++ b/src/catch/..."), not an added line.
     with tree({"README.md": "# Fixture\n"}, commit=True) as root:
         git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -331,6 +436,80 @@ def test_test_files_with_hard_names_are_listed() -> None:
     assert sorted(prints) == sorted(f"{name} prints=1 asserts=0" for name in names["Python"]), f"the loop reads the same files: {prints}"
 
 
+def test_lists_read_the_files_git_lists() -> None:
+    """The tracked files, and the untracked ones that are not ignored: a test an agent has just written is not committed.
+
+    Not the copy of the repository in an agent worktree, nor an ignored directory. And a path that is not valid UTF-8
+    stops the tr of macOS unless it runs in the C locale: the tracked files git lists after it dropped out.
+    """
+    empty = {
+        "test_cart.py": "def test_it():\n    print(1)\n",
+        "cart.test.ts": "test('it', () => {\n  console.log(1);\n});\n",
+        "CartTest.java": "class CartTest { }\n",
+        "cart_test.go": "package cart\n",
+        "debug_cart.py": "print(1)\n",
+    }
+    with tree({".gitignore": "build/\n", **{f"old/{name}": text for name, text in empty.items()}}, commit=True) as root:
+        git(root, "worktree", "add", "-q", ".claude/worktrees/agent", "-b", "agent")  # a second checkout of the commit
+        blob = git(root, "rev-parse", "HEAD:old/cart_test.go").strip()
+        git(root, "update-index", "--add", "--cacheinfo", f"100644,{blob},a/caf\udce9.txt")  # a Latin-1 name, ahead of old/ in the index
+        for directory in ("new", "build"):  # the same files written since the commit: new work, and where git ignores them
+            (root / directory).mkdir()
+            for name, text in empty.items():
+                (root / directory / name).write_text(text, encoding="utf-8")
+        found = {
+            (kind, name): listed(after(*command), root)
+            for kind, commands in (("no assertion", NO_ASSERTION), ("no error path", NO_ERROR_PATH))
+            for name, command in commands.items()
+        }
+        prints = sorted(run(after(AGENT_TESTS, "Python test files where value prints outnumber assertions"), root))
+        scratch = sorted(run(after(AGENT_TESTS, "Scratch reproduction scripts"), root))
+
+    def both(*names: str) -> list[str]:
+        return sorted(f"{directory}/{name}" for directory in ("new", "old") for name in names)
+
+    assert found == {
+        ("no assertion", "JS/TS"): both("cart.test.ts"),
+        ("no assertion", "Python"): both("test_cart.py"),
+        ("no assertion", "Java and Kotlin"): both("CartTest.java"),
+        ("no assertion", "Go"): both("cart_test.go"),
+        ("no error path", "Python, JS/TS, Ruby"): both("cart.test.ts", "test_cart.py"),
+        ("no error path", "Java and Kotlin"): both("CartTest.java"),
+        ("no error path", "Go"): both("cart_test.go"),
+    }, f"the committed file and the new one, none of the nested checkout or the ignored directory: {found}"
+    assert prints == [f"{name} prints=1 asserts=0" for name in both("test_cart.py")], f"the loop reads the same files: {prints}"
+    assert scratch == both("debug_cart.py"), f"the list of scratch scripts reads the same files: {scratch}"
+
+
+def test_prints_are_reported_only_where_they_outnumber_assertions() -> None:
+    files = {
+        "tests/test_more_prints.py": "def test_it():\n    print(1)\n    print(2)\n    assert True\n",
+        "tests/test_as_many.py": "def test_it():\n    print(1)\n    assert True\n",
+        "tests/unit_test.py": "class Case(TestCase):\n    def test_it(self):\n        print(1)\n",
+        "tests/test_method.py": "class Case(TestCase):\n    def test_it(self):\n        print(1)\n        self.assertTrue(True)\n",
+        "src/helper.py": "print(1)\n",
+    }
+    with tree(files, commit=True) as root:
+        printed = sorted(run(after(AGENT_TESTS, "Python test files where value prints outnumber assertions"), root))
+    assert printed == ["tests/test_more_prints.py prints=2 asserts=1", "tests/unit_test.py prints=1 asserts=0"], printed
+
+
+def test_scratch_scripts_are_listed() -> None:
+    scripts = ("repro_crash.py", "tools/reproduce-bug.js", "debug_order.ts", "scripts/scratch-idea.py", "src/café/debug_menu.py")
+    others = ("src/debugger.py", "src/reproduce.py", "docs/repro_notes.md", "src/scratchpad/index.ts", "tests/test_repro.py")
+    with tree(dict.fromkeys(scripts + others, "x = 1\n"), commit=True) as root:
+        printed = sorted(run(after(AGENT_TESTS, "Scratch reproduction scripts"), root))
+    assert printed == sorted(scripts), f"each scratch script under its own name, no file that only looks like one: {printed}"
+
+
+def test_per_file_counts_keep_the_ten_files_with_most() -> None:
+    # Twelve files, file n with n matches: the two with fewest are left out.
+    files = {f"src/svc{number:02d}.ts": "".join(f"export const url{line} = 'localhost:8080/{line}';\n" for line in range(number)) for number in range(1, 13)}
+    with tree(files) as root:
+        found = per_file(exposure("8080"), root)
+    assert found == {f"src/svc{number:02d}.ts": number for number in range(3, 13)}, found
+
+
 def test_port_and_timeout_counts_are_per_file_and_not_cut() -> None:
     files = {
         "src/ports.ts": "".join(f"export const service{number} = 'localhost:8080/{number}';\n" for number in range(30)),
@@ -341,18 +520,37 @@ def test_port_and_timeout_counts_are_per_file_and_not_cut() -> None:
     assert found == {"8080": {"src/ports.ts": 30}, "timeout": {"src/retry.ts": 30}}, found
 
 
-def test_a_language_no_command_selects_is_recorded_as_not_checked() -> None:
-    files = {
+def test_tests_that_no_command_selects_are_recorded_as_not_checked() -> None:
+    """A list is empty when its command read no file and when every file it read asserts: the total tells them apart."""
+    unselected = {
+        # Languages no command selects.
         "src/lib.rs": "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn adds() {\n        super::add(1, 2);\n    }\n}\n",
         "tests/OrderTests.cs": "public class OrderTests\n{\n    [Fact]\n    public void CreatesAnOrder()\n    {\n        new Order(1);\n    }\n}\n",
         "test/cart_test.cpp": "TEST(Cart, Adds) {\n  add(1, 2);\n}\n",
+        # A language a command selects, under file names its selector does not match.
+        "test/cart.js": "it('adds an item', () => {\n  cart.add(1);\n});\n",
     }
-    with tree(files, commit=True) as root:
-        found = {marker: listed(after(path, marker), root) for path, marker in [*NO_ASSERTION.values(), *NO_ERROR_PATH.values()]}
-    assert not any(found.values()), f"a command selects Rust, .NET or C++ tests, so the reference must stop calling them not checked: {found}"
-    assert '"not checked"' in line(AGENT_TESTS, "`0 files in total`"), "the reference does not say what a total of 0 means for such a language"
+    asserting = ("tests/test_cart_errors.py", "web/cart.errors.test.ts", "src/test/java/com/acme/OrderRulesTest.java", "pkg/cart/cart_errors_test.go")
+    lists = [*NO_ASSERTION.values(), *NO_ERROR_PATH.values()]
+    with tree(unselected, commit=True) as root:
+        none_read = {marker: run(after(path, marker), root) for path, marker in lists}
+    with tree({name: PROJECT[name] for name in asserting}, commit=True) as root:
+        all_assert = {marker: run(after(path, marker), root) for path, marker in lists}
+    assert none_read == {marker: ["0 files in total, of 0 read"] for _, marker in lists}, (
+        f"a command reads Rust, .NET or C++ tests, or a suite kept under plain names: the reference must stop calling them not checked: {none_read}"
+    )
+    both = NO_ERROR_PATH["Python, JS/TS, Ruby"][1]  # this command selects the Python and the TypeScript file
+    assert all_assert == {marker: [f"0 files in total, of {2 if marker == both else 1} read"] for _, marker in lists}, all_assert
+    rule = " ".join(AGENT_TESTS.read_text(encoding="utf-8").split())
+    for said in ("`0 files in total, of 0 read`", "`test/cart.js`", 'record that check as "not checked"'):
+        assert said in rule, f"the reference does not say what a list that read no file means: {said!r} is missing"
+    # Where the words go in the report: the cell the two grade rules and the template name is a column of the template.
     for smell in ("For AI009 (Happy-Path-Only Coverage):", "For AI010 (Vacuous Tests):"):
-        assert '"not checked"' in line(SMELLS / "SKILL.md", smell), f"the grade rule that starts with {smell!r} does not say what to record"
+        grade = line(SMELLS / "SKILL.md", smell)
+        assert '"not checked"' in grade and "Tool/mechanism cell" in grade, f"the grade rule that starts with {smell!r} does not say what to write, and where"
+    template = " ".join(TEMPLATE.read_text(encoding="utf-8").split())
+    for said in ('as "not checked"', "in the Tool/mechanism cell", "| Tool/mechanism |"):
+        assert said in template, f"the report template gives no place to a check that was not made: {said!r} is missing"
 
 
 def test_existing_commands_point_at_the_java_kotlin_and_go_commands() -> None:

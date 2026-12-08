@@ -1,6 +1,9 @@
 # AI Smell Detection Gates Report Template
 
-Write `ai-smells-gates-report.md` with the following structure:
+Write `ai-smells-gates-report.md` with the following structure. Where a reference says to record a
+check or a count as "not checked" (for example tests in a language or under file names that no command
+selects, or a codebase that is not a git repository), write it in the Tool/mechanism cell of that
+smell's row: the Coverage cell stays Full, Partial or None, decided on what was read.
 
 ```markdown
 # AI Smell Detection Gates Report
