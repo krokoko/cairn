@@ -625,6 +625,36 @@ def test_consumers_share_the_contract() -> None:
     ci_config = next((row for _, header, rows in tables(AUTONOMY.parent / "category-definitions.md") if header[:1] == ["Signal"] for row in rows if row[0] == "CI config exists"), None)
     assert ci_config, "category-definitions.md: the CI config exists row"
     assert "or the file of another CI system" in ci_config[1], "a CI system the row does not name is not read as no CI"
+    # The assess skill and the roadmap skill say the same thing about what they share: each level names what
+    # agents can do; an unmet minimum requirement is a blocker in the report and a critical-path action in the
+    # roadmap, and sets no level; a roadmap action names what it closes.
+    levels = next((rows for _, header, rows in tables(AUTONOMY) if header[:1] == ["Level"] and header[-1] == "What agents can safely do"), None)
+    assert levels, "autonomy-levels.md: the level table has a column that says what agents can safely do"
+    assert [row[0] for row in levels] == [f"L{n}" for n in range(6)] and all(len(row) == 4 and row[3] for row in levels), "each level says what agents can do"
+    for note in ("L3 is the target most teams should aim for first", "Unattended operation starts at L4 and also needs containment (`agent-containment.md`)."):
+        assert note in autonomy, f"autonomy-levels.md, the note under the level table: {note!r}"
+    level_line = "**Level: LX — [Level Name]: [what agents can safely do at this level, from the level table of `references/autonomy-levels.md`]**"
+    assert level_line in fold(AUTONOMY.parent / "report-template.md"), "the report's level line says what agents can do"
+    assess, roadmap_skill = fold(AUTONOMY.parents[1] / "SKILL.md"), fold(AR / "skills" / "generate-roadmap" / "SKILL.md")
+    unmet = "and each minimum requirement that is not met, at every level up to and including the next one (`../generate-roadmap/references/level-transitions.md`)"
+    assert unmet in assess, "Step 6 lists the unmet minimum requirements up to the next level"
+    for phrase in (
+        "Put on the critical path each minimum requirement listed under the report's Blockers, up to the target level.",
+        "For a transition up to the target level that the Blockers do not cover (one past the next level, or a report that lists no minimum requirement), "
+        "check its requirements in the codebase first and add those that fail.",
+    ):
+        assert phrase in roadmap_skill, f"the roadmap plans the unmet minimum requirements: {phrase!r}"
+    for phrase in (
+        "The minimum requirements under each transition do not set the level: the score and the caps do.",
+        "The report lists under Blockers each one that is not met, at every level up to and including the next one, and the roadmap puts those up to its target level on the critical path;",
+        "for a transition the Blockers do not cover (one past the next level, or a report that lists no minimum requirement) it checks the requirements in the codebase first.",
+        "Leave out a requirement that does not apply to the codebase (deployment and delivery for a library or CLI),",
+        'write "to confirm" beside one whose evidence cannot be read (branch rules without access, a review practice, an acceptance rate),',
+        "and do not repeat a gap that a cap, a prerequisite or a `VD-n` blocker already names.",
+    ):
+        assert phrase in transitions, f"level-transitions.md, what the minimum requirements are: {phrase!r}"
+    template = fold(AR / "skills" / "generate-roadmap" / "references" / "roadmap-template.md")
+    assert "the minimum requirement, cap or prerequisite it closes" in template, "a roadmap action names what it closes"
 
 
 def test_probes_keep_what_the_rules_decide_on() -> None:

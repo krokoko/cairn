@@ -276,6 +276,9 @@ expect "readiness-report: L1 beside the Missing basics cap validates" "$out" "va
 rel="${rel/L2 — Reviewed/L3 — Bounded iteration}"
 out=$(run_validator "$READINESS" "readiness-report.md" "${rel/\*\*Autonomy cap applied:\*\* none/**Autonomy cap applied:** Missing basics to confirm: CI is kept outside the repository}")
 expect "readiness-report: 'Missing basics to confirm' is no cap" "$out" "validated successfully"
+# The level line may also say what agents can do at that level
+out=$(run_validator "$READINESS" "readiness-report.md" "${READINESS_REPORT_OK/L2 — Reviewed/L2 — Reviewed: small scoped PRs under full human review}")
+expect "readiness-report: a level line that says what agents can do validates" "$out" "validated successfully"
 # GREP_OPTIONS in the user's environment must not corrupt the numbers the hook reads (BSD grep honours it)
 out=$(GREP_OPTIONS='--color=always' run_validator "$READINESS" "readiness-report.md" "${capped/\*\*Autonomy cap applied:\*\* none/$named}" 2>/dev/null)
 expect "readiness-report: GREP_OPTIONS does not turn the cross-check off" "$out" "Level L4 is above L3, the limit named on the Autonomy cap applied line"

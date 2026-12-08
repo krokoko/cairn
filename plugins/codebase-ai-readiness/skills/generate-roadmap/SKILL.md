@@ -51,7 +51,7 @@ action that closes the ID.
 
 ### Step 3: Identify gaps
 
-Compare the overall score to the lower bound of the target level's band, and each gating category to its floor ("Category floors" in `references/level-transitions.md`). State the overall gap and check that the planned impacts, weighted, close it. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
+Compare the overall score to the lower bound of the target level's band, and each gating category to its floor ("Category floors" in `references/level-transitions.md`). State the overall gap and check that the planned impacts, weighted, close it. Put on the critical path each minimum requirement listed under the report's Blockers, up to the target level. For a transition up to the target level that the Blockers do not cover (one past the next level, or a report that lists no minimum requirement), check its requirements in the codebase first and add those that fail. Load `references/improvement-actions.md` and `references/improvement-actions-agent.md` for common actions. Load `references/implementation-phases.md` for the strategic phasing model and prioritization principles.
 
 If the report's alignment note indicates **codebase ahead of practices**, prioritize repo
 enablers from `references/l2-to-l3-hinge.md` and collaboration actions from

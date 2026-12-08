@@ -3,11 +3,13 @@
 Write `readiness-roadmap.md` at the codebase root using this structure. `## Critical path` and
 `## High-impact improvements` are required; include the other sections when their condition holds.
 Text in [brackets] is an instruction: replace it or drop the section. Record in the Details cell what
-an action depends on and the `VD-n` ID of the verification debt row it closes, when the report cites
-one. `**Score needed**` is the lower bound of the target level's band
-(`level-transitions.md`). For a maintenance roadmap (current level L5, or target at or below the
-current level) keep both required headings, write `**Target level**: LX (maintain)` and list under
-Critical path the actions that keep each cap and prerequisite satisfied, or one row stating none.
+an action depends on, the minimum requirement, cap or prerequisite it closes, and the `VD-n` ID of
+the verification debt row it closes, when the report cites one. `**Score needed**` is the lower
+bound of the target level's band (`level-transitions.md`). For a maintenance roadmap (current level
+L5, or target at or below the current level) keep both required headings, write
+`**Target level**: LX (maintain)` and list under Critical path the actions that keep each cap and
+prerequisite satisfied and those that close a minimum requirement the report lists up to that
+level, or one row stating none.
 
 Fill the **Source report** line from git, from the codebase root, with `<report>` the report's path.
 `git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and

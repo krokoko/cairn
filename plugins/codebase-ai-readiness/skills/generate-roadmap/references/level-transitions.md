@@ -15,6 +15,15 @@ transition is planned against three conditions:
 with the bound in condition 1 (for L5, with its floor under "L4 to L5"), whether or not it gates the
 transition.
 
+The minimum requirements under each transition do not set the level: the score and the caps do.
+The report lists under Blockers each one that is not met, at every level up to and including the
+next one, and the roadmap puts those up to its target level on the critical path; for a transition
+the Blockers do not cover (one past the next level, or a report that lists no minimum requirement)
+it checks the requirements in the codebase first. Leave out a requirement that does not apply to
+the codebase (deployment and delivery for a library or CLI), write "to confirm" beside one whose
+evidence cannot be read (branch rules without access, a review practice, an acceptance rate), and
+do not repeat a gap that a cap, a prerequisite or a `VD-n` blocker already names.
+
 ## L0 to L1: Human only -> Assisted
 
 **Minimum requirements:**

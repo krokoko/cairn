@@ -11,7 +11,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 
 ## Recommended Autonomy Level
 
-**Level: LX — [Level Name]**
+**Level: LX — [Level Name]: [what agents can safely do at this level, from the level table of `references/autonomy-levels.md`]**
 
 **Autonomy cap applied:** [none, or each rule that fired from "Caps and prerequisites" in `references/autonomy-levels.md`; e.g. "Capped at L3: no requirement files or executable acceptance criteria", "L4, not L5: no telemetry that detects silent failures", "Capped at L3: unqualified gating check on a High risk component (VD-4)", "Provisional: qualification of critical checks to confirm" or "Missing basics to confirm: CI is kept outside the repository"]
 

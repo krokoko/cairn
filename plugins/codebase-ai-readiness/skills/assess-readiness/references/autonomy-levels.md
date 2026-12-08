@@ -2,14 +2,18 @@
 
 ## Level definitions
 
-| Level | Name | Description |
-|-------|------|-------------|
-| L0 | Human only | No AI involvement. Fully manual workflows. |
-| L1 | Assisted | AI suggests or drafts fragments. Human owns all decisions. |
-| L2 | Reviewed | Agents make limited changes. Human review before merge. CI may be incomplete. |
-| L3 | Bounded iteration | Agents iterate inside guardrails (scoped tasks, green tests, typed boundaries). Selective human review. |
-| L4 | Verified autonomy | Automated checks are the primary gate. Humans focus on intent and exceptions. |
-| L5 | End-to-end autonomous | Machine-readable requirements and strong oracles. Agents plan, implement, and validate with high confidence. |
+| Level | Name | Description | What agents can safely do |
+|-------|------|-------------|---------------------------|
+| L0 | Human only | No AI involvement. Fully manual workflows. | Nothing autonomous |
+| L1 | Assisted | AI suggests or drafts fragments. Human owns all decisions. | Draft snippets, explain code |
+| L2 | Reviewed | Agents make limited changes. Human review before merge. CI may be incomplete. | Small scoped PRs under full human review |
+| L3 | Bounded iteration | Agents iterate inside guardrails (scoped tasks, green tests, typed boundaries). Selective human review. | Routine maintenance: bug fixes, tests, docs, dependency upgrades |
+| L4 | Verified autonomy | Automated checks are the primary gate. Humans focus on intent and exceptions. | Features inside typed, tested modules; humans review intent |
+| L5 | End-to-end autonomous | Machine-readable requirements and strong oracles. Agents plan, implement, and validate with high confidence. | Plan, implement, and validate on specified surfaces |
+
+L3 is the target most teams should aim for first: it is the minimum bar for agents doing
+production work on routine tasks with only selective human review. Unattended operation starts at
+L4 and also needs containment (`agent-containment.md`).
 
 ## Score-to-level mapping
 

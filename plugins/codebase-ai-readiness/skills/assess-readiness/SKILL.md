@@ -234,7 +234,7 @@ and evidence. No in-repo containment config is "not inspectable", not absent.
 
 ### Step 6: Identify blockers
 
-For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories.
+For the current autonomy level, identify what specifically prevents moving to the next level. Be concrete: name missing files, missing configurations, weak categories, and each minimum requirement that is not met, at every level up to and including the next one (`../generate-roadmap/references/level-transitions.md`).
 
 Always list: each rule that lowered the level in Step 5 and the gap behind it; when the score maps
 to L3 or higher, each material qualification gap by its `VD-n` debt ID (once, when the same ID also
