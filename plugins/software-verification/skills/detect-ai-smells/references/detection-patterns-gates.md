@@ -40,9 +40,9 @@ Load `maintainability-gate-signals.md` for per-ecosystem boundary, budget, dead-
 **Detection patterns:**
 ```bash
 # Size the exposure when no gate exists (this skill assesses gates, not files): cite counts, never paste matches; `src/` stands for the source root
-grep -rnE '[^a-zA-Z_][0-9]{2,}' src/ --include='*.ts' --include='*.py' --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+grep -rnE '[^a-zA-Z_][0-9]{2,}' src/ --include='*.ts' --include='*.py' --exclude-dir=test --exclude-dir=tests --exclude-dir=__tests__ | cut -d: -f1 | grep -vE '(^|/)test_[^/]*$|[._](test|spec)\.[^/]*$|((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | sort | uniq -c | sort -rn | head -10
 grep -rnE ':(3000|5432|6379|8080|8443|27017)' src/ | head -20
-grep -rnE 'https?://[a-z]' src/ --include='*.ts' --include='*.py' --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+grep -rnE 'https?://[a-z]' src/ --include='*.ts' --include='*.py' --exclude-dir=test --exclude-dir=tests --exclude-dir=__tests__ | cut -d: -f1 | grep -vE '(^|/)test_[^/]*$|[._](test|spec)\.[^/]*$|((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | sort | uniq -c | sort -rn | head -10
 grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | head -20
 ```
 
@@ -98,10 +98,10 @@ pairs of parameter values when the full product is too large (techniques and too
 
 **Detection patterns:**
 ```bash
-# test files with no error-path assertion (Python, JS/TS, Ruby; wherever the tests live; first 20)
+# test files with no error-path assertion (Python, JS/TS, Ruby; Java, Kotlin, Go and other languages: `detection-patterns-agent-tests.md`; wherever the tests live; first 20)
 git ls-files | grep -E '(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*_spec\.rb|[^/]*\.(test|spec)\.[cm]?[jt]sx?)$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertRaises|pytest\.raises|toThrow|rejects|expect.*[Ee]rror|should.*raise' 2>/dev/null | head -20
-# source error branches per file, to cross-check against the coverage report (ten files with most)
-grep -rnE 'raise |throw |return null|return \[\]|except|catch' src/ --exclude='*.test.*' --exclude='*.spec.*' --exclude='test_*' | cut -d: -f1 | sort | uniq -c | sort -rn | head -10
+# source error branches per file, test files left out, to cross-check against the coverage report (ten files with most; `src/` stands for the source root)
+grep -rnE 'raise |throw |return null|return \[\]|except|catch' src/ --exclude-dir=test --exclude-dir=tests --exclude-dir=__tests__ | cut -d: -f1 | grep -vE '(^|/)test_[^/]*$|[._](test|spec)\.[^/]*$|((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | sort | uniq -c | sort -rn | head -10
 # added error-handling lines on a feature branch, to cross-check against the diff-coverage report (prints nothing on the default branch)
 git diff "$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"... -U0 2>/dev/null | grep -E '^\+.*\b(raise|throw|except|catch)\b' | head -40
 ```
@@ -124,7 +124,7 @@ success path).
 
 **Detection patterns:**
 ```bash
-# JS/TS test files with no assertion call (first 20)
+# JS/TS test files with no assertion call (first 20; Java, Kotlin, Go and other languages: `detection-patterns-agent-tests.md`)
 git ls-files | grep -E '\.(test|spec)\.[cm]?[jt]sx?$|(^|/)__tests__/.*\.[cm]?[jt]sx?$' | tr '\n' '\0' | xargs -0 -r grep -LE 'expect\(|assert|should\b' 2>/dev/null | head -20
 # Python test files with no assert statement (first 20)
 git ls-files | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assert |assertRaises|assertEqual|pytest\.raises' 2>/dev/null | head -20

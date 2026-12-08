@@ -54,6 +54,24 @@ grep -rnE 'suppress_health_check|database *= *None|PROPTEST_DISABLE_FAILURE_PERS
 [ "$(git rev-parse --is-shallow-repository)" = false ] && git log -50 -p --format= -- '*test*' '*spec*' | grep -cE '^\+.*(jest\.mock\(|vi\.mock\(|sinon\.(stub|mock)|unittest\.mock|MagicMock|@patch|monkeypatch|Mockito\.)'
 ```
 
+The AI009 and AI010 test-file commands of `detection-patterns-gates.md`, for Java, Kotlin and Go:
+
+```bash
+# Java and Kotlin test files with no error-path assertion (the default file names of Maven Surefire and Failsafe; first 20)
+git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE 'assertThrows|assertThatThrownBy|assertFails|assert.*(Exception|[Ee]rror)|catchThrowable|@Test\(.*expected|ExpectedException|shouldThrow[A-Za-z]*[ <]|fail\(' 2>/dev/null | head -20
+# Java and Kotlin test files with no assertion call (first 20)
+git ls-files | grep -E '((^|/)(Test|IT)[^/]*|Tests?|TestCase|IT|ITCase)\.(java|kt)$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Aa]ssert|(^|[^.[:alnum:]_]|Mockito\.)(v|coV)erify[A-Za-z]*[ ({]|StepVerifier|\b(expect|andExpect)[A-Za-z]*\(|@Test\(.*expected|fail\(|\.then\(\)|\.should\(|should[A-Z][A-Za-z]*[ <]|kotest\.(matchers|assertions)' 2>/dev/null | head -20
+# Go test files with no error-path assertion (first 20)
+git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '[Ee]rr == nil|(want|expect|expected|should)Err|Err[A-Z]|errors\.(Is|As)\(|(assert|require)\.(Error|EqualError|Panics)|recover\(\)' 2>/dev/null | head -20
+# Go test files with no assertion call (first 20)
+git ls-files | grep -E '_test\.go$' | tr '\n' '\0' | xargs -0 -r grep -LE '\b(t|b|f|tb)\.(Error|Fatal|Fail)|[Aa]ssert|testify|Expect\(|EXPECT\(|// (O|Unordered o)utput:' 2>/dev/null | head -20
+```
+
+Each test-file command, here and in `detection-patterns-gates.md`, reads only the files its selector
+matches; its comment names the languages. When no command of a check (error-path assertion, assertion
+call) selects the language of the tests (Rust tests kept inline in source files, .NET, C and C++, any
+other), its lists are empty: record that check as "not checked", never as zero.
+
 Hits are review prompts, not verdicts.
 
 ## Coverage levels
