@@ -61,11 +61,11 @@ grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | cut -d: -f1 | sort | uniq -c 
 
 **Pinning principle:** A real pin resolves to the same bytes over time. Check the pin, an update mechanism (Dependabot, Renovate, scheduled CI) AND a release-age cooldown on that update path.
 
-**Detection patterns:**
+**Detection patterns:** the two `git ls-files` commands read the Dockerfiles and requirements files git lists (tracked files, and untracked ones that are not ignored). Where git prints `fatal: not a git repository`, they read no file: record both checks as "not checked", never as "none found".
 ```bash
-find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f -name 'Dockerfile*' -exec grep -Hn 'FROM.*:latest\|FROM [^:]*$' {} +
+git ls-files -co --exclude-standard | grep -E '(^|/)Dockerfile[^/]*$' | grep -vE '(^|/)(node_modules|vendor)/' | tr '\n' '\0' | xargs -0 -r grep -Hn 'FROM.*:latest\|FROM [^:]*$'
 grep -n '"\^[0-9]\|"~[0-9]\|"\*"\|">=\|">[0-9]' package.json
-find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f -name 'requirements*.txt' -exec grep -HnvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$' {} +
+git ls-files -co --exclude-standard | grep -E '(^|/)requirements[^/]*\.txt$' | grep -vE '(^|/)(node_modules|vendor)/' | tr '\n' '\0' | xargs -0 -r grep -HnvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$'
 grep -rn 'uses:.*@v[0-9]\|uses:.*@main\|uses:.*@master' .github/; ls .github/workflows/actions.lock 2>/dev/null
 # model ids to triage by vendor: OpenAI undated ids alias dated snapshots; Claude ids before the 4.6
 # generation need a date (-YYYYMMDD, @YYYYMMDD on Vertex, -YYYYMMDD-v1:0 on Bedrock), later dateless ids

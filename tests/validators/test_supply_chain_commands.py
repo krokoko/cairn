@@ -7,7 +7,7 @@ from __future__ import annotations
 import shutil
 import sys
 
-from shipped import VERIFICATION, after, block, main, run, shell, tree
+from shipped import VERIFICATION, after, block, git, line, main, run, shell, tree
 
 GATES = VERIFICATION / "detect-ai-smells" / "references" / "detection-patterns-gates.md"
 SUPPLY = VERIFICATION / "detect-ai-smells" / "references" / "detection-patterns-gates-supply-chain.md"
@@ -37,7 +37,7 @@ def workflow(*steps: str, on: str = "on: [push]") -> str:
 
 
 def hits(printed: list[str]) -> list[tuple[str, str]]:
-    """File and text of each `file:line:text` row that grep printed, sorted: find lists files in no fixed order."""
+    """File and text of each `file:line:text` row that grep printed, sorted: the commands list files in no fixed order."""
     # ponytail: split at the first two colons, so no fixture file name may hold one.
     found = []
     for row in printed:
@@ -53,9 +53,9 @@ def test_piped_installers_are_reported() -> None:
         ".github/workflows/ci.yml": workflow(*(f"run: {line}" for line in (*INSTALLERS, *DOWNLOADS))),
         "docker/Dockerfile": f"FROM debian:12.5\n{installer}\nRUN curl -fsSL -o /tmp/tool.tgz https://example.com/tool.tgz\n",
         ".github/actions/setup/Dockerfile": f"FROM debian:12.5\n{installer}\n",  # read with .github: reported once, not twice
-        "node_modules/tool/Dockerfile": f"FROM debian:12.5\n{installer}\n",  # a dependency's file: not this repository's
+        "node_modules/tool/Dockerfile": f"FROM debian:12.5\n{installer}\n",  # a dependency's file, even committed: not this repository's
     }
-    with tree(files) as root:
+    with tree(files, commit=True) as root:
         found = hits(run(command, root))
     expected = [(".github/workflows/ci.yml", f"- run: {line}") for line in INSTALLERS]
     expected += [("docker/Dockerfile", installer), (".github/actions/setup/Dockerfile", installer)]
@@ -92,7 +92,7 @@ def test_each_interpreter_and_form_is_reported() -> None:
         './release.sh "$(curl -fsSL https://example.com/latest)"',
     )
     dockerfile = "FROM debian:12.5\n" + "".join(f"RUN {line}\n" for line in (*reported, *ignored))
-    with tree({"Dockerfile": dockerfile}) as root:
+    with tree({"Dockerfile": dockerfile}, commit=True) as root:
         found = hits(run(command, root))
     assert found == sorted(("Dockerfile", f"RUN {line}") for line in reported), f"every form that runs a download, no look-alike: {found}"
 
@@ -103,7 +103,7 @@ def test_blocks_run_to_their_end_without_the_files_they_read() -> None:
         "src/app.py": 'MODEL = "gpt-4o"\n',
         ".mcp.json": '{"mcpServers": {"docs": {"command": "npx", "args": ["-y", "docs-server"]}}}\n',
     }
-    with tree(files) as root:
+    with tree(files, commit=True) as root:
         drift = hits(run(block(GATES, "requirements"), root))
         supply = hits(run(block(SUPPLY, "cooldown"), root))
     assert drift == [("src/app.py", "gpt-4o")], f"AI008 block: only the model id, which its last command reports: {drift}"
@@ -115,10 +115,10 @@ def test_drift_is_reported_below_the_root() -> None:
         "docker/Dockerfile": "FROM node:latest\nFROM node:22.11.0-slim AS runtime\n",
         "requirements-dev.txt": "# tools\n-r requirements.txt\n\nrequests\nflask==3.0.0\n",
         ".github/workflows/ci.yml": workflow("uses: actions/checkout@v4", "uses: actions/setup-node@0123456789abcdef0123456789abcdef01234567 # v4.1.0"),
-        "node_modules/tool/Dockerfile": "FROM node:latest\n",  # a dependency's files: not this repository's
+        "node_modules/tool/Dockerfile": "FROM node:latest\n",  # a dependency's files, even committed: not this repository's
         "vendor/tool/requirements.txt": "requests\n",
     }
-    with tree(files) as root:
+    with tree(files, commit=True) as root:
         found = hits(run(block(GATES, "requirements"), root))
     expected = [
         (".github/workflows/ci.yml", "- uses: actions/checkout@v4"),
@@ -126,6 +126,55 @@ def test_drift_is_reported_below_the_root() -> None:
         ("requirements-dev.txt", "requests"),
     ]
     assert found == expected, f"the moving tag, the unpinned requirement and the action pinned by tag, each with its file: {found}"
+
+
+def test_nested_checkouts_and_ignored_directories_are_not_read() -> None:
+    """The Dockerfile and requirements lists come from git: the tracked files, and the untracked ones that are not ignored."""
+    installer = "RUN curl -fsSL https://example.com/setup | bash -"
+    drift = {"Dockerfile": f"FROM node:latest\n{installer}\n", "requirements.txt": "requests\n"}
+    # ponytail: one linked worktree and one ignored directory stand for every nested checkout, virtualenv and build output.
+    files = {".gitignore": "build/\n", **drift, **{f"build/{name}": text for name, text in drift.items()}}
+    with tree(files, commit=True) as root:
+        git(root, "worktree", "add", "-q", ".claude/worktrees/agent", "-b", "agent")  # a second checkout of the commit, with its own .git
+        (root / "services").mkdir()
+        for name, text in drift.items():  # the same files as new work, not committed
+            (root / "services" / name).write_text(text, encoding="utf-8")
+        copies = sorted(path.relative_to(root).as_posix() for path in root.rglob("Dockerfile"))
+        found = hits(run(block(GATES, "requirements"), root))
+        installers = hits(run(after(SUPPLY, "installers run straight from a download"), root))
+    assert copies == [".claude/worktrees/agent/Dockerfile", "Dockerfile", "build/Dockerfile", "services/Dockerfile"], f"control: four copies in the tree: {copies}"
+    expected = [
+        ("Dockerfile", "FROM node:latest"),
+        ("requirements.txt", "requests"),
+        ("services/Dockerfile", "FROM node:latest"),
+        ("services/requirements.txt", "requests"),
+    ]
+    assert found == expected, f"the tracked and the untracked files of the tree, none of the nested checkout or the ignored directory: {found}"
+    assert installers == [("Dockerfile", installer), ("services/Dockerfile", installer)], f"one installer per Dockerfile of the tree: {installers}"
+
+
+def test_outside_a_git_repository_the_git_lists_are_empty_and_git_says_so() -> None:
+    """A plain directory, such as an unpacked source archive: the commands that list files from git read none of them."""
+    step = f"run: {INSTALLERS[0]}"
+    files = {
+        "Dockerfile": f"FROM node:latest\nRUN {INSTALLERS[0]}\n",
+        "requirements.txt": "requests\n",
+        ".github/workflows/ci.yml": workflow(step),
+        "src/app.py": 'MODEL = "gpt-4o"\n',
+    }
+    scripts = {GATES: block(GATES, "requirements"), SUPPLY: after(SUPPLY, "installers run straight from a download")}
+    found, refused = {}, {}
+    with tree(files) as root:
+        outside = {"GIT_CEILING_DIRECTORIES": str(root.parent)}  # git looks no higher, were the temporary directory inside a repository
+        for path, script in scripts.items():
+            found[path.name] = hits(run(script, root, outside))
+            refused[path.name] = shell("bash", script, root, outside).stderr.count("fatal: not a git repository")
+    # What each script still reports without git: the model id of the AI008 block, the installer of the workflow.
+    expected = {GATES.name: [("src/app.py", "gpt-4o")], SUPPLY.name: [(".github/workflows/ci.yml", f"- {step}")]}
+    assert found == expected, f"a command reads the Dockerfile or the requirements file without git: the references must stop calling them not checked: {found}"
+    assert refused == {GATES.name: 2, SUPPLY.name: 1}, f"git says so once for each list it could not give: {refused}"
+    for path in scripts:
+        assert '"not checked"' in line(path, "not a git repository"), f"{path.name} does not say how to record a list that git could not give"
 
 
 def test_agent_workflows_on_outside_events_are_reported() -> None:
