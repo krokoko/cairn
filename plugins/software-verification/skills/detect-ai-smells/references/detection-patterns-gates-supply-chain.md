@@ -61,7 +61,8 @@ grep -rnE 'uploaded-prior-to|UPLOADED_PRIOR_TO' .github 2>/dev/null; grep -Hn 'm
 # substitution). Not matched: an installer whose pipe is on the next line
 p='(curl|wget)[^|]*\|[[:space:]]*((sudo|-[^[:space:]]*|[[:alnum:]_]+=[^[:space:]]*)[[:space:]]+)*((ba|z|da|pw)?sh|python[0-9.]*|node|ruby|perl)([[:space:]]|$)'
 p="$p"'|(^|[^[:alnum:]_.-])((ba|z|da|pw)?sh([[:space:]]+-[[:alpha:]]+)?|eval)[[:space:]]+"?[$<]\((curl|wget)'
-grep -rnE "$p" .github 2>/dev/null; grep -HnE "$p" Dockerfile* 2>/dev/null
+grep -rnE "$p" .github 2>/dev/null
+find . \( -name node_modules -o -name vendor -o -name .git -o -path ./.github \) -prune -o -type f -name 'Dockerfile*' -exec grep -HnE "$p" {} +
 # tool runners with no version; inspect each hit (a tool installed from the lockfile is pinned)
 grep -rnE '\b(npx|uvx|bunx|pnpx|pipx run|pnpm dlx|yarn dlx)[[:space:]]' .github 2>/dev/null | grep -vE '@[0-9]|==[0-9]'
 # unpinned agent tool servers: -o prints only the launcher or the package spec, never the rest of the

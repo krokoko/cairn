@@ -32,7 +32,7 @@ User-level and managed settings are not in the working tree: mark them not inspe
 ```bash
 # agent workflows on events outsiders can trigger (add this repository's agents to the first pattern):
 # inspect actor gating, `permissions:` and secrets of each hit
-for f in .github/workflows/*.y*ml; do
+find .github/workflows -maxdepth 1 -name '*.y*ml' 2>/dev/null | while IFS= read -r f; do
   grep -qiE 'claude-code-action|codex-action|run-gemini-cli|claude -p|codex exec|cursor-agent|CURSOR_API_KEY' "$f" 2>/dev/null &&
     grep -HnE '(^|[[:space:],[])(issues|issue_comment|discussion|discussion_comment|pull_request_target|workflow_run)([[:space:]]*:|[],]|$)' "$f" |
       grep -vE ':[[:space:]]*(read|write|none)([[:space:]]|$)'

@@ -63,9 +63,9 @@ grep -rnE 'timeout.*[0-9]{4,}|retry.*[0-9]' src/ | head -20
 
 **Detection patterns:**
 ```bash
-grep -n 'FROM.*:latest\|FROM [^:]*$' Dockerfile*
+find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f -name 'Dockerfile*' -exec grep -Hn 'FROM.*:latest\|FROM [^:]*$' {} +
 grep -n '"\^[0-9]\|"~[0-9]\|"\*"\|">=\|">[0-9]' package.json
-grep -nvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$' requirements*.txt
+find . \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f -name 'requirements*.txt' -exec grep -HnvE '==|@|^[[:space:]]*#|^[[:space:]]*-|^[[:space:]]*$' {} +
 grep -rn 'uses:.*@v[0-9]\|uses:.*@main\|uses:.*@master' .github/; ls .github/workflows/actions.lock 2>/dev/null
 # model ids to triage by vendor: OpenAI undated ids alias dated snapshots; Claude ids before the 4.6
 # generation need a date (-YYYYMMDD, @YYYYMMDD on Vertex, -YYYYMMDD-v1:0 on Bedrock), later dateless ids
