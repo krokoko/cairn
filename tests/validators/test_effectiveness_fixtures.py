@@ -655,6 +655,20 @@ def test_consumers_share_the_contract() -> None:
         assert phrase in transitions, f"level-transitions.md, what the minimum requirements are: {phrase!r}"
     template = fold(AR / "skills" / "generate-roadmap" / "references" / "roadmap-template.md")
     assert "the minimum requirement, cap or prerequisite it closes" in template, "a roadmap action names what it closes"
+    # `[auto]` is defined once, in the roadmap template; the roadmap skill points at it and keeps it through its self-check.
+    for phrase in (
+        "Prefix an Action with **[auto]** when an agent can do it from the repository alone and a check shows that it works: "
+        "commit a lockfile and install from it in CI, add the linter the project already configures to CI, "
+        "add a pre-commit configuration for the tools the project already runs.",
+        "An action whose content needs a decision (instruction file, `.env.example`, ADR, PR and issue templates) is not `[auto]`: a skeleton closes no gap.",
+        "Neither is one that edits source code, tests or documentation (turning on strict type checking does: its fixes are source edits), "
+        "adds a linter, scanner or test tool the project does not use yet, "
+        "or changes what agents are allowed to do; an action of which only a part qualifies gets no label.",
+        "`[auto]` says who can do the work. It does not change the order, and it stays in the roadmap.",
+    ):
+        assert phrase in template, f"roadmap-template.md defines [auto]: {phrase!r}"
+    for pointer in ("**[auto]** where `references/roadmap-template.md` allows it", "no bracketed instruction from the template is left (`[auto]` stays)"):
+        assert pointer in roadmap_skill, f"generate-roadmap/SKILL.md: {pointer!r}"
     # The signal rows of both category tables, by name.
     signals = {
         row[0]: row[1]

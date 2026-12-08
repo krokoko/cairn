@@ -80,7 +80,7 @@ actions from the "Collaboration effectiveness" table of `references/improvement-
 ### Step 4: Build the roadmap
 
 For each recommended action, specify:
-- **Action**: Concrete, specific task (e.g., "Add pytest configuration with coverage reporting")
+- **Action**: Concrete, specific task (e.g., "Add pytest configuration with coverage reporting"); **[auto]** where `references/roadmap-template.md` allows it
 - **Category**: Which assessment category it improves
 - **Effort**: Small (hours), Medium (days), Large (weeks)
 - **Impact**: Expected score improvement for the category
@@ -99,4 +99,4 @@ with the file-write tool, not a shell redirect (the report validator only sees f
 and it does not run in every client).
 
 Then re-read the file and confirm that the `## Critical path` and `## High-impact improvements`
-headings exist and that no bracketed instruction from the template is left. Fix and rewrite if not.
+headings exist and that no bracketed instruction from the template is left (`[auto]` stays). Fix and rewrite if not.

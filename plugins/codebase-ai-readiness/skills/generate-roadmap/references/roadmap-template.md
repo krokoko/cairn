@@ -11,6 +11,16 @@ L5, or target at or below the current level) keep both required headings, write
 prerequisite satisfied and those that close a minimum requirement the report lists up to that
 level, or one row stating none.
 
+Prefix an Action with **[auto]** when an agent can do it from the repository alone and a check
+shows that it works: commit a lockfile and install from it in CI, add the linter the project
+already configures to CI, add a pre-commit configuration for the tools the project already runs.
+An action whose content needs a decision (instruction file, `.env.example`, ADR, PR and issue
+templates) is not `[auto]`: a skeleton closes no gap. Neither is one that edits source code,
+tests or documentation (turning on strict type checking does: its fixes are source edits), adds a
+linter, scanner or test tool the project does not use yet, or changes what agents are allowed to
+do; an action of which only a part qualifies gets no label. `[auto]` says who can do the work. It
+does not change the order, and it stays in the roadmap.
+
 Fill the **Source report** line from git, from the codebase root, with `<report>` the report's path.
 `git log -1 --format='%h %cs%d' --name-only --full-diff -- <report> | head -30` prints the commit and
 day the report was last committed and the files committed with it: the report may be older than they
