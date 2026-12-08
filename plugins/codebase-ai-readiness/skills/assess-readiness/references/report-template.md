@@ -33,7 +33,7 @@ Write `readiness-report.md` at the codebase root using this structure:
 | Hidden state and magic | XX | ... |
 | Repository-scale reasoning | XX | ... |
 | Failure mode legibility | XX | ... |
-| Feedforward surfaces | XX | Instruction files: formats, lines and commits per always-loaded file, smells [file:line], cross-format conflicts, commands exercised [yes/no/not inspectable]; prohibitions: enforced N, unenforced N, advisory N (unenforced security rules named) |
+| Feedforward surfaces | XX | Instruction files: formats, lines and commits per always-loaded file, smells [file:line], cross-format conflicts, commands exercised [yes/no/not inspectable]; prohibitions: enforced N, unenforced N, advisory N (unenforced security rules named); prohibitions in project skills: enforced N, unenforced N, advisory N (unenforced security rules named; "n/a" without project skills) |
 | Compound engineering readiness | XX | ... |
 | Context engineering friendliness | XX | Source files under 300 lines: N%; over 500 lines: N; largest: path (N lines); ... |
 
