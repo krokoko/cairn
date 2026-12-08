@@ -117,6 +117,17 @@ Reference documents contain domain knowledge that skills need. They are loaded o
 - Route, do not catalogue: name one or two canonical tools per method and ecosystem, and keep dated statistics and long tool lists out. The companion [Software Verification Landscape](https://krokoko.github.io/verification-landscape/) holds the full, dated directory.
 - No external URLs in skills or references (the landscape pointer in `toolchain-catalog.md` is the one exception). Primary-source URLs for new tools and claims go in the pull request description.
 
+### Shell commands in references
+
+An agent runs these commands as written, in bash or in zsh, and puts what they print into a report.
+
+- Take a file list from git and filter it on the path: `git ls-files -z -co --exclude-standard | tr '\0' '\n' | grep -E '<path pattern>' | tr '\n' '\0' | xargs -0 -r grep ... --`. Do not walk the tree with `find .` and do not pass a bare glob: git leaves out ignored files and nested checkouts (an agent worktree inside the repository is a full copy of it), and a glob that matches nothing stops the command in zsh. Without `-z` git quotes a path that holds a non-ASCII letter, and without `--` a path that starts with a dash is read as an option: either way the file drops out of the list with nothing said.
+- git lists nothing where the codebase is not a git repository. Walk the tree there instead (the `allfiles` function of `spec-first-artifacts.md` does), or say beside the command that the result is then "not checked".
+- Commands that answer one question read one file list. Write the list once in the block, as a shell function, and say in the first comment that the block runs as one command.
+- When a list is cut, print the total and say what it counts: `... | awk 'NR<=20; END {print NR " open questions in total"}'`. A number the report asks for never comes from cut output.
+- Say in the comment which languages or layouts a command selects. Where it selects nothing, the result is "not checked", never zero: say so beside the command.
+- Give a command that decides a score, a cap or a count a test that reads it from the reference and runs it on a tree built in a temporary directory (`tests/validators/shipped.py`; see the development guide).
+
 ## Hooks
 
 Hooks are shell scripts that run after the agent performs certain actions (e.g., writing a file). They validate output and provide feedback.
@@ -162,4 +173,4 @@ Quote the path placeholder and run the script through `bash`: an unquoted `${CLA
 
 ## Self-contained plugins
 
-Each plugin must be fully self-contained. Do not reference files from other plugins. If two plugins share a concept (e.g., autonomy levels), duplicate the relevant content compactly in each plugin's reference documents. `tools/validate-references.py` fails on a link that resolves into another plugin; links between skills of the same plugin are allowed.
+Each plugin must be fully self-contained. Do not reference files from other plugins. If two plugins share a concept (e.g., autonomy levels), duplicate the relevant content compactly in each plugin's reference documents. Word the sentences that decide a level or a rating the same in both copies and pin them in `tests/validators/test_shared_rules.py`: two copies that no test compares drift apart. `tools/validate-references.py` fails on a link that resolves into another plugin; links between skills of the same plugin are allowed.

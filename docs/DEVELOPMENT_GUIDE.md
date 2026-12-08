@@ -9,6 +9,7 @@ This guide explains how to create, validate, and test plugins for the Cairn mark
 - Python 3.11+ for reference integrity checks
 - Bash for hook scripts
 - `unzip` for the validator tests (without it the artifact read test is skipped, or fails on CI)
+- git for the tests that run shipped commands: they build repositories in a temporary directory. Where zsh is installed they run each command in zsh too
 
 Install tools:
 
@@ -29,7 +30,7 @@ mise install
 | Cross-refs | `mise run lint:cross-refs` | Claude + Codex + Cursor marketplaces vs plugin dirs; version sync across manifests |
 | JSON | `mise run lint:json` | JSON validity of all `.json` files |
 | References | `mise run validate:refs` | Broken links, links that cross plugins, and orphan reference files (each fails the task) |
-| Validators | `mise run test:validators` | Report-validator hook scripts + two-way template-drift guard + reference-validator tests + verification-effectiveness fixtures (`tests/validators/fixtures/`) |
+| Validators | `mise run test:validators` | Report-validator hook scripts + two-way template-drift guard + every `test_*` module beside `tests/validators/run.sh`: reference validator, verification-effectiveness fixtures (`tests/validators/fixtures/`), the commands the references ship, the rules both plugins share, the readiness score weights, the frontmatter lint rule |
 | Secrets | `mise run security:secrets` | gitleaks scan of the current branch history (runs as part of `build`) |
 | Pre-commit | `mise run pre-commit` | Optional local hook bundle |
 
@@ -63,6 +64,8 @@ Create `plugins/my-plugin/skills/my-skill/SKILL.md` with YAML frontmatter and a 
 ### 4. Add reference documents
 
 Create `plugins/my-plugin/skills/my-skill/references/*.md`. Keep each file under 150 lines. Link them from `SKILL.md` (or from another linked reference) so `tools/validate-references.py` can reach them; an unlinked reference fails `mise run validate:refs`.
+
+A shell command in a reference is the only copy of that command, so test it there. `tests/validators/shipped.py` reads a command from its reference (a fenced block, the lines under a comment, one line or a code span) and runs it on files the test writes to a temporary directory, in bash with `failglob` and in zsh where it is installed. Add the test to the `test_*_commands.py` module of its topic, or to a new `tests/validators/test_*.py`: `run.sh` runs every such module. `test_shipped_commands.py` runs every fenced shell block of the skills in an empty repository; a block that holds a `<placeholder>` or calls `gh` is listed there with its reason.
 
 ### 5. Add hooks (optional)
 
