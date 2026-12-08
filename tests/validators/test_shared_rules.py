@@ -3,8 +3,9 @@
 
 The plugins are self-contained, so a rule both need is written twice and no file links into the other plugin.
 These tests pin what must stay equal between the copies: what lowers a containment level, the sandbox settings
-to read for it, the four containment levels, and when an oracle is strong. Each test also changes one copy in
-memory and checks that the comparison reports that copy. No model runs.
+to read for it, the four containment levels, when an oracle is strong, and the autonomy level left to a
+repository whose tests no CI job runs. Each test also changes one copy in memory and checks that the comparison
+reports that copy. No model runs.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ CONTAINMENT = {
 }
 AUTONOMY = READINESS_REFS / "autonomy-levels.md"
 TAXONOMY = VERIFICATION_REFS / "verification-taxonomy.md"
+MATURITY = VERIFICATION_REFS / "maturity-model.md"
 STRENGTH_ROW = "verification-taxonomy.md, the {} row of Oracle strength"
 STRENGTH_PARAGRAPH = "autonomy-levels.md, the Oracle strength paragraph"
 
@@ -78,6 +80,25 @@ def strength(taxonomy: str, autonomy: str, rating: str) -> dict[str, str]:
     paragraphs = [text for text in autonomy.split("\n\n") if text.startswith("Oracle strength:")]
     assert len(row) == 1 and len(paragraphs) == 1, f"{len(row)} {rating} rows in the taxonomy, {len(paragraphs)} Oracle strength paragraphs in autonomy-levels.md"
     return {STRENGTH_ROW.format(rating): row[0], STRENGTH_PARAGRAPH: paragraphs[0]}
+
+
+def basics_limit(autonomy: str) -> str:
+    """The level the Missing basics rule of autonomy-levels.md allows at most (no CI job runs the test suite before merge)."""
+    effects = [row[2] for _, header, rows in tables(autonomy) if header[:1] == ["Rule"] for row in rows if row[0] == "Missing basics"]
+    assert len(effects) == 1, f"autonomy-levels.md: {len(effects)} Missing basics rules"
+    limit = re.fullmatch(r"At most (L[0-5])", effects[0])
+    assert limit, f"autonomy-levels.md: the effect of Missing basics is not 'At most LN': {effects[0]!r}"
+    return limit.group(1)
+
+
+def unrun_tier(maturity: str) -> tuple[str, str]:
+    """The tier of maturity-model.md whose tests may not run in CI, and the autonomy level that tier enables."""
+    by_heading = {heading: rows for heading, _, rows in tables(maturity)}
+    tiers = [row[0] for row in by_heading.get("Maturity tiers", []) if "may not run in CI" in row[-1]]
+    assert len(tiers) == 1, f"maturity-model.md: {len(tiers)} tiers whose tests may not run in CI"
+    enabled = [row[1] for row in by_heading.get("Mapping to autonomy levels", []) if row[0] == tiers[0]]
+    assert len(enabled) == 1, f"maturity-model.md: {len(enabled)} rows map tier {tiers[0]} to an autonomy level"
+    return tiers[0], enabled[0]
 
 
 def test_a_weakening_signal_lowers_the_containment_level_in_both_copies() -> None:
@@ -138,6 +159,20 @@ def test_an_oracle_the_agent_can_edit_is_rated_the_same_in_both_plugins() -> Non
     )
     drifted = strength(taxonomy, swap(autonomy, COUNTS, "it is listed under Blockers"), "Agent-writable")
     assert lacking({STRENGTH_PARAGRAPH: drifted[STRENGTH_PARAGRAPH]}, COUNTS) == [STRENGTH_PARAGRAPH], "control: a rating that no longer counts as weak goes unreported"
+
+
+def test_tests_that_no_ci_job_runs_allow_the_same_level_in_both_plugins() -> None:
+    # The readiness level is capped where no CI job runs the test suite; the verification tier table gives a level
+    # to the tier whose tests may not run in CI. One repository, two reports: the two levels must be the same.
+    # ponytail: pins this one case. The readiness level reads no verification tier, so the plugins can still
+    # differ on a repository whose tier is low for another reason (a check that is not required, no contracts).
+    autonomy, maturity = AUTONOMY.read_text(encoding="utf-8"), MATURITY.read_text(encoding="utf-8")
+    limit, (tier, enabled) = basics_limit(autonomy), unrun_tier(maturity)
+    assert limit == enabled, f"no CI job runs the tests: Missing basics in autonomy-levels.md allows {limit} at most, tier {tier} of maturity-model.md enables {enabled}"
+    # controls: the level moved in one plugin alone is no longer the level of the other
+    assert basics_limit(swap(autonomy, f"| At most {limit} |", "| At most L5 |")) != enabled, "control: a Missing basics limit that moved alone goes unreported"
+    moved = re.sub(rf"(?m)^(\|\s*{tier}\s*\|\s*){enabled}(\s*\|)", r"\1L5\2", maturity)
+    assert unrun_tier(moved)[1] != limit, f"control: the level tier {tier} enables, moved alone, goes unreported"
 
 
 if __name__ == "__main__":
