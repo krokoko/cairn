@@ -92,3 +92,4 @@ Verify each skill follows its workflow, loads references, produces the expected 
 - JSON: 2-space indentation
 - Markdown: ATX headings; run `mise run lint:md` before committing
 - Shell scripts: `set -euo pipefail`, quote variables
+- A comment that starts with `ponytail:` marks a deliberate shortcut: it names the limit of the simple version and when to replace it
