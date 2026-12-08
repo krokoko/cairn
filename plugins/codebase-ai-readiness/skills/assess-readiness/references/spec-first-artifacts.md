@@ -50,21 +50,23 @@ testfiles() { find . \( -name node_modules -o -name vendor -o -name .git \) -pru
   ! -name '*.md' "$@" 2>/dev/null; }
 
 # Requirement files with stable IDs
-reqfiles -print | head -20
+reqfiles -print | awk 'NR<=20; END {print NR " requirement files in total"}'
 
 # Requirement quality (requirement-quality.md), read from those files.
 # EARS-shaped criteria vs all "shall"/"must" statements (ubiquitous requirements have no keyword)
 reqfiles -exec grep -iE '\b(when|while|where|if)\b.*\b(shall|must)\b' {} + | wc -l
 reqfiles -exec grep -iE '\b(shall|must)\b' {} + | wc -l
-# Unmeasurable terms and open questions in requirement files
-reqfiles -exec grep -HniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.|NEEDS CLARIFICATION|\bTBD\b|\?\?\?' {} + |
-  head -20
+# Open questions in requirement files
+reqfiles -exec grep -HniE 'NEEDS CLARIFICATION|\bTBD\b|\?\?\?' {} + | awk 'NR<=20; END {print NR " open questions in total"}'
+# Unmeasurable terms in requirement files
+reqfiles -exec grep -HniE '\b(fast|quickly|user-friendly|easy to use|robust|as appropriate)\b|\betc\.' {} + |
+  awk 'NR<=20; END {print NR " unmeasurable terms in total"}'
 
 # Executable acceptance (Gherkin)
-find . \( -name '*.feature' \) -not -path '*/node_modules/*' 2>/dev/null | head -20
+find . \( -name '*.feature' \) -not -path '*/node_modules/*' 2>/dev/null | awk 'NR<=20; END {print NR " feature files in total"}'
 
 # Requirement tags in tests and scenarios
-testfiles -exec grep -IHnE '@REQ-|REQ-[0-9]|traceability:' {} + | head -15
+testfiles -exec grep -IHnE '@REQ-|REQ-[0-9]|traceability:' {} + | awk 'NR<=15; END {print NR " tagged lines in total"}'
 
 # IO-free core heuristic (language-dependent)
 # Rust: crates/core or domain/ without tokio/sqlx in same crate

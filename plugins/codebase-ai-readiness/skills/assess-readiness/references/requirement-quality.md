@@ -54,6 +54,7 @@ constraints; file-level implementation detail belongs in plans or tasks, where i
 ```bash
 # Spec-driven toolkit layouts (Kiro, Spec Kit, OpenSpec)
 find . \( -path '*/.kiro/specs/*' -o -path '*/specs/*/spec.md' -o -path '*/openspec/specs/*' \) \
-  -name '*.md' -not -path '*/node_modules/*' 2>/dev/null | head -20
-grep -rnE 'FR-[0-9]{3}|_Requirements: [0-9]|^### Requirement:' .kiro/specs specs openspec 2>/dev/null | head -15
+  -name '*.md' -not -path '*/node_modules/*' 2>/dev/null | awk 'NR<=20; END {print NR " files in total"}'
+grep -rnE 'FR-[0-9]{3}|_Requirements: [0-9]|^### Requirement:' .kiro/specs specs openspec 2>/dev/null |
+  awk 'NR<=15; END {print NR " ID lines in total"}'
 ```
