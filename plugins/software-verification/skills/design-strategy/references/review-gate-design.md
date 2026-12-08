@@ -62,7 +62,7 @@ enforce it. The practice costs roughly two to three times the effort, so scope i
 
 The tag syntax is a project convention (for example `// OBLIGATION[reviewed]: …`); no off-the-shelf
 tool enforces it. An agent may draft an obligation; only a human reviewer marks it reviewed.
-Detect existing conventions with `grep -rnE '(SAFETY|INVARIANT|ASSUMPTION|OBLIGATION)(\[[^]]*\])?:' --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=target . 2>/dev/null | head -20`.
+Detect existing conventions with `grep -rnE '(SAFETY|INVARIANT|ASSUMPTION|OBLIGATION)(\[[^]]*\])?:' --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor --exclude-dir=target . 2>/dev/null | awk 'NR<=20; END {print NR " matches in total"}'`.
 
 ## Anti-patterns
 
