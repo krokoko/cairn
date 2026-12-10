@@ -21,8 +21,9 @@ const BAND = [600, 800]                  // the blank band of narrow screens: it
 const SURVEY_END = 1560                  // where the contours of sheet 01 thin out and stop
 const TRAILHEAD = [780, 450]
 const CAIRN1 = [720, 2860]               // where the route meets the survey line
-// the first cairn stands beside the route, so the pen passes it and does not cover it
-const CAIRN_FOOT = [CAIRN1[0] - 30, CAIRN1[1]]
+// the first cairn stands beside the route, so the pen passes it and does not cover it: 44 units, because the
+// pen keeps its size where a narrow window makes the map small
+const CAIRN_FOOT = [CAIRN1[0] - 44, CAIRN1[1]]
 const LEADER = [[CAIRN_FOOT[0] - 24, CAIRN_FOOT[1] - 20], [408, CAIRN1[1] + 108]] // from the first cairn to Fig. 1
 // survey marks of sheet 02: three stations sighted from the first cairn. They stand on slopes, not on tops
 const TRIG = [[1394, 2912], [58, 2996], [58, 3566]]
@@ -33,7 +34,11 @@ const ROUTE = [
   [700, 1250], [672, 1380], [662, 1520], [668, 1680], [690, 1820], [708, 1960], [706, 2080], [672, 2200],
   [600, 2300], [575, 2420], [590, 2540], [680, 2640], [716, 2760], CAIRN1,
   [726, 2928], [856, 3028], [612, 3138], [858, 3248], [606, 3368], [846, 3488], [730, 3608], [704, 3730],
-  [668, 3850], [470, 3905], [200, 3918], [84, 3926], [50, 3942], [44, H],
+  // the last turn: a round corner, then a straight run that falls 46 units on its way to the margin, so that
+  // the pen crosses the page at an even pace. The points stand closer where the route bends: after a long
+  // step a short one would make the curve overshoot
+  [692, 3786], [685, 3820], [680, 3841], [674, 3858], [662, 3873], [646, 3883], [627, 3888], [598, 3891], [549, 3895],
+  [460, 3904], [365, 3912], [270, 3921], [175, 3930], [100, 3937], [72, 3939], [56, 3941], [47, 3945], [44, 3954], [44, H],
 ]
 const STREAM_IN = [[1500, 932], [1320, 952], [1150, 928], [1010, 952], [900, 1012], [778, 1048], [650, 1092], [510, 1102], [392, 1112]]
 const STREAM_OUT = [[270, 1126], [170, 1100], [60, 1078], [-40, 1070]]
@@ -50,7 +55,7 @@ const cragY = x => 3612 + 12 * Math.sin(x / 64) + 6 * Math.sin(x / 23 + 1)
 const streamIn = spline(STREAM_IN, 8)
 const streamOut = spline(STREAM_OUT, 8)
 const beck = spline(BECK, 8)
-const routeLine = spline(ROUTE, 3)
+const routeLine = spline(ROUTE, 3, 1) // the curve that splinePath draws: the pen stands on the route
 // x of the route at a height y (the route never turns back up)
 const routeX = y => {
   const i = routeLine.findIndex(p => p[1] >= y)
@@ -345,7 +350,7 @@ const BLOCKERS_NARROW = [
   { y: 2130, via: [[750, 2128]], cross: [815, 2150], label: ['No test on a', 'critical path'] },
   { y: 2215, via: [[740, 2218]], cross: [820, 2245], label: ['Type checks', 'bypassed'] },
   { y: 2575, via: [[700, 2572]], cross: [800, 2600], label: ['No design', 'records'] },
-  { y: 2690, via: [[650, 2692]], cross: [598, 2707], label: ['Error returned', 'as empty list'], at: 615 },
+  { y: 2690, via: [[650, 2692]], cross: [598, 2707], label: ['Error returned', 'as empty list'], at: 626 },
 ]
 const blockers = (list, cls) => {
   const paths = list.map(b => splinePath([[Math.round(routeX(b.y)), b.y], ...b.via, b.cross])).join('')
@@ -374,9 +379,10 @@ const routeD = splinePath(ROUTE)
 const DOTS_FROM = SURVEY_END + 60
 const cairn1 = cls => `<g class="${cls}" transform="translate(${CAIRN_FOOT.join(' ')}) scale(.44) translate(-60 -169)">${uses(4)}</g>`
 const trailhead = cls => `<g class="${cls}" transform="translate(${TRAILHEAD.join(' ')})"><circle r="7.5"/><circle class="r-dot" r="2.4"/></g>`
-// x of the pen for every 8 units of y, read by site.js
+// x of the pen at even steps of y, read by site.js, which is told the step
+const PEN_STEP = 8
 const penXs = []
-for (let y = TRAILHEAD[1]; y <= H; y += 8) penXs.push(r1(routeX(y)))
+for (let y = TRAILHEAD[1]; y <= H; y += PEN_STEP) penXs.push(r1(routeX(y)))
 
 export const blocks = {
   'plate-grid': `<path class="g-grid" d="${gridLines.join('')}"/>\n<path class="g-ticks" d="${ticks.join('')}"/>`,
@@ -416,10 +422,10 @@ export const blocks = {
     `</g>`,
     `<path class="r-leader x-wide" d="M${LEADER[0].join(' ')}L${LEADER[1].join(' ')}"/>`,
     trailhead('r-trailhead'),
-    `<g class="r-label"><text x="${TRAILHEAD[0] - 17}" y="${TRAILHEAD[1] - 4}" text-anchor="end">Trailhead</text><text class="r-sub" x="${TRAILHEAD[0] - 17}" y="${TRAILHEAD[1] - 4}" dy="1.25em" text-anchor="end">You are here</text><text x="${CAIRN1[0] + 20}" y="${CAIRN1[1] - 12}">First cairn</text></g>`,
+    `<g class="r-label"><text x="${TRAILHEAD[0] - 17}" y="${TRAILHEAD[1] - 4}" text-anchor="end">Trailhead</text><text class="r-sub" x="${TRAILHEAD[0] - 17}" y="${TRAILHEAD[1] - 4}" dy="1.25em" text-anchor="end">You are here</text><text x="${CAIRN1[0] + 26}" y="${CAIRN1[1] - 12}">First cairn</text></g>`,
     cairn1('r-cairn'),
   ].join('\n'),
   // the red copies: the route, the trailhead ring and the first cairn, shown down to the pen
   'route-walked': `<path class="r-walked" d="${routeD}"/>\n${trailhead('r-trailhead r-on')}\n${cairn1('r-cairn r-on r-reach')}`,
-  'route-data': `<i id="route-xs" hidden data-y0="${TRAILHEAD[1]}" data-cairn="${CAIRN1[1]}" data-xs="${penXs.join(' ')}"></i>`,
+  'route-data': `<i id="route-xs" hidden data-y0="${TRAILHEAD[1]}" data-cairn="${CAIRN1[1]}" data-step="${PEN_STEP}" data-xs="${penXs.join(' ')}"></i>`,
 }

@@ -31,8 +31,9 @@
   var walked = byId('walked'), walkedIn = byId('walked-in')
   var pen = byId('pen'), penTrack = byId('pen-track')
   var plates = all('.plate[data-f]').map(function (el) { return { el: el, f: Number(el.getAttribute('data-f')), top: 0 } })
-  var route = byId('route-xs') // x of the route for every 8 map units of y, from the trailhead down
-  var routeXs = numbers(route, 'data-xs'), routeY0 = Number(route.getAttribute('data-y0')), cairnY = Number(route.getAttribute('data-cairn'))
+  var route = byId('route-xs') // x of the route at even steps of y (data-step map units), from the trailhead down
+  var routeXs = numbers(route, 'data-xs'), routeStep = Number(route.getAttribute('data-step'))
+  var routeY0 = Number(route.getAttribute('data-y0')), cairnY = Number(route.getAttribute('data-cairn'))
   var cairn = document.querySelector('.r-reach')
 
   // ---------------------------------------------------------------- the strip in the margin
@@ -44,7 +45,8 @@
   // ---------------------------------------------------------------- Fig. 2
   var profile = byId('profile'), profilePen = byId('profile-pen')
   var stops = numbers(profilePen, 'data-stops') // x of the pen at each level
-  var groundYs = numbers(profilePen, 'data-ys') // y of the ground for every 4 units of x, from the first stop
+  var groundYs = numbers(profilePen, 'data-ys') // y of the ground at even steps of x (data-step units), from the first stop
+  var groundStep = Number(profilePen.getAttribute('data-step'))
   var inked = all('.p-ink'), steps = all('.step')
   var level = -1
 
@@ -54,7 +56,7 @@
   var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')) })
   var current = -1
 
-  // ---------------------------------------------------------------- measuring (on load, on resize, when fonts arrive)
+  // ---------------------------------------------------------------- measuring (at the start, and whenever the window or the page changes size)
   var vh = 0, docH = 1, barH = 64, mapTop = 0, mapH = 1, mapLeft = 0, scale = 1, penLift = 0
   var trailTop = 0, trailH = 1, stripX = 0, stepLine = 0.44, notesEnd = 0, closeTop = 0
   var tops = [], stepTops = [], stepRest = [], ringTops = []
@@ -75,7 +77,7 @@
     if (narrow.matches) {
       var i = routeXs.length - 1
       while (i > 0 && routeXs[i] < (stripX - mapLeft) / scale) i--
-      join = docTop(trail) - mapTop - (routeY0 + 8 * (i + 1)) * scale
+      join = docTop(trail) - mapTop - (routeY0 + routeStep * (i + 1)) * scale
     }
     trail.style.setProperty('--join', join.toFixed(1) + 'px')
     trailTop = docTop(trail) - join
@@ -88,7 +90,8 @@
     notesEnd = stepTops[steps.length - 1] + steps[steps.length - 1].offsetHeight
     // the pen rests on a cairn while the first part of its note passes the reading line, then walks on
     stepRest = stepTops.map(function (t, i) { return i < stepTops.length - 1 ? Math.min(0.45 * (stepTops[i + 1] - t), 170) : 0 })
-    // where a note counts as "being read": mid screen, or the middle of what the pinned figure leaves free
+    // where a note counts as "being read": 44% down the window, where the first note starts (.steps-key in
+    // site.css), or the middle of what the pinned figure leaves free
     var pinned = barH + profile.offsetHeight
     stepLine = narrow.matches && getComputedStyle(profile).position === 'sticky' ? (pinned + 0.3 * (vh - pinned)) / vh : 0.44
     // the pen may travel from the trailhead to the last ring
@@ -127,7 +130,7 @@
       var reached = p / scale >= cairnY - 2
       sheet.classList.toggle('surveyed', reached)
       cairn.classList.toggle('on', reached)
-      var x = penY - mapTop < mapH ? mapLeft + sample(routeXs, (p / scale - routeY0) / 8) * scale : stripX
+      var x = penY - mapTop < mapH ? mapLeft + sample(routeXs, (p / scale - routeY0) / routeStep) * scale : stripX
       move(pen, narrow.matches ? Math.max(x, stripX) : x, -lift)
 
       // the strip: inked down to the pen; a ring is walked once the pen has passed
@@ -157,7 +160,7 @@
       }
       if (t >= 0) {
         var px = sample(stops, t)
-        profilePen.style.transform = 'translate(' + px.toFixed(1) + 'px,' + sample(groundYs, (px - stops[0]) / 4).toFixed(1) + 'px)'
+        profilePen.style.transform = 'translate(' + px.toFixed(1) + 'px,' + sample(groundYs, (px - stops[0]) / groundStep).toFixed(1) + 'px)'
       }
       var now = Math.floor(t + 0.001)
       if (now !== level) {
@@ -173,7 +176,7 @@
     // the menu marks the section under a line one third down the screen. The hero and the close have no
     // entry: there none is marked, and the button says "Menu"
     var mark = y + barH + 0.3 * vh, here = -1
-    if (mark < closeTop) for (i = 0; i < tops.length; i++) if (tops[i] <= mark) here = i
+    if (mark < closeTop && y < docH - 1) for (i = 0; i < tops.length; i++) if (tops[i] <= mark) here = i
     if (here !== current) {
       if (links[current]) links[current].removeAttribute('aria-current')
       if (links[here]) links[here].setAttribute('aria-current', 'location')
@@ -201,16 +204,15 @@
   setMotion()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', remeasure)
-  window.addEventListener('load', remeasure)
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure)
+  // whatever makes the page longer or shorter moves what was measured, and none of it resizes the window:
+  // fonts that arrive, a panel that opens, a translation, a reader's own text size
+  if (window.ResizeObserver) new ResizeObserver(remeasure).observe(byId('main'))
   if (reduce.addEventListener) reduce.addEventListener('change', setMotion)
   // smooth scrolling starts with the reader's first press or key (see .pressed in site.css): until then the
   // browser puts the reader at a section, or back where a reload found them, in one step
   function pressed() { root.classList.add('pressed') }
   window.addEventListener('pointerdown', pressed, { once: true })
   window.addEventListener('keydown', pressed, { once: true })
-  // a panel that opens or closes moves everything below it
-  all('details').forEach(function (d) { d.addEventListener('toggle', remeasure) })
 
   // ---------------------------------------------------------------- menu on narrow screens
   // the button names the section the reader is in, as in "03 Levels", and says "Close" while the list is open

@@ -7,16 +7,16 @@ import { uses, STACK_TOP } from './cairn.mjs'
 // score 0 to 100 -> y. Each cairn stands at the lowest score of its level (the plugin's score-to-level table).
 const Y0 = 446, PER = 3.82
 const yOf = score => Y0 - score * PER
-// stop: where the pen rests on the ledge. The cairn stands 26 units to its right.
+// stop: where the pen rests on the ledge. The cairn stands 32 units to its right: the ring keeps clear of it.
 const LEVELS = [
-  { id: 'L0', name: ['Human only'], score: 0, stop: 98 },
-  { id: 'L1', name: ['Assisted'], score: 16, stop: 232 },
-  { id: 'L2', name: ['Reviewed'], score: 36, stop: 366 },
-  { id: 'L3', name: ['Bounded', 'iteration'], score: 56, stop: 498 },
-  { id: 'L4', name: ['Verified', 'autonomy'], score: 76, stop: 618 },
-  { id: 'L5', name: ['End-to-end', 'autonomous'], score: 91, stop: 724 },
+  { id: 'L0', name: ['Human only'], score: 0, stop: 92 },
+  { id: 'L1', name: ['Assisted'], score: 16, stop: 226 },
+  { id: 'L2', name: ['Reviewed'], score: 36, stop: 360 },
+  { id: 'L3', name: ['Bounded', 'iteration'], score: 56, stop: 492 },
+  { id: 'L4', name: ['Verified', 'autonomy'], score: 76, stop: 612 },
+  { id: 'L5', name: ['End-to-end', 'autonomous'], score: 91, stop: 718 },
 ]
-for (const lv of LEVELS) { lv.x = lv.stop + 26; lv.a = lv.stop - 12; lv.b = lv.x + 22 } // cairn centre, ledge from a to b
+for (const lv of LEVELS) { lv.x = lv.stop + 32; lv.a = lv.stop - 6; lv.b = lv.x + 22 } // cairn centre, ledge from a to b
 const BASE = 472, LEFT = 70, RIGHT = 796
 const VW = 800, VH = 500
 const S = 0.36 // size of a cairn: glyph units to figure units
@@ -65,12 +65,15 @@ const labels = [
     const name = lv.name.map((n, k) => `<tspan x="${x}" dy="${k ? 1.25 : -1.25 * (lv.name.length - 1)}em">${n}</tspan>`).join('')
     return `<text class="p-id" style="--n:${lv.name.length}" ${spot} text-anchor="middle">${lv.id}</text><text class="p-name" ${spot} text-anchor="middle">${name}</text>`
   }),
-  `<text class="p-first" ${at(L3.b - 2, yOf(L3.score) + 22)} text-anchor="middle">First target</text>`,
+  // under the L3 ledge, from the foot of the cairn on. Its top is placed, not its baseline (dy), so that the
+  // ring, which passes above it, clears it whatever the size of the lettering
+  `<text class="p-first" ${at(L3.x - 17, yOf(L3.score) + 16)} dy=".95em">First target</text>`,
 ]
 
-// y of the ground for every 4 units of x between the first and the last stop, read by site.js
+// y of the ground at even steps of x between the first and the last stop, read by site.js, which is told the step
+const PEN_STEP = 4
 const penYs = []
-for (let x = LEVELS[0].stop; x <= LEVELS[5].stop; x += 4) penYs.push(r1(ground(x)))
+for (let x = LEVELS[0].stop; x <= LEVELS[5].stop; x += PEN_STEP) penYs.push(r1(ground(x)))
 
 export const blocks = {
   'profile-art': [
@@ -79,10 +82,11 @@ export const blocks = {
     `<path class="p-line" d="${line}"/>`,
     `<path class="p-base" d="M${LEFT - 14} ${BASE}H${RIGHT}M${RIGHT} ${BASE}V${r1(yOf(100))}"/>`,
     pennant,
-    // the pen is drawn under the cairns: on its way to the next level it passes behind the one it leaves
-    `<g class="p-pen" id="profile-pen" data-stops="${LEVELS.map(lv => lv.stop).join(' ')}" data-ys="${penYs.join(' ')}"><circle r="9"/><circle class="p-pen-dot" r="4.5"/></g>`,
     ...LEVELS.map((lv, i) => cairn(lv, i, 'p-cairn')),
     ...LEVELS.map((lv, i) => cairn(lv, i, 'p-cairn p-ink')),
   ].join('\n'),
   'profile-labels': labels.join('\n'),
+  // the pen is the reader: it lies in a third svg, over the drawing and its lettering, so that the ring stays
+  // whole on its way past a cairn, the pennant and the end of a name
+  'profile-pen': `<g class="p-pen" id="profile-pen" data-stops="${LEVELS.map(lv => lv.stop).join(' ')}" data-step="${PEN_STEP}" data-ys="${penYs.join(' ')}"><circle r="9"/><circle class="p-pen-dot" r="4.5"/></g>`,
 }
