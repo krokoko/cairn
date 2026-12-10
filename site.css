@@ -1,0 +1,955 @@
+/* Cairn. A printed trail guide: paper, ink and one red.
+   The map under the first three sections is drawn in map units (1440 wide, 3960 tall, see
+   tools/site-map/terrain.mjs). --u is one map unit in CSS pixels, so everything on the sheet is placed with
+   calc(var(--u) * N).
+   Red has four jobs and no others: the route already walked, where the reader is (the pen, the current
+   menu entry), what can be clicked (the primary button, links), and the stamp "Example (invented)". */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/fraunces-latin-opsz-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --paper: #F3EEE3;
+  --paper-2: #FBF8F1;     /* cards and plates */
+  --ink: #1B2A27;
+  --ink-2: #46514D;       /* quiet words: 7.3 to 1 on paper */
+  --ink-3: #57615C;       /* labels: 5.6 to 1 on paper */
+  --accent: #BF3A18;      /* 4.7 to 1 on paper */
+  --accent-dark: #9F2E10;
+  --rule: rgba(27, 42, 39, .24);
+  --shadow: 6px 6px 0 rgba(27, 42, 39, .1);
+  --bar-h: 64px;
+  --pad: clamp(20px, 6.11vw, 118px);            /* side margin of the page: 88 map units */
+  --sx: calc(min(100vw, 1920px) * 44 / 1440);   /* x of the strip map in the margin: where the map's route ends */
+  --h2: clamp(30px, 3.06vw, 58px);
+  --serif: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* smooth scrolling is for a jump the reader makes inside the page. A link opened at a section and a reload
+   put the reader there at once: site.js sets the class at the first press or key */
+@media (prefers-reduced-motion: no-preference) { .pressed { scroll-behavior: smooth; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: clamp(17px, 1.32vw, 22px);
+  line-height: 1.5;
+  font-optical-sizing: auto;
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre, table { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+table { border-collapse: collapse; }
+th { font-weight: inherit; text-align: left; }
+a { color: inherit; }
+i { font-style: normal; }
+svg { display: block; }
+/* main is the size container of the sheet. Before Chrome 129, Firefox 133 and Safari 18.4 a size container
+   was also a stacking context: with the sheet as the container the pen, which stands outside it, was drawn
+   over its cards. main holds the pen and the cards alike */
+main { position: relative; container-type: inline-size; }
+.defs { position: absolute; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+code { font-family: var(--mono); font-size: .84em; font-weight: 500; white-space: nowrap; }
+/* a command never breaks inside a word: a long one inside a sentence breaks between its marked parts */
+pre code { white-space: inherit; }
+.wrap { white-space: normal; }
+.wrap span { white-space: nowrap; }
+/* from 700 px a line has room for the whole command: it moves to the next line in one piece */
+@media (min-width: 700px) { .wrap wbr { display: none; } }
+
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+.term :focus-visible { outline-color: var(--paper-2); }
+/* What the browser scrolls into view keeps clear of the bar by a margin of its own: a section lands 20 px
+   under the bar, with its ring whole; a control that takes focus stands 10 px from the bar or from the foot
+   of the window, with its focus ring whole. Not by scroll-padding on html: Chrome then counts the bar's own
+   controls as out of view, and focus on one of them moved the page up half a window */
+.scene, .leg { scroll-margin-top: calc(var(--bar-h) + 20px); }
+main :is(a, button, summary, pre, code), .foot a { scroll-margin: calc(var(--bar-h) + 10px) 0 10px; }
+
+.skip {
+  position: absolute; left: 12px; top: -80px; z-index: 100;
+  padding: 12px 16px; background: var(--ink); color: var(--paper-2);
+  font: 600 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+}
+.skip:focus { top: 12px; outline-color: var(--accent); }
+
+/* ------------------------------------------------------------------ type voices */
+/* display: Fraunces at optical size 144; tracking no tighter than -.012em, so that "fo" and "fa" never touch */
+h1, h2, .pause {
+  font-weight: 480; letter-spacing: -.012em; line-height: 1.04; text-wrap: balance;
+  font-variation-settings: "opsz" 144;
+}
+h2 { font-size: var(--h2); }
+/* labels: Geist Mono capitals */
+.over, dt, .label, .md-h, .md-table th, .writes th, .term-head, .legend-title, .log-date, .steps-key {
+  font: 500 clamp(12px, .86vw, 13px)/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3);
+}
+.over { margin-bottom: 1.2em; }
+.over b { font-weight: 600; color: var(--ink); margin-right: .16em; } /* with the space after it: .9em */
+/* captions: Geist Mono under a hairline rule */
+.cap {
+  margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--rule);
+  font: 500 clamp(12px, .84vw, 13px)/1.5 var(--mono); letter-spacing: .03em; color: var(--ink-3); text-wrap: pretty;
+}
+.note { font-size: .9em; color: var(--ink-2); }
+.leg a:not(.btn), .source a, .foot a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.leg a:not(.btn):hover, .source a:hover, .foot a:hover { color: var(--accent-dark); text-decoration-thickness: 2px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: .7em;
+  padding: 1.05em 1.35em;
+  border: 1.5px solid var(--ink); border-radius: 2px;
+  background: var(--paper-2); color: var(--ink);
+  font: 600 clamp(12px, .88vw, 14px)/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; text-decoration: none;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.btn svg { width: 1.35em; height: 1.35em; fill: currentColor; }
+.btn:hover { background: var(--ink); color: var(--paper-2); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--paper-2); }
+.btn-primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--paper-2); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* a ruled card: card paper, ink border, hard offset shadow */
+.card { position: relative; background: var(--paper-2); border: 1px solid var(--ink); box-shadow: var(--shadow); }
+/* the stamp: red, tilted. It says one thing, "Example (invented)", on every example */
+.stamp {
+  position: absolute; right: 16px; top: -13px; z-index: 1;
+  padding: .5em .75em .42em; border: 1.5px solid var(--accent); border-radius: 3px; background: var(--paper-2); color: var(--accent);
+  font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+  transform: rotate(-3deg);
+}
+
+/* ------------------------------------------------------------------ top bar */
+.bar {
+  position: sticky; top: 0; z-index: 50;
+  height: var(--bar-h); margin-bottom: calc(-1 * var(--bar-h)); /* the sheet starts under the bar */
+  display: flex; align-items: center; gap: clamp(14px, 1.8vw, 28px);
+  padding: 0 max(clamp(16px, 2.2vw, 40px), 50% - 920px); /* in a window wider than the page it keeps to the page */
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 23px; letter-spacing: -.01em; line-height: 1; }
+.brand-mark { width: 24px; height: 28.6px; margin-top: -3px; fill: var(--paper); stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; overflow: visible; }
+.nav { margin-left: auto; }
+.nav-toggle { display: none; }
+.nav-list { display: flex; gap: clamp(12px, 1.75vw, 30px); }
+.nav-list a, .gh {
+  position: relative; display: inline-block; padding: 8px 0;
+  font: 500 12.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+}
+.nav-list a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent);
+  opacity: 0; transition: opacity .2s;
+}
+.nav-list a:hover::after { opacity: .45; }
+.nav-list a[aria-current]::after { opacity: 1; }
+.gh { display: inline-flex; align-items: center; gap: 9px; padding: 8px 0 8px clamp(14px, 1.8vw, 26px); border-left: 1px solid var(--rule); }
+.gh svg { width: 22px; height: 22px; fill: currentColor; }
+.gh:hover span { text-decoration: underline; text-underline-offset: .3em; }
+.bar-progress {
+  position: absolute; left: 0; bottom: -2px; width: 100%; height: 2px; background: var(--accent);
+  transform-origin: 0 50%; transform: scaleX(0); opacity: 0;
+}
+.motion .bar-progress { opacity: 1; }
+
+/* ------------------------------------------------------------------ the sheet and its plates
+   The sheet is the hero, as tall as the window, and under it the ground of sections 01 and 02. The map is
+   one drawing of 3960 units hung from the foot of the ground: its unit 850 is the foot of the hero. */
+.sheet {
+  position: relative; width: 100%; max-width: 1920px; margin: 0 auto; overflow: hidden; overflow: clip;
+  --u: calc(min(100vw, 1920px) / 1440);
+  --lab: 11px; /* map lettering, in map units: 12 px or more on screen at every width */
+}
+@supports (width: 1cqw) { .sheet { --u: calc(min(100cqw, 1920px) / 1440); } } /* the width of main, without a scrollbar */
+@media (max-width: 1679.98px) { .sheet { --lab: 12px; } }
+@media (max-width: 1519.98px) { .sheet { --lab: 14px; } }
+@media (max-width: 1279.98px) { .sheet { --lab: 16px; } }
+.hero, .ground { font-size: max(15.5px, calc(var(--u) * 19)); }
+.ground { position: relative; --cut: 850; height: calc(var(--u) * (3960 - var(--cut))); }
+.plates { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(var(--u) * 3960); }
+.plate, .walked {
+  position: absolute; left: 0; width: 100%; top: calc(var(--u) * var(--t, 0)); height: calc(var(--u) * var(--h, 3960));
+  transform-origin: 0 0; pointer-events: none;
+}
+.plate svg, .walked svg { width: 100%; height: 100%; overflow: visible; }
+.walked { display: none; overflow: hidden; }
+.motion .walked { display: block; }
+.walked-in { position: absolute; inset: 0; }
+/* the one change of state: sheet 02 is surveyed when the pen reaches the first cairn. Its ground is cut on
+   the survey line, which does not drift: the line stays under the cairn and every contour starts on it */
+.survey-clip { position: absolute; inset: 0; clip-path: inset(calc(var(--u) * 2860) 0 0 0); }
+.plate-b, .r-survey { transition: opacity .3s; }
+.motion .plate-b, .motion .r-survey { opacity: 0; }
+.motion .surveyed .plate-b, .motion .surveyed .r-survey { opacity: 1; }
+
+/* map: relief */
+.c { fill: none; stroke: var(--ink); stroke-opacity: .34; stroke-width: .8; }
+.ci { stroke-opacity: .5; stroke-width: 1.25; }
+.cd { stroke-dasharray: 5 4; }
+.c-edge { fill: none; stroke: var(--ink); stroke-opacity: .8; stroke-width: 1; } /* the survey line */
+.c-labels text, .r-label text {
+  font: 500 var(--lab) var(--mono); fill: var(--ink);
+  paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round;
+}
+.c-labels text { fill-opacity: .62; text-anchor: middle; }
+/* map: grid, weaker than every mark that carries a fact */
+.g-grid { fill: none; stroke: var(--ink); stroke-opacity: .1; stroke-width: .7; }
+.g-ticks { fill: none; stroke: var(--ink); stroke-opacity: .4; stroke-width: .8; }
+/* map: water, road, trees */
+.m-water { fill: none; stroke: var(--ink); stroke-opacity: .66; stroke-width: 1.35; stroke-linecap: round; }
+.m-tarn { fill: var(--paper); stroke: var(--ink); stroke-opacity: .66; stroke-width: 1.1; }
+.m-tarn-lines { fill: none; stroke: var(--ink); stroke-opacity: .4; stroke-width: .7; }
+.m-trees { fill: var(--paper); stroke: var(--ink); stroke-opacity: .55; stroke-width: .8; }
+.m-road { fill: none; stroke: var(--ink); stroke-opacity: .62; stroke-width: 4.4; }
+.m-road-in { fill: none; stroke: var(--paper); stroke-width: 2.6; }
+.m-knock { fill: var(--paper); }
+.m-bridge { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; }
+.m-hut { fill: var(--ink); }
+.m-band { fill: var(--paper); stroke: var(--ink); stroke-width: 1; } /* blank paper between two sheets, below 1100 px */
+.m-crag { fill: none; stroke: var(--ink); stroke-opacity: .8; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.m-crag-ticks { fill: none; stroke: var(--ink); stroke-opacity: .7; stroke-width: .9; stroke-linecap: round; }
+.m-scree { fill: none; stroke: var(--ink); stroke-opacity: .6; stroke-width: 1.7; stroke-linecap: round; }
+/* map: the route. Planned is dashed; on unsurveyed ground it is a row of sparse dots */
+.r-plan { fill: none; stroke: var(--ink); stroke-opacity: .72; stroke-width: 1.5; stroke-dasharray: 7 5; }
+.r-guess { stroke-width: 1.9; stroke-dasharray: .1 9; stroke-linecap: round; stroke-opacity: .62; }
+.r-stray { fill: none; stroke: var(--ink); stroke-opacity: .5; stroke-width: 1.5; stroke-dasharray: .1 7; stroke-linecap: round; }
+.r-cross { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; }
+.r-label text { letter-spacing: .14em; text-transform: uppercase; }
+.r-label .r-sub { fill: var(--ink-3); }
+.r-ghost {
+  font: 480 76px var(--serif); font-variation-settings: "opsz" 144; letter-spacing: .82em; text-transform: uppercase;
+  fill: var(--ink); fill-opacity: .1; text-anchor: middle;
+}
+.r-trailhead circle { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.r-trailhead .r-dot { fill: var(--ink); stroke: none; }
+.r-cairn { fill: var(--paper); stroke: var(--ink); stroke-width: 3.4; stroke-linejoin: round; }
+.legend .r-cairn { stroke-width: 6; }
+.r-leader { fill: none; stroke: var(--ink); stroke-opacity: .6; stroke-width: .8; }
+.r-trig-line { fill: none; stroke: var(--ink); stroke-opacity: .3; stroke-width: .7; stroke-dasharray: 16 4 2 4; }
+.r-trig path { fill: var(--paper); stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
+.r-trig circle { fill: var(--ink); }
+.x-narrow { display: none; }
+/* the walked route: red */
+.r-walked { fill: none; stroke: var(--accent); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.r-on.r-trailhead circle { stroke: var(--accent); }
+.r-on.r-trailhead .r-dot { fill: var(--accent); }
+.r-on.r-cairn { fill: var(--accent); }
+.r-reach { opacity: 0; transition: opacity .2s; }
+.r-reach.on { opacity: 1; }
+
+/* A browser keeps the reader's place, on a reload too, against the first box that crosses the window. The
+   drawings laid over the page are never that box: site.js moves them, and the reader would move with them */
+.plates, .pen-track, .strip-walked, .leg::before { overflow-anchor: none; }
+/* the pen: sticks at the reading line, slides along the route, then down the strip in the margin */
+.pen-track { display: none; position: absolute; left: 0; width: 100%; z-index: 2; pointer-events: none; }
+.motion .pen-track { display: block; }
+.pen { position: sticky; top: 55vh; top: 55svh; height: 0; }
+.pen i {
+  position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border: 2.5px solid var(--accent); border-radius: 50%; background: var(--paper);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.pen i::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--accent); }
+
+/* scenes and their blocks */
+.scene {
+  position: absolute; left: 0; width: 100%; z-index: 3; pointer-events: none;
+  top: calc(var(--u) * (var(--y0) - var(--cut))); height: calc(var(--u) * (var(--y1) - var(--y0)));
+}
+.scene > * { pointer-events: auto; }
+.block {
+  position: absolute;
+  left: calc(var(--u) * var(--x)); top: calc(var(--u) * (var(--y) - var(--y0))); width: calc(var(--u) * var(--w));
+}
+.block.card { padding: calc(var(--u) * 28) calc(var(--u) * 30) calc(var(--u) * 30); }
+.card-code { min-width: 412px; } /* room for the longest line of the code at its smallest size */
+.sheet h2 { font-size: max(27px, calc(var(--u) * 38)); margin-bottom: .5em; }
+.sheet .over, .source, .small { font-size: max(12px, calc(var(--u) * 12.4)); }
+.block p:not([class]) { color: var(--ink-2); }
+
+/* hero: the first screen. Two rows: the words beside the exhibit and the legend, then the panorama, whose
+   foot is the foot of the window. The words stand on the plain, where the map has no contours; their last
+   lines stand over the upper left of the panorama, which is empty sky. On a low window the words are set
+   smaller (--hu), so that the whole plate still shows; on a very low or narrow one the hero grows past the
+   window. A window taller than the map can fill stops the hero 90 px past map unit 0. */
+.hero {
+  position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto; align-items: start;
+  min-height: min(100vh, calc(var(--u) * 850 + 90px)); --hu: min(var(--u), 100vh / 770);
+}
+@supports (height: 1svh) { .hero { min-height: min(100svh, calc(var(--u) * 850 + 90px)); --hu: min(var(--u), 100svh / 770); } }
+.hero-block { grid-area: 1 / 1; position: relative; z-index: 4; width: calc(var(--u) * 600); margin: calc(var(--bar-h) + var(--hu) * 34) 0 calc(var(--u) * -148) calc(var(--u) * 88); }
+h1 { font-size: max(38px, calc(var(--hu) * 62)); line-height: 1; margin-bottom: .3em; }
+.lead { font-size: max(17px, calc(var(--hu) * 21)); line-height: 1.45; max-width: 26em; }
+.hero-block .actions { margin: 1.25em 0 1em; }
+.small { font-family: var(--mono); font-weight: 500; line-height: 1.6; letter-spacing: .02em; color: var(--ink-3); max-width: 42em; }
+/* the exhibit and the legend lie on the hill */
+.hero-side {
+  grid-area: 1 / 2; width: calc(var(--u) * 528); margin: calc(var(--bar-h) + var(--u) * 20) calc(var(--u) * 88) calc(var(--u) * 14) 0;
+  display: flex; flex-direction: column; gap: calc(var(--u) * 12);
+}
+.exhibit { font-size: max(13.5px, calc(var(--u) * 14.5)); }
+.exhibit.card { padding: calc(var(--u) * 20) calc(var(--u) * 18) calc(var(--u) * 10); }
+.exhibit :is(th, td) { padding-right: .7em; }
+/* the legend: six signs, three to a row; two to a row where the box is too narrow for three */
+.legend { align-self: flex-end; font: 500 max(12px, calc(var(--u) * 12))/1 var(--mono); }
+.legend.card { padding: calc(var(--u) * 12) calc(var(--u) * 16) calc(var(--u) * 7); box-shadow: none; }
+.legend-title { font-size: inherit; letter-spacing: .2em; color: var(--ink); padding-bottom: 8px; margin-bottom: 3px; border-bottom: 1px solid var(--rule); }
+.legend ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: calc(var(--u) * 22); }
+.legend li { display: flex; align-items: center; gap: 7px; padding: 4px 0; white-space: nowrap; }
+.legend svg { flex: none; width: 30px; height: 14px; overflow: visible; }
+@media (max-width: 1339.98px) { .legend ul { grid-template-columns: repeat(2, auto); } }
+.l-blank { fill: none; stroke: var(--ink); stroke-opacity: .6; stroke-width: .8; stroke-dasharray: 2 3; }
+.pennant { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; }
+/* where type is at its smallest size, the words keep clear of the label of the trailhead */
+@media (max-width: 1279.98px) { .hero-block { width: calc(var(--u) * 512); } }
+
+/* text set like a report: the hero exhibit and the examples of section 04 */
+.md-h { margin: 1.9em 0 .7em; }
+.stamp + .md-h, .stamp + .md-table { margin-top: 0; }
+.md-score { font-size: 1.55em; font-weight: 560; letter-spacing: -.01em; line-height: 1.15; margin-bottom: .25em; }
+.md-b, .md-line b { font-weight: 620; }
+.md-b { line-height: 1.35; }
+.md-line { margin-top: .3em; }
+.md-table { width: 100%; margin-top: .9em; font-size: max(12px, .86em); line-height: 1.45; }
+.md-table code { font-size: max(12px, .84em); }
+.md-table th { font-size: max(11px, .78em); padding: 0 1em .6em 0; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
+.md-table td { padding: .6em 1em .65em 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.md-table tr:last-child td { border-bottom: 0; }
+.md-table :is(th, td):last-child { padding-right: 0; }
+.md-table td:first-child { font-weight: 560; }
+
+/* 01: the two measured figures, a small ruled table with large numbers */
+.measures { width: 100%; margin-top: .2em; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.measures tr + tr { border-top: 1px solid var(--rule); }
+.measures th { padding: .34em .5em .3em 0; font-size: 2.5em; font-weight: 480; font-variation-settings: "opsz" 60; letter-spacing: -.01em; line-height: 1.1; white-space: nowrap; vertical-align: top; }
+.measures td { padding: .95em 0 1em; font-size: .9em; line-height: 1.45; color: var(--ink-2); }
+.source { margin-top: 1.1em; font-family: var(--mono); font-weight: 500; line-height: 1.55; color: var(--ink-3); text-wrap: pretty; }
+/* a code exhibit: its stamp, the code, its caption */
+.code { position: relative; margin-top: 1.5em; }
+.code pre { padding: 1.1em 1.2em 1em; border: 1px solid var(--ink); background: var(--paper); overflow-x: auto; }
+.code code { font-size: max(12px, .7em); line-height: 1.55; }
+.code .cap { border-top: 0; padding-top: 0; }
+/* the pause: one sentence alone on the unsurveyed ground */
+.pause { font-size: max(30px, calc(var(--u) * 46)); line-height: 1.1; }
+
+/* Fig. 1 leaves its card and stands on the map, at the end of the leader line from the first cairn, its top
+   edge on the survey line.
+   A plate is a drawing in a ruled frame: card paper, ink border, a caption under a hairline rule. */
+.fig1 {
+  position: absolute; left: calc(var(--u) * (158 - var(--x))); top: calc(var(--u) * (2860 - var(--y))); width: calc(var(--u) * 250);
+  padding: calc(var(--u) * 14) calc(var(--u) * 20) calc(var(--u) * 12);
+  background: var(--paper-2); border: 1px solid var(--ink);
+}
+.fig1 svg { width: 100%; height: auto; }
+.f-stone { fill: var(--paper-2); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+.f-pebble { stroke-width: .8; }
+.f-shade { fill: none; stroke: var(--ink); stroke-width: .42; stroke-linecap: round; stroke-linejoin: round; }
+.f-ground { fill: none; stroke: var(--ink); stroke-width: .9; stroke-linecap: round; }
+.f-hatch { fill: none; stroke: var(--ink); stroke-width: .45; stroke-linecap: round; }
+.f-tuft { fill: none; stroke: var(--ink); stroke-width: .6; stroke-linecap: round; }
+
+/* ------------------------------------------------------------------ the panoramas (plates A1 and A2)
+   The view from the trailhead, drawn twice: before the survey (hero) and after it (close). Three ridges,
+   each an svg of its own, so that site.js can move them at three speeds; each carries 60 units of drawing
+   below what shows. A panorama lies over the route like a strip of paper pasted on the page: the pen passes
+   under it. Stroke widths are in units of the plate (1 unit is 1 px when the plate is 1440 px wide); --pan-w
+   multiplies every line where the plate is shown small. */
+.pan { position: relative; z-index: 3; overflow: hidden; background: var(--paper); border-bottom: 1px solid var(--ink); --w: var(--pan-w, 1); }
+.pan svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+/* the hero panorama closes the map above it with a neat line, right of the plain where the words stand */
+.pan-hero { grid-area: 2 / 1 / 3 / -1; height: calc(var(--u) * 300); }
+.pan-hero::before { content: ""; position: absolute; left: calc(var(--u) * 700); right: 0; top: 0; border-top: 1px solid var(--ink); }
+.pan-far, .pan-mid, .pan-near { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+/* a ridge: paper under the skyline, the skyline in pen. Its breaks are a dash pattern written on each path */
+.pan-ridge { fill: var(--paper); stroke-width: calc(1.2px * var(--w)); }
+.pan-far .pan-ridge { stroke-width: calc(1px * var(--w)); }
+.pan-near .pan-ridge { stroke-width: calc(1.5px * var(--w)); }
+.pan-fill { fill: var(--paper); stroke: none; }
+/* hatching thins with distance */
+.pan-hatch { stroke-width: calc(.5px * var(--w)); }
+.pan-far .pan-hatch { stroke-width: calc(.45px * var(--w)); }
+.pan-near .pan-hatch { stroke-width: calc(.7px * var(--w)); }
+.pan-form { stroke-width: calc(.8px * var(--w)); }                      /* spurs, ribs of rock, conifers, ground lines */
+.pan-far .pan-form { stroke-width: calc(.7px * var(--w)); }
+.pan-dot { stroke-width: calc(1.1px * var(--w)); }                      /* scree */
+.pan-tuft { stroke-width: calc(.6px * var(--w)); }                      /* grass */
+.pan-tree { fill: var(--paper); stroke-width: calc(.8px * var(--w)); }  /* conifers in outline (A1) */
+.pan-rock { fill: var(--paper); stroke-width: calc(.9px * var(--w)); }  /* boulders */
+/* the trail: planned, so dashed; smaller with distance. Dotted on A1, where nothing is surveyed yet */
+.pan-trail { stroke-width: calc(1.5px * var(--w)); stroke-dasharray: 7 5; stroke-linecap: butt; }
+.pan-mid .pan-trail { stroke-width: calc(1.3px * var(--w)); stroke-dasharray: 5.5 4; }
+.pan-far .pan-trail { stroke-width: calc(1.1px * var(--w)); stroke-dasharray: 4 3; }
+.pan-a1 .pan-trail { stroke-width: calc(1.7px * var(--w)); stroke-dasharray: .1 7; stroke-linecap: round; }
+.pan-a1 .pan-mid .pan-trail { stroke-width: calc(1.4px * var(--w)); stroke-dasharray: .1 5.6; }
+/* a cairn is a scaled group of stones; --s is its scale, so that every outline is 1.2 on the plate */
+.pan-cairn { fill: var(--paper); stroke-width: calc(1.2px * var(--w) / var(--s, 1)); }
+.pan-shade { fill: none; stroke-width: calc(.5px * var(--w) / var(--s, 1)); }
+.pan-flag { fill: var(--paper); stroke-width: calc(1.2px * var(--w)); }
+/* leaders and labels. The label size is in units of the plate: this gives 12 to 13 px on screen for every
+   window from 1100 px up, the plate being as wide as the window (at most 1920 px) */
+.pan-lead { stroke-width: calc(.8px * var(--w)); stroke-opacity: .6; }
+.pan-label {
+  font: 500 14.5px var(--mono); font-size: clamp(9px, calc(24.7px - .817vw), 16px);
+  letter-spacing: .14em; text-transform: uppercase; text-anchor: end;
+  fill: var(--ink); stroke: var(--paper); stroke-width: 5px; stroke-opacity: 1; paint-order: stroke; stroke-linejoin: round;
+}
+.pan-label-r { text-anchor: start; }
+
+/* ------------------------------------------------------------------ after the map: the legs of the strip map
+   Every section draws its piece of the route in the left margin: a dashed line, a numbered ring on the
+   rule that opens the section. site.js inks the line down to the pen. */
+.trail { position: relative; max-width: 1920px; margin: 0 auto; --join: 0px; }
+.leg { position: relative; padding: clamp(40px, 4.9vw, 88px) var(--pad) clamp(64px, 7.4vw, 132px); }
+.leg::before {
+  content: ""; position: absolute; left: var(--sx); top: 0; bottom: 0; width: 1.5px; margin-left: -.75px;
+  background: repeating-linear-gradient(var(--ink) 0 7px, transparent 7px 12px); opacity: .72;
+}
+.leg::after { content: ""; position: absolute; left: var(--sx); right: var(--pad); top: 0; border-top: 1px solid var(--ink); }
+.ring {
+  position: absolute; left: var(--sx); top: 0; z-index: 1; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  border: 1.5px solid var(--ink); border-radius: 50%; background: var(--paper);
+  font: 600 11px/27px var(--mono); letter-spacing: .03em; text-align: center;
+}
+/* a ring the pen has passed is walked: a red ring fades in over it (on scroll only opacity changes) */
+.ring::before { content: ""; position: absolute; inset: -1.5px; border: 2.5px solid var(--accent); border-radius: 50%; opacity: 0; transition: opacity .2s; }
+.motion .ring.on::before { opacity: 1; }
+.strip-walked {
+  display: none; position: absolute; left: var(--sx); top: 0; z-index: 1; width: 2.8px; height: 100%; margin-left: -1.4px;
+  background: var(--accent); transform-origin: 0 0; transform: scaleY(0);
+}
+.motion .strip-walked { display: block; }
+.leg-head { max-width: 46em; margin-bottom: clamp(30px, 3.4vw, 60px); }
+.leg-head h2 { margin-bottom: .45em; }
+.leg-head-fig { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; max-width: none; }
+.ways { flex: none; width: min(42%, 560px); height: auto; margin-bottom: .9em; overflow: visible; }
+.ways .r-cairn { stroke-width: 5; }
+.leg-head p:not(.over), .col > p:not([class]), .tools-after p:not([class]) { color: var(--ink-2); max-width: 34em; }
+/* two columns: the second part of a section stands beside the first, the third under the first */
+.cols { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: clamp(32px, 6vw, 116px); align-items: start; }
+.col-b { grid-column: 2; grid-row: 1 / span 2; }
+.col-c { grid-column: 1; grid-row: 2; margin-top: 1.8em; }
+.col h2 { margin-bottom: .6em; }
+.col > * + p, .col > * + table, .col > * + details, .col > * + ul { margin-top: 1.2em; }
+
+/* ------------------------------------------------------------------ 03 levels: Fig. 2 pinned while the notes pass */
+.levels { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); column-gap: clamp(32px, 5.4vw, 104px); padding-top: 0; padding-bottom: 0; }
+.leg.levels::after { left: 0; right: 0; } /* the neat line at the foot of the map */
+.levels-stage {
+  position: sticky; top: var(--bar-h); align-self: start;
+  height: calc(100vh - var(--bar-h)); height: calc(100svh - var(--bar-h));
+  display: flex; flex-direction: column; justify-content: center; gap: clamp(14px, 3.4vh, 40px);
+  padding: 3.5vh 0 2.5vh;
+}
+.levels-head { max-width: 46em; }
+.levels-head h2 { margin-bottom: .4em; max-width: 14em; }
+.levels-head p:not(.over) { max-width: 36em; color: var(--ink-2); }
+/* the figure: the drawing in figure units, the lettering in a second svg placed in percent, so that its
+   size is set here in real pixels and holds when the figure is small */
+.profile-art { position: relative; aspect-ratio: 800 / 500; width: min(100%, (100vh - var(--bar-h) - 330px) * 1.6); min-width: 280px; container-type: inline-size; }
+.profile-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.p-hatch { fill: none; stroke: var(--ink); stroke-opacity: .28; stroke-width: .7; }
+.p-line { fill: none; stroke: var(--ink); stroke-opacity: .8; stroke-width: 1.5; stroke-dasharray: 7 5; stroke-linejoin: round; }
+.p-base { fill: none; stroke: var(--ink); stroke-width: 1.3; }
+.p-lead { fill: none; stroke: var(--ink); stroke-opacity: .5; stroke-width: .8; stroke-dasharray: .1 5; stroke-linecap: round; }
+.p-cairn { fill: var(--paper); stroke: var(--ink); stroke-width: 4.2; stroke-linejoin: round; }
+/* the cairn of the level being read fills with ink; it is never left filled, and never red */
+.p-ink { fill: var(--ink); opacity: 0; transition: opacity .25s; }
+.motion .p-ink.on { opacity: 1; }
+.p-pen { opacity: 0; transition: opacity .25s; }
+.p-pen circle { fill: var(--paper); stroke: var(--accent); stroke-width: 2.6; }
+.p-pen .p-pen-dot { fill: var(--accent); stroke: none; }
+.motion .reading .p-pen { opacity: 1; }
+.profile-labels text {
+  font: 500 clamp(11px, .8vw, 12.5px) var(--mono); letter-spacing: .14em; text-transform: uppercase; fill: var(--ink-3);
+  paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round;
+}
+.profile-labels .p-tick { letter-spacing: .04em; }
+.profile-labels .p-id { font-weight: 600; font-size: clamp(12px, .95vw, 14px); letter-spacing: .06em; fill: var(--ink); }
+.profile-labels .p-first { fill: var(--ink); }
+/* a small figure has no room for the names: they stand in the notes, and the id stands on its cairn. So does
+   every figure in a browser without container queries. From 600 px the names show and the id goes up above them */
+.profile-labels .p-name { display: none; }
+@container (min-width: 600px) {
+  .profile-labels .p-name { display: inline; }
+  .profile-labels .p-id { transform: translateY(calc(var(--n) * -1.42em - .2em)); }
+}
+.levels-notes { padding: 0 0 10vh; border-left: 1px solid var(--rule); }
+/* the first note waits below the middle of the window, so that the figure is seen at rest before the pen
+   arrives at L0. Above it stands the key to a note: one heading for each of its three lines */
+.steps-key { height: 44vh; display: flex; flex-direction: column; justify-content: flex-end; gap: .4em; padding: 0 0 2.4em clamp(22px, 2.4vw, 44px); }
+.step { position: relative; min-height: 31vh; padding: 0 0 6vh clamp(22px, 2.4vw, 44px); }
+.step::before, .step::after {
+  content: ""; position: absolute; left: -6.5px; top: .12em; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--paper); border: 1.5px solid var(--ink);
+}
+/* the note being read: a red dot fades in over its mark */
+.step::after { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 4px var(--paper); opacity: 0; transition: opacity .2s; }
+.motion .step.is-current::after { opacity: 1; }
+/* the id is the first line of its heading, so that a list of headings reads "L3 Bounded iteration" */
+.step-id { display: block; font: 600 clamp(12px, .9vw, 14px)/1 var(--mono); letter-spacing: .12em; color: var(--ink-2); margin-bottom: .9em; }
+.step h3 { font-size: clamp(26px, 2.36vw, 44px); font-weight: 480; letter-spacing: -.012em; line-height: 1.06; margin-bottom: .45em; font-variation-settings: "opsz" 144; }
+.step p, .after { color: var(--ink-2); max-width: 27em; }
+/* the line on L3: set apart by a rule, marked with the pennant of the figure */
+.step .first { display: flex; gap: .7em; margin-top: 1em; padding-top: .9em; border-top: 1px solid var(--ink); color: var(--ink); }
+.first svg { flex: none; width: 1em; height: 1.5em; overflow: visible; }
+.after { margin-left: clamp(22px, 2.4vw, 44px); padding-top: 1.1em; border-top: 1px solid var(--rule); }
+.after + .after { margin-top: 1.1em; }
+
+/* a wide, low window (a laptop with its toolbars) has no room to pin the headline too: only the figure stays */
+@media (min-width: 1100px) and (max-height: 759.98px) {
+  .levels { grid-template-rows: auto 1fr; }
+  .levels-stage { display: contents; }
+  .levels-head { padding-top: clamp(40px, 4.9vw, 88px); }
+  .profile { position: sticky; top: calc(var(--bar-h) + 20px); align-self: start; margin-top: 28px; }
+  .profile-art { width: min(100%, (100vh - var(--bar-h) - 110px) * 1.6); }
+  .levels-notes { grid-area: 1 / 2 / 3 / 3; }
+}
+
+/* ------------------------------------------------------------------ 04 reports: five skills, each writes one sheet */
+.skill {
+  display: grid; grid-template-columns: 4.2em minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: clamp(20px, 3vw, 56px); row-gap: .5em;
+  padding: 1.9em 0 2em; border-top: 1px solid var(--ink);
+}
+.skill-sheet { grid-row: 1 / span 3; align-self: start; }
+.skill-sheet svg { width: 56px; height: auto; margin-left: -7px; overflow: visible; --k-line: 1.18; } /* 1.27 times its drawn size, line 1.5 */
+/* plates B1 and B2, conventional signs: one pen, round caps and joins, no fill. A sign is drawn for 64 px
+   (line 1.5), the sheet for 44 px (line 1.2); where one is shown smaller, --k-line keeps the line on screen */
+.k { fill: none; stroke: currentColor; stroke-width: var(--k-line, 1.5); stroke-linecap: round; stroke-linejoin: round; }
+.k-dash { stroke-dasharray: 3 2.8; }                          /* drawn, but not there */
+.k-axis { stroke-dasharray: 7 3.6 .01 3.6; }                  /* the axis of a mirror image */
+.k-dot { stroke-width: calc(var(--k-line, 1.5) * 2.8px); }    /* a point: a zero-length stroke with a round cap. A length: Firefox drops a calc() that gives a number */
+.k-sheet { stroke-width: var(--k-line, 1.2); }
+.skill h3 { grid-column: 2 / 4; font-size: clamp(24px, 2.2vw, 40px); font-weight: 480; letter-spacing: -.012em; line-height: 1.1; margin-bottom: .3em; font-variation-settings: "opsz" 144; text-wrap: balance; }
+.skill dl { display: contents; }
+.skill dl > div { grid-column: 2; align-self: start; display: flex; align-items: baseline; gap: .5em 1em; }
+.skill dt { flex: none; }
+.skill dl code { font-size: clamp(13px, 1vw, 15.5px); }
+/* dotted leaders run from the command to its file */
+.m-cmd dd:first-of-type { flex: 1; display: flex; align-items: baseline; min-width: 0; }
+.m-cmd dd:first-of-type::after { content: ""; flex: 1; min-width: 14px; margin: 0 0 0 1em; border-bottom: 1.5px dotted var(--ink-3); transform: translateY(-.3em); }
+.skill dl > .m-in { grid-column: 3; grid-row: 2 / span 2; display: block; }
+.m-in dt { margin-bottom: .6em; }
+.m-in li { position: relative; padding-left: 1.1em; color: var(--ink-2); font-size: .94em; }
+.m-in li + li { margin-top: .3em; }
+.m-in li::before { content: ""; position: absolute; left: 0; top: .72em; width: .5em; border-top: 1.5px solid var(--ink-3); }
+
+/* the examples stand under their skill, in line with its title */
+.example { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(24px, 3vw, 56px); align-items: start; margin: 0 0 3.2em calc(4.2em + clamp(20px, 3vw, 56px)); }
+.example-report { grid-template-columns: minmax(0, 1fr) minmax(0, 25em); }
+.example-row { grid-template-columns: minmax(0, 1fr) minmax(0, 21em); }
+@media (max-width: 1279.98px) {
+  /* the command and its file on two lines: the leader runs out to the right, the file stands under its end */
+  .skill dl > .m-cmd { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .m-cmd dd:last-of-type { text-align: right; }
+  .skill dt { min-width: 5.4em; }
+  /* no room beside the row: the handler is shown once, in section 01 */
+  .example-row { grid-template-columns: minmax(0, 1fr); }
+  .code-again { display: none; }
+}
+.facs-sheet { padding: clamp(22px, 2.4vw, 40px) clamp(20px, 2.6vw, 44px) clamp(18px, 2vw, 32px); font-size: .92em; }
+.md-wide th { letter-spacing: .08em; }
+.plate-fig { padding: 16px 18px 12px; background: var(--paper-2); border: 1px solid var(--ink); }
+.plate-fig svg { width: 100%; height: auto; overflow: visible; }
+.fig3 { position: sticky; top: calc(var(--bar-h) + 24px); } /* it stays beside the report while the table passes */
+/* plate B3, Fig. 3: sizes are in units of its viewBox (0 0 420 250) */
+.f3-hatch { fill: none; stroke: var(--ink); stroke-opacity: .3; stroke-width: .6; }
+.f3-line, .f3-base { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.f3-line { stroke-dasharray: 4.5 3.5; }                           /* planned, as in Fig. 2 */
+.f3-walked { fill: none; stroke: var(--accent); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.f3-cairn { fill: var(--paper-2); stroke: var(--ink); stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+.f3-later { stroke-dasharray: 12 7.5; }                           /* not yet earned */
+.f3-next { stroke: var(--accent); stroke-dasharray: 12 7.5; }     /* the walked route's next step */
+.f3-halo { fill: var(--paper-2); stroke: none; }
+.f3-ring { fill: var(--paper-2); stroke: var(--accent); stroke-width: 2; }
+.f3-pen { fill: none; stroke: var(--accent); stroke-width: 4.8; stroke-linecap: round; }
+.f3-flag { fill: var(--paper-2); stroke: var(--ink); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.f3-lead { fill: none; stroke: var(--ink); stroke-width: .8; stroke-linecap: round; }
+.f3-id, .f3-word {
+  font: 500 17px var(--mono); letter-spacing: .06em; fill: var(--ink-3); text-anchor: middle;
+  paint-order: stroke; stroke: var(--paper-2); stroke-width: 4px; stroke-linejoin: round;
+}
+.f3-id-r { text-anchor: end; }
+.f3-word { font-weight: 600; letter-spacing: .14em; fill: var(--ink); }
+.code-again { margin-top: 0; }
+.code-again pre { background: var(--paper-2); box-shadow: var(--shadow); }
+.code-again code { font-size: 12px; }
+
+/* the plate of eleven kinds: a legend of signs. The first cell holds the passage and the key to a cell */
+.kinds { margin-top: 1em; padding: clamp(18px, 2vw, 34px) clamp(20px, 2.4vw, 40px) 0; }
+.kinds .cap { margin-top: 0; padding: 0 0 12px; border-top: 0; border-bottom: 1px solid var(--ink); color: var(--ink); letter-spacing: .14em; text-transform: uppercase; }
+.kinds-head { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 0 clamp(40px, 4.8vw, 80px); padding: 1.4em 0 1.5em; border-bottom: 1px solid var(--ink); }
+.kinds-head > p { max-width: 36em; text-wrap: pretty; }
+.kinds ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 clamp(-40px, -2.4vw, -20px); overflow: hidden; }
+.kinds li { padding: 1.5em clamp(20px, 2.4vw, 40px) 1.6em; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 0 0 -1px -1px; }
+.kinds li svg { width: 64px; height: 64px; margin: 0 0 .9em -4px; }
+.kind-code { font: 500 clamp(12px, .86vw, 13px)/1.3 var(--mono); letter-spacing: .14em; color: var(--ink-3); }
+.kind-name { margin: .3em 0 .35em; font-size: 1.06em; font-weight: 620; line-height: 1.2; }
+/* in a cell the code is the first line of its heading, as the id of a level is */
+h4 .kind-code { display: block; margin-bottom: .48em; }
+h4.kind-name { margin-top: 0; }
+.kind-plain { font-size: .88em; line-height: 1.45; color: var(--ink-2); }
+
+/* ------------------------------------------------------------------ 05 install */
+/* three steps: numbered rings on a planned route */
+.todo { counter-reset: step; }
+.todo > li { counter-increment: step; position: relative; padding: 0 0 1.5em 3.3em; }
+.todo > li::before {
+  content: counter(step); position: absolute; left: 0; top: -.1em; width: 30px; height: 30px;
+  border: 1.5px solid var(--ink); border-radius: 50%; background: var(--paper);
+  font: 600 12px/27px var(--mono); text-align: center;
+}
+.todo > li::after {
+  content: ""; position: absolute; left: 14.25px; top: calc(30px + .2em); bottom: .3em; width: 1.5px;
+  background: repeating-linear-gradient(var(--ink) 0 7px, transparent 7px 12px); opacity: .72;
+}
+.todo > li:last-child { padding-bottom: 0; }
+.todo > li:last-child::after { content: none; }
+/* the dark command block: one line per command, each with its Copy button. A command is never shown cut: it
+   wraps at its spaces and nowhere else, because each of its words is a span that does not break. Only a word
+   longer than the line scrolls sideways. The number and the button stand on the first line of the command */
+.term { margin-top: 1em; background: var(--ink); color: var(--paper-2); border-radius: 3px; padding: .5em clamp(16px, 1.7vw, 28px); box-shadow: 6px 6px 0 rgba(27, 42, 39, .16); }
+.term-head { padding: 1.1em 0; color: rgba(251, 248, 241, .78); border-bottom: 1px solid rgba(251, 248, 241, .22); }
+.term-head span { letter-spacing: .04em; text-transform: none; }
+.term-lines { counter-reset: n; }
+.term-lines li { counter-increment: n; display: flex; align-items: baseline; gap: 14px; padding: .8em 0; border-bottom: 1px solid rgba(251, 248, 241, .14); }
+.term-lines li:last-child { border-bottom: 0; }
+.term-lines li::before { content: counter(n); flex: none; width: 1.1em; font: 500 12px/1 var(--mono); color: rgba(251, 248, 241, .78); }
+.term-lines code { flex: 1; min-width: 0; padding: .35em 0; font-size: clamp(13px, 1vw, 15.5px); white-space: normal; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(251, 248, 241, .4) transparent; }
+.term-lines code span { white-space: nowrap; }
+.copy {
+  flex: none; min-width: 5.8em; padding: .75em .8em; border: 1px solid rgba(251, 248, 241, .5); border-radius: 2px; background: transparent; color: var(--paper-2);
+  font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.copy:hover { background: var(--paper-2); color: var(--ink); }
+.no-js .copy { display: none; } /* without the script the button would do nothing */
+/* on a phone, and in the narrowest two-column layout, the block of step 1 takes the whole column, over the
+   dashed line of its step: its three commands then stay on one line each from 1100 px */
+@media (max-width: 699.98px), (min-width: 1100px) and (max-width: 1279.98px) {
+  .todo .term { position: relative; z-index: 1; margin-left: -3.3em; }
+}
+/* the five commands and the file each one writes */
+.writes { width: 100%; font-size: .94em; }
+.writes th { padding: 0 1em .7em 0; border-bottom: 1px solid var(--ink); }
+.writes td { padding: .62em 1em .62em 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.writes :is(th, td):last-child { padding-right: 0; }
+.writes td svg { display: inline-block; width: 1.1em; height: 1.4em; margin: -.3em .5em -.35em -.1em; --k-line: 2.6; }
+.writes + .note, .panel .note { margin-top: .9em; }
+/* a closed panel: its summary is a ruled line with a plus that turns into a minus */
+summary { position: relative; display: block; padding: .85em 2.2em .85em 0; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before, summary::after { content: ""; position: absolute; right: 4px; top: 50%; width: 15px; border-top: 1.5px solid var(--ink); }
+summary::after { transform: rotate(90deg); transition: transform .15s; }
+[open] > summary::after { transform: none; }
+.panel { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.panel summary { font-weight: 560; }
+.panel[open] { padding-bottom: 1.2em; }
+
+/* ------------------------------------------------------------------ 06 tools: an index of ten install panels */
+.tools { counter-reset: tool; --ind: clamp(46px, 4.4vw, 80px); }
+.tools .label { padding-bottom: .9em; border-bottom: 1px solid var(--ink); }
+.tools .label-in { padding: 1.6em 0 .9em var(--ind); }
+.tool { counter-increment: tool; border-bottom: 1px solid var(--rule); }
+p.tool, .tool summary { padding: .78em 2.4em .78em var(--ind); font-size: clamp(19px, 1.6vw, 29px); line-height: 1.2; letter-spacing: -.006em; }
+p.tool, .tool summary b { font-weight: 480; }
+.tool summary b, p.tool a { font-variation-settings: "opsz" 144; }
+p.tool { position: relative; }
+/* the number of the entry, 01 to 10 */
+p.tool::before, .tool > summary > b::before {
+  content: counter(tool, decimal-leading-zero); position: absolute; left: 0; top: 50%; margin-top: -.5em;
+  font: 500 clamp(12px, .86vw, 13px)/1 var(--mono); letter-spacing: .14em; color: var(--ink-3);
+}
+.tool summary span, p.tool span { font-size: max(12px, .62em); letter-spacing: 0; color: var(--ink-2); }
+.tool-more { counter-increment: none; }
+.tool-more summary { font-size: 1em; color: var(--ink-2); padding-top: 1.1em; padding-bottom: 1.1em; }
+.tool[open] { border-bottom-color: var(--ink); }
+/* an open panel: the command block is as wide as its longest command, and never wider than the panel. The
+   notes stand beside it where both fit and under it where they do not */
+.tool-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.2em clamp(24px, 3.4vw, 64px); padding: .2em 0 2em var(--ind); }
+.tool-body .term { margin-top: 0; min-width: 0; }
+.tool-steps { flex: 1.2 1 22em; counter-reset: s; }
+.tool-steps li { counter-increment: s; position: relative; padding: .5em 0 .5em 2.2em; border-bottom: 1px solid var(--rule); }
+.tool-steps li::before { content: counter(s); position: absolute; left: 0; top: .95em; font: 500 12px/1 var(--mono); color: var(--ink-3); }
+.tool-notes { flex: 1 1 18em; max-width: 34em; font-size: .94em; color: var(--ink-2); }
+.tool-notes p + p { margin-top: .8em; }
+.tools-after { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 1em clamp(24px, 3.4vw, 64px); align-items: start; margin-top: 2em; padding-left: clamp(46px, 4.4vw, 80px); }
+
+/* ------------------------------------------------------------------ 07 public case: a dated log on a walked line */
+.log { margin-left: 5px; border-left: 2.8px solid var(--accent); }
+.log li { position: relative; display: grid; grid-template-columns: 9.4em minmax(0, 1fr); gap: 0 1em; padding: 0 0 1.4em 1.8em; }
+.log li:last-child { padding-bottom: .2em; }
+.log li::before {
+  content: ""; position: absolute; left: -9.4px; top: .32em; width: 16px; height: 16px;
+  border: 2.5px solid var(--accent); border-radius: 50%; background: var(--paper);
+}
+.log-date { padding-top: .42em; color: var(--ink); }
+.log li > span:last-child { color: var(--ink-2); }
+.links { display: flex; flex-wrap: wrap; gap: .2em 2em; font-weight: 560; }
+.links a, .foot a { display: inline-block; padding: .3em 0; } /* a target at least 24 px high */
+
+/* ------------------------------------------------------------------ 08 limits: a box drawn like the legend */
+.limits { padding: clamp(24px, 2.8vw, 48px) clamp(22px, 3vw, 52px) clamp(14px, 1.6vw, 26px); }
+.limits h2 { padding-bottom: .5em; border-bottom: 1px solid var(--ink); }
+.limits ul { columns: 2; column-gap: clamp(32px, 5vw, 96px); column-rule: 1px solid var(--rule); }
+.limits li { display: flex; gap: 1em; padding: 1.1em 0; border-bottom: 1px solid var(--rule); break-inside: avoid; color: var(--ink-2); }
+.limits li svg { flex: none; width: 14px; height: 14px; margin-top: .42em; overflow: visible; }
+.limits li b { font-weight: 620; color: var(--ink); }
+
+/* ------------------------------------------------------------------ close and footer */
+.leg.close { padding: 0; --end: clamp(52px, 6.4vw, 104px); }
+.close::after { content: none; }
+/* the route ends in the last ring, beside the headline */
+.close::before { bottom: auto; height: calc(var(--end) + var(--h2) * .5); }
+/* the words stand over the upper left of the plate, where nothing is drawn: the last screen holds the
+   headline, the two actions and the whole view */
+.close-body { position: relative; z-index: 4; padding: var(--end) var(--pad) 0; margin-bottom: calc(min(100vw, 1920px) * -140 / 1440); }
+.close-body h2 { margin-bottom: .45em; }
+.close-body p:not(.actions) { color: var(--ink-2); max-width: 36em; margin-bottom: 1.6em; }
+.ring-end { top: calc(var(--end) + var(--h2) * .5); width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.ring-end::after { content: ""; position: absolute; inset: 3.5px; border-radius: 50%; background: var(--ink); }
+/* its ground fades out, so the footer follows without a rule */
+.pan-close { height: calc(min(100vw, 1920px) * 520 / 1440); border: 0; }
+/* in a window wider than the page, the map and the last view have an edge */
+@media (min-width: 1921px) { .sheet, .pan-close { box-shadow: -1px 0 var(--rule), 1px 0 var(--rule); } }
+.foot { padding: 18px var(--pad) 34px; }
+.foot ul { display: flex; flex-wrap: wrap; gap: 10px 36px; max-width: 1684px; margin: 0 auto; font: 500 12.5px/1.5 var(--mono); letter-spacing: .03em; }
+
+/* ------------------------------------------------------------------ below 1100 px
+   The hero is a column of words, panorama, exhibit and legend. Under it the map keeps a fixed scale of one
+   pixel per map unit, shows its middle strip from the trailhead down, and the text lies on it in cards. */
+@media (max-width: 1099.98px) {
+  :root { --bar-h: 56px; --sx: max(9px, 50% - 362px); }
+  body { font-size: 17px; }
+  .bar { gap: 14px; padding: 0 16px; }
+  .brand { font-size: 21px; }
+  .gh { order: 2; margin-left: auto; padding: 8px 4px; border-left: 0; }
+  .gh span { display: none; }
+  .nav { order: 3; margin-left: 0; }
+  .nav-toggle {
+    display: none; align-items: center; gap: 9px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 2px; background: var(--paper-2); color: var(--ink);
+    font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer;
+  }
+  .nav-toggle::after { content: ""; width: 12px; height: 8px; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; }
+  .nav.open .nav-toggle::after { height: 0; border-bottom: 0; }
+  .js .nav-toggle { display: inline-flex; }
+  .js .nav-list {
+    display: none; position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; gap: 0;
+    max-height: calc(100vh - var(--bar-h)); max-height: calc(100dvh - var(--bar-h)); overflow-y: auto; /* dvh: what shows between an iPhone's toolbars */
+    z-index: 1; /* over the progress line, which WebKit paints after the bar's own parts */
+    padding: 6px 16px 14px; background: var(--paper); border-bottom: 1px solid var(--ink);
+    counter-reset: s;
+  }
+  .js .nav.open .nav-list { display: flex; }
+  .js .nav-list li { counter-increment: s; border-bottom: 1px solid var(--rule); }
+  .js .nav-list li:last-child { border-bottom: 0; }
+  .js .nav-list a { display: flex; gap: 16px; padding: 14px 2px; font-size: 13px; }
+  .js .nav-list a::before { content: counter(s, decimal-leading-zero); color: var(--ink-3); } /* a counter alone: Chrome read "0" counter(s) out as "0 Problem" */
+  .js .nav-list a::after { left: auto; right: 2px; top: 50%; bottom: auto; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; }
+  /* without scripts the list wraps under the bar and the bar scrolls away with the page */
+  .no-js .bar { position: static; height: auto; margin-bottom: 0; flex-wrap: wrap; padding: 10px 16px; row-gap: 4px; }
+  .no-js .nav { order: 4; width: 100%; }
+  .no-js .nav-list { flex-wrap: wrap; gap: 2px 18px; }
+
+  .sheet { --u: 1px; --lab: 12px; }
+  .hero, .ground { font-size: inherit; }
+  /* a scene starts at --y0m where its first card stands higher here than on a wide screen, so that a jump
+     from the menu lands on its headline */
+  .scene { --top: var(--y0m, var(--y0)); top: calc(var(--u) * (var(--top) - var(--cut))); height: calc(var(--u) * (var(--y1) - var(--top))); }
+  .block { left: 16px; width: calc(100% - 32px); max-width: 540px; top: calc(var(--u) * (var(--ym) - var(--top))); }
+  /* Sheet 02 holds three cards one under the other and has little room to spare: with a reader's own text
+     spacing they ran into each other, and at 320 px the last ran past the foot of the map. So its cards
+     follow one another: the first at its ym, the last near the foot of the sheet, the second between them.
+     When they need more room than the sheet has, the scene grows, and the ground with it */
+  .scene-flow {
+    position: relative; top: auto; height: auto; min-height: calc(var(--u) * (var(--y1) - var(--top))); margin-top: calc(var(--u) * (var(--top) - var(--cut)));
+    display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding-bottom: 66px;
+  }
+  .scene-flow .block { position: relative; top: auto; }
+  .scene-flow .block:first-child { margin-top: calc(var(--u) * (var(--ym) - var(--top))); }
+  .hero { display: block; min-height: 0; padding-bottom: 36px; }
+  .hero-block { width: auto; margin: 0; padding: calc(var(--bar-h) + 26px) 20px 30px; }
+  .no-js .hero-block { padding-top: 26px; }
+  /* no label of a panorama can be 11 px here: they go, the cairns and the pennant stay */
+  .pan { --pan-w: 1.3; }
+  .pan-lab { display: none; }
+  .pan-hero { height: 20.833vw; }
+  .pan-hero::before { left: 0; }
+  .hero-side { width: auto; margin: 0 20px; padding-top: 26px; gap: 26px; }
+  h1 { font-size: clamp(34px, 9.6vw, 50px); }
+  .lead { font-size: 17.5px; }
+  .hero-block .actions { margin: 1.2em 0 1.1em; }
+  .btn { padding: 1em 1.1em; }
+  .exhibit { font-size: 14.5px; }
+  .legend { align-self: flex-start; width: 290px; max-width: 100%; font-size: 12px; }
+  .legend ul { display: block; }
+  .legend li { gap: 12px; padding: 5px 0; }
+  .block.card, .exhibit.card, .legend.card { padding: 22px 20px 24px; }
+  .card-code { min-width: 0; }
+
+  /* the map from just above the trailhead. It hangs from the top of the ground, which is as tall as the rest
+     of the map, or taller when the cards of sheet 02 need it */
+  .ground { --cut: 390; height: auto; min-height: calc(var(--u) * (3960 - var(--cut))); overflow: hidden; border-top: 1px solid var(--ink); }
+  .plates { top: calc(var(--u) * var(--cut) * -1); bottom: auto; }
+  .plate, .walked { width: 1440px; left: 50%; margin-left: -720px; }
+  .x-wide { display: none; }
+  .x-narrow { display: block; }
+  .r-ghost { font-size: 40px; letter-spacing: .1em; }
+  .sheet h2 { font-size: clamp(27px, 7.4vw, 38px); }
+  .measures th { font-size: 2.3em; display: block; padding-bottom: 0; }
+  .measures td { display: block; padding-top: .3em; }
+  .pause { left: calc(50% - 105px); width: min(300px, 50% + 89px); font-size: clamp(24px, 6.5vw, 29px); }
+  .fig1 { position: static; float: right; width: 128px; margin: -2px -4px 8px 14px; padding: 8px 10px 6px; }
+  .fig1 .cap { margin-top: 6px; padding-top: 5px; font-size: 11px; letter-spacing: 0; }
+
+  .pan-close { height: 36.111vw; }
+  .leg { padding: 44px 20px 60px; }
+  .leg::after { left: 20px; right: 20px; }
+  /* the strip runs in the gutter: a thin line and small rings without numbers. The route leaves the map
+     where it meets that line, a little above the foot of the map (site.js measures where): the line starts
+     there, and the route is cut there */
+  .trail { --join: 66px; }
+  .levels::before { top: calc(-1 * var(--join)); }
+  .strip-walked { top: calc(-1 * var(--join)); height: calc(100% + var(--join)); }
+  .plates .r-route, .plates .r-walked { clip-path: inset(0 0 0 max(729px - 50vw, 358px)) view-box; }
+  .ring { width: 10px; height: 10px; margin: -5px 0 0 -5px; font-size: 0; }
+  .ring::before { border-width: 1.5px; }
+  /* the last ring stands above the closing headline: in the gutter it would touch its first letter */
+  .close::before { height: calc(var(--end) - 18px); }
+  .ring-end { top: calc(var(--end) - 18px); width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+  .ring-end::after { inset: 2.5px; }
+  .pen i { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 2px; box-shadow: 0 0 0 2px var(--paper); }
+  .pen i::after { inset: 2px; }
+  .leg-head-fig { display: block; }
+  .ways { width: min(100%, 420px); margin: 0 0 1.2em; }
+  .cols { display: block; }
+  .col-b { margin-top: 2.2em; }
+
+  /* the pinned figure spans the page, so this section has no side padding: its head, the figure and its notes
+     keep the page's margin themselves. A negative margin on the figure would have to be as wide as that
+     padding, and the padding of 700 to 1099 px can only be undone with the width of the window, which counts
+     a scrollbar that takes room: the page then scrolled sideways */
+  .leg.levels { display: block; padding: 0; }
+  .levels-stage { display: contents; }
+  .levels-head { padding: 44px 0 22px; margin: 0 20px; }
+  /* the figure stays under the bar while the notes pass; a window shorter than 560 px lets it go */
+  .profile { position: sticky; top: var(--bar-h); z-index: 4; padding: 14px 20px 10px; background: var(--paper); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+  .profile-art { width: min(100%, 520px, (100vh - var(--bar-h)) * .62); margin: 0 auto; }
+  .no-js .profile { top: 0; } /* without scripts the bar scrolls away */
+  .profile .cap { display: none; }
+  .p-cairn { stroke-width: 6; }
+  .p-line, .p-base { stroke-width: 2.2; }
+  .p-line { stroke-dasharray: 10 8; }
+  .p-pen circle { stroke-width: 4.5; }
+  .levels-notes { padding: 0 0 60px; margin: 0 20px 0 26px; }
+  .steps-key { height: auto; padding: 30px 0 30px 24px; }
+  .step { min-height: 0; padding: 0 0 56px 24px; }
+  .after { margin-left: 24px; }
+
+  .skill { grid-template-columns: 3.4em minmax(0, 1fr); column-gap: 16px; }
+  .skill-sheet svg { width: 50px; --k-line: 1.3; }
+  .skill h3 { grid-column: 2; }
+  .skill dl > .m-in { grid-column: 2; grid-row: auto; margin-top: .5em; }
+  .example, .example-report { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
+  .fig3 { position: static; max-width: 460px; }
+  .kinds-head { display: block; }
+  .kinds-head > div { margin-top: 1.2em; padding-top: 1em; border-top: 1px solid var(--rule); }
+  .kinds ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-body, .tools-after { display: block; padding-left: 0; }
+  .tool-body > * + *, .tools-after > * + * { margin-top: 1.2em; }
+  .limits ul { columns: 1; }
+  .close-body { padding: var(--end) 20px 0; margin-bottom: -7vw; }
+  .foot { padding: 24px 20px 30px; }
+  .foot ul { flex-direction: column; gap: 8px; }
+}
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .block { left: 0; right: 0; margin-left: auto; margin-right: auto; }
+  .hero-block { padding-left: max(20px, 50% - 270px); padding-right: max(20px, 50% - 270px); }
+  .hero-side { margin: 0 max(20px, 50% - 270px); }
+  .pause { left: calc(50% - 105px); right: auto; margin: 0; }
+  .leg, .close-body, .foot { padding-left: max(20px, 50% - 330px); padding-right: max(20px, 50% - 330px); }
+  .leg::after { left: max(20px, 50% - 330px); right: max(20px, 50% - 330px); }
+  .close { padding-left: 0; padding-right: 0; }
+  .levels-head { margin: 0 max(20px, 50% - 330px); }
+  .profile { padding-left: max(20px, 50% - 330px); padding-right: max(20px, 50% - 330px); }
+  .levels-notes { margin-left: calc(max(20px, 50% - 330px) + 6px); margin-right: max(20px, 50% - 330px); }
+}
+@media (max-width: 699.98px) {
+  /* a phone shows a window of each panorama, units 280 to 1110: the trailhead, the six cairns, the pennant */
+  .pan { --pan-w: 1.6; }
+  .pan svg { width: 173.494%; margin-left: -33.735%; }
+  .pan-hero { height: 36.145vw; }
+  .pan-close { height: 62.651vw; }
+  .close-body { margin-bottom: -16vw; }
+  .plate-fig { padding: 12px 10px 10px; } /* Fig. 3 as wide as it can be: its words stay at 12 px on a phone of 360 px */
+  /* the code reaches the edges of its card: its longest line has 46 characters */
+  .card-code .code { margin: 1.5em -20px 0; }
+  .card-code pre { padding: 1em 10px .9em; border-left: 0; border-right: 0; }
+  .card-code .cap { padding: 0 20px; }
+  /* a table of six columns becomes a list: each cell under its own heading */
+  .md-wide thead { display: none; }
+  .md-wide tr { display: block; padding: .4em 0 .8em; border-bottom: 1px solid var(--rule); }
+  .md-wide tr:last-child { border-bottom: 0; padding-bottom: 0; }
+  .md-wide td { display: block; padding: .5em 0 0; border: 0; white-space: normal; }
+  .md-wide td::before { content: attr(data-th); display: block; font: 500 11px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  /* a table of two columns stacks: the command, then what it writes */
+  .writes tr { display: block; padding: .45em 0; border-bottom: 1px solid var(--rule); }
+  .writes thead tr { display: flex; gap: 2em; padding: 0 0 .6em; border-bottom-color: var(--ink); }
+  .writes th, .writes td { display: block; padding: .15em 0; border: 0; }
+  .log li { display: block; padding-left: 1.4em; }
+  .log-date { display: block; padding: .3em 0 .2em; }
+  .kinds ol { grid-template-columns: minmax(0, 1fr); }
+  .skill dl > div { column-gap: 12px; }
+  /* the Copy button stands under its command, so that the command has the width of the block: at 12 px
+     every word of every command fits a window of 390 px, and every word but the longest (43 characters)
+     one of 360 px */
+  .term { padding-left: 10px; padding-right: 10px; }
+  .term-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; }
+  .term-lines li::before { width: auto; }
+  .term-lines code { font-size: 12px; }
+  .copy { grid-column: 2; justify-self: end; }
+}
+
+@media (max-width: 389.98px) {
+  /* no room for a label beside the longest file name: the label stands above its value, without a leader */
+  .skill dl > .m-plugin, .skill dl > .m-cmd { display: block; }
+  .skill dl dd { margin: .1em 0 .5em; }
+  .m-cmd dd:first-of-type::after { content: none; }
+}
+
+/* ------------------------------------------------------------------ a narrow window shorter than 560 px (a phone on its side): nothing is pinned */
+@media (max-width: 1099.98px) and (max-height: 559.98px) {
+  .profile { position: static; }
+  .profile-art { width: min(100%, 520px); }
+}
+
+/* ------------------------------------------------------------------ a reader's own colours (a contrast theme)
+   The browser gives text, links and buttons the reader's colours and leaves drawings alone: their ink and
+   paper become the reader's, and the three marks that were backgrounds are drawn again */
+@media (forced-colors: active) {
+  svg { --paper: Canvas; --paper-2: Canvas; --ink: CanvasText; --ink-3: CanvasText; --accent: LinkText; }
+  .nav-list a[aria-current]::after, .strip-walked, .step::after { background: Highlight; border-color: Highlight; }
+}
+
+/* ------------------------------------------------------------------ reduced motion: nothing moves, nothing is missing */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
